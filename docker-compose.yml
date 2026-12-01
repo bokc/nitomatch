@@ -1,0 +1,35 @@
+# NitoMatch with Docker. Open http://localhost:8000 once it is up.
+#   GPU (NVIDIA):  docker compose up -d --build
+#   CPU only:      docker compose --profile cpu up -d --build app-cpu
+x-app: &app
+  ports:
+    - "8000:8000"
+  volumes:
+    - ./data:/app/data          # analyses (videos, results), same folder as a direct install
+    - models:/app/backend/models  # YOLO + TrackNetV3 weights, downloaded on first start
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *app
+    build: .
+    image: nitomatch:gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  app-cpu:
+    <<: *app
+    profiles: [cpu]
+    build:
+      context: .
+      args:
+        TORCH_INDEX: https://download.pytorch.org/whl/cpu
+    image: nitomatch:cpu
+
+volumes:
+  models:

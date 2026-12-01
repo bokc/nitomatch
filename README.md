@@ -1,0 +1,117 @@
+<div align="center">
+
+# NitoMatch
+
+**Open-source, local video analysis for racket sports.**
+Film your match from a fixed spot: NitoMatch tracks the players and the shuttle,
+keeps score, measures speeds, explains points and renders a video-game style HUD —
+all on your own PC.
+
+[![CI](https://github.com/nitocode/nitomatch/actions/workflows/ci.yml/badge.svg)](https://github.com/nitocode/nitomatch/actions/workflows/ci.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+
+[Install](docs/install.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
+
+</div>
+
+## What it does
+
+- **Players**: pose of every player (YOLO11-pose, 17 keypoints), tracking on the court,
+  speed, distance, heatmaps, doubles formations, knee bend and footwork.
+- **Shuttle**: TrackNetV3 tracking, hits and rallies, 3D flights (gravity + drag) from a
+  single camera: speed off the racket, net clearance, landing in / out / net even when unseen.
+- **Score**: the whole match is decoded with the rules of the game (winner serves,
+  service courts, doubles rotation); you can give the final score or the score sheet,
+  and fix any rally by hand.
+- **Coaching**: why each point was won or lost, team priorities, per-player feedback with
+  links to the moments in the video, from an editable knowledge base (`knowledge/`).
+- **3D replay**: rebuild any point in 3D (players' positions and postures, shuttle path),
+  orbit the camera, switch to TV / side / top views, step frame by frame and save captures
+  for coaching notes.
+- **HUD video**: themes, colours, ~20 elements, club name and logo, live preview, templates.
+- **Private by design**: the analysis runs locally, on your graphics card (NVIDIA, AMD,
+  Intel Arc, Apple silicon) or on the CPU. Bilingual interface (French / English).
+- **Command line too**: `analyse.ps1` / `analyse.sh` analyse a video without the interface.
+
+The website (`/`) has a **demo** that runs the whole workflow on a synthetic match in the
+browser — no install, no real video.
+
+## Sports
+
+| Sport | Status |
+|---|---|
+| Badminton (singles, doubles) | ✅ available |
+| Tennis, padel, squash, table tennis | 🔜 planned |
+| Volleyball | 🔜 planned |
+
+Every sport shares video, pose, tracking, court calibration, the HUD and the app; each
+brings its own court model, ball tracker, flight physics, event rules, scoring rules and
+coaching knowledge. See [docs/architecture.md](docs/architecture.md).
+
+## Quick start
+
+| | Windows (direct install, recommended) | Linux / macOS | Docker (Linux + NVIDIA, or CPU) |
+|---|---|---|---|
+| Needs | Python 3.12, Node 20+, ffmpeg, Git | Python 3.12, Node 20+, ffmpeg, Git | Docker (+ NVIDIA Container Toolkit) |
+| Install | `.\setup.ps1` | `./setup.sh` | `docker compose up -d --build` |
+| Run | `.\start.ps1` → <http://localhost:5173> | `./start.sh` → <http://localhost:5173> | <http://localhost:8000> |
+
+```powershell
+git clone https://github.com/nitocode/nitomatch.git nitomatch
+cd nitomatch
+.\setup.ps1
+.\start.ps1
+```
+
+The installer picks the PyTorch build of your graphics card. Without the interface:
+`.\analyse.ps1 C:\videos\match.mp4` asks a few questions, lets you click the court corners
+and writes the HUD video and the statistics next to the video.
+
+Full guide, graphics cards, command line and troubleshooting: [docs/install.md](docs/install.md).
+
+## How it works
+
+```
+video ─► court calibration (4 corners → homography → 3D camera from the net height)
+      ─► players: YOLO11-pose ─► tracking (N players per side) ─► movement stats
+      ─► shuttle: TrackNetV3 + InpaintNet ─► hits, rallies ─► 3D flights (gravity + drag)
+      ─► events: shot types, landings ─► score decoder (rules of the game, dynamic programming)
+      ─► coaching (rules in knowledge/*.yaml) ─► HUD video (ffmpeg) + stats JSON
+      ─► 3D replay: keypoints lifted on the plane facing the camera, shuttle from the 3D flights (three.js)
+```
+
+```
+backend/nitobad/   badminton engine + FastAPI app (will become nitomatch/{core,sports/badminton})
+backend/tests/     tests that run without models or GPU
+frontend/          Vue 3 + Vite + vue-i18n: website (landing, demo, docs) and the analysis app
+knowledge/         badminton knowledge base: shots, positioning, coaching thresholds and texts
+scripts/           PyTorch and model download, commit message check
+docs/              install guide, architecture, engine notes, development guidelines
+```
+
+Engine details: [docs/badminton.md](docs/badminton.md).
+
+## Contributing
+
+Pull requests are welcome: bug fixes, new languages, better coaching rules, test videos
+with score sheets, and help with new sports. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[code guidelines](docs/development.md) first. Where the project is going: [ROADMAP.md](ROADMAP.md). Security issues: see
+[SECURITY.md](SECURITY.md).
+
+## License
+
+NitoMatch is released under the [GNU AGPL-3.0](LICENSE). It builds on
+[Ultralytics YOLO](https://github.com/ultralytics/ultralytics) (AGPL-3.0), so the whole
+stays AGPL: you may use, modify and share it, including as a hosted service, as long as
+you publish your changes under the same licence. Third-party components and their licences:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The name "NitoMatch" and its logo are not covered by the code licence: forks keep the
+code, change the name ([TRADEMARKS.md](TRADEMARKS.md)).
+
+## Credits
+
+- Shuttle tracking: TrackNetV3 — Chen et al., *TrackNetV3: Enhancing ShuttleCock Tracking
+  with Augmentations and Trajectory Rectification* (2023), MIT licence.
+- Monocular 3D trajectories inspired by MonoTrack — Liu & Wang (CVPR Workshops 2022).
+- Pose: Ultralytics YOLO11.

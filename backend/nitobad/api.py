@@ -1,0 +1,426 @@
+"""HTTP API (FastAPI). Run with:  uvicorn nitobad.api:app --port 8000"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import threading
+from pathlib import Path
+from typing import Annotated, Literal
+
+import cv2
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from PIL import Image
+
+from . import hud_preview, replay
+from .config import DATA_DIR, ROOT_DIR, settings
+from .court_detect import snap_corners
+from .jobs import JobStore
+from .pipeline import JobSettings, calibrate_camera, ensure_scene, preview_players
+from .scoring import check_sequence, parse_scores
+from .shuttle import ShuttleTracker
+from .video import read_frame
+
+app = FastAPI(title="NitoMatch (badminton)", version="0.1.0-beta")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+store = JobStore()
+
+VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm"}
+
+
+class Corners(BaseModel):
+    corners: list[list[float]] = Field(min_length=4, max_length=4)
+    t: float = 0.0
+
+
+class PreviewRequest(Corners):
+    mode: Literal["singles", "doubles"] = "doubles"
+
+
+class CameraRequest(Corners):
+    focal: float | None = Field(default=None, gt=100, lt=20000)
+
+
+Hex = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
+Corner = Literal["TL", "TR", "BL", "BR"]
+
+
+class HudSettings(BaseModel):
+    """Mirror of hud.HudOptions (same names and defaults)."""
+    lang: Literal["fr", "en"] = "fr"
+    # style
+    theme: Literal["esport", "broadcast", "minimal"] = "esport"
+    accent: Hex = "#4fd8ff"
+    panel: Hex = "#0e1822"
+    text: Hex = "#f5f5f5"
+    shuttle_color: Hex = "#dcff5a"
+    opacity: float = Field(default=0.8, ge=0.2, le=1.0)
+    scale: float = Field(default=1.0, ge=0.6, le=1.6)
+    color_by: Literal["player", "team"] = "player"
+    player_colors: list[Hex] = Field(default_factory=list, max_length=4)
+    team_colors: list[Hex] = Field(default_factory=lambda: ["#4fd8ff", "#ffb547"], min_length=2, max_length=2)
+    # layers
+    show_labels: bool = True
+    show_rings: bool = True
+    show_trails: bool = True
+    show_skeleton: bool = False
+    show_map: bool = True
+    show_cards: bool = True
+    show_topbar: bool = True
+    show_shuttle: bool = False
+    show_events: bool = True
+    show_3d: bool = False
+    # details
+    show_rally_time: bool = True
+    show_shot_count: bool = True
+    show_shuttle_panel: bool = True
+    show_score: bool = True
+    show_energy: bool = True
+    show_card_stats: bool = True
+    show_shot_labels: bool = True
+    show_shot_speed: bool = True
+    show_landing: bool = True
+    show_smash_radar: bool = True
+    show_banner: bool = True
+    show_reason: bool = True
+    show_formation: bool = True
+    show_rally_path: bool = True
+    # layout
+    topbar_pos: Literal["left", "center"] = "left"
+    map_pos: Literal["auto", "TL", "TR", "BL", "BR"] = "auto"
+    cards_pos: Literal["auto", "TL", "TR", "BL", "BR"] = "auto"
+    # club
+    club_name: str = Field(default="", max_length=40)
+    logo: str = Field(default="", pattern=r"^[0-9a-f]{0,32}$")
+    logo_pos: Corner = "TR"
+
+
+class HudPreviewRequest(BaseModel):
+    hud: HudSettings = Field(default_factory=HudSettings)
+    corners: list[list[float]] = Field(min_length=4, max_length=4)
+    mode: Literal["singles", "doubles"] = "doubles"
+    t: float = 0.0
+    team_names: list[str] = Field(default_factory=lambda: ["", ""], max_length=2)
+    player_names: list[str] = Field(default_factory=list, max_length=4)
+    scene: Literal["rally", "point"] = "rally"
+
+
+class HudTemplate(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    hud: HudSettings
+
+
+class StartRequest(BaseModel):
+    corners: list[list[float]] = Field(min_length=4, max_length=4)
+    mode: Literal["singles", "doubles"] = "doubles"
+    init_time: float = 0.0
+    team_names: list[str] = Field(default_factory=lambda: ["", ""], max_length=2)
+    player_names: list[str] = Field(default_factory=list, max_length=4)
+    hud: HudSettings = Field(default_factory=HudSettings)
+    shuttle: bool = True
+    score_start: list[int] = Field(default_factory=lambda: [0, 0], min_length=2, max_length=2)
+    rally_overrides: dict[str, Literal[-1, 0, 1]] = Field(default_factory=dict)
+    focal: float | None = Field(default=None, gt=100, lt=20000)
+    trim: list[float] | None = Field(default=None, min_length=2, max_length=2)
+    score_final: list[int] | None = Field(default=None, min_length=2, max_length=2)
+    score_sequence: str = Field(default="", max_length=4000)
+
+
+def _job(job_id: str) -> dict:
+    try:
+        return store.get(job_id)
+    except KeyError:
+        raise HTTPException(404, "job not found")
+
+
+def _jpeg(frame, quality: int = 88) -> Response:
+    ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    if not ok:
+        raise HTTPException(500, "encoding failed")
+    return Response(buf.tobytes(), media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+
+
+# ------------------------------------------------------------------ routes
+@app.get("/api/health")
+def health() -> dict:
+    from . import device
+
+    chosen = device.current()
+    return {
+        "ok": True,
+        # any graphics card PyTorch can use: NVIDIA, AMD, Intel or Apple (device.py)
+        "gpu": chosen.accelerated,
+        "device": chosen.name if chosen.accelerated else "cpu",
+        "accelerator": chosen.kind,
+        "pose_model": settings.pose_model,
+        "shuttle_model": ShuttleTracker.available(),
+    }
+
+
+@app.get("/api/jobs")
+def list_jobs() -> list[dict]:
+    return store.list()
+
+
+@app.post("/api/jobs")
+def create_job(file: UploadFile = File(...)) -> dict:
+    name = Path(file.filename or "video.mp4").name
+    if Path(name).suffix.lower() not in VIDEO_EXT:
+        raise HTTPException(400, "unsupported file type")
+    try:
+        return store.create(name, file.file)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job(job_id: str) -> dict:
+    return _job(job_id)
+
+
+@app.delete("/api/jobs/{job_id}")
+def delete_job(job_id: str) -> dict:
+    """Delete a job and its files. The job being analysed is cancelled first: `pending` is
+    true then, and it leaves the list within seconds, once the analysis has stopped. 409 for
+    an analysis that the command line is running (`--library`): it is stopped there."""
+    _job(job_id)
+    try:
+        deleted = store.delete(job_id)
+    except KeyError:
+        raise HTTPException(404, "job not found")
+    except RuntimeError as exc:  # analysed by another program (the command line)
+        raise HTTPException(409, str(exc))
+    return {"ok": True, "pending": not deleted}
+
+
+@app.get("/api/jobs/{job_id}/thumbnail")
+def thumbnail(job_id: str):
+    _job(job_id)
+    return FileResponse(store.dir(job_id) / "thumb.jpg", media_type="image/jpeg")
+
+
+@app.get("/api/jobs/{job_id}/frame")
+def frame(job_id: str, t: float = 0.0):
+    _job(job_id)
+    return _jpeg(read_frame(store.video_path(job_id), t))
+
+
+@app.post("/api/jobs/{job_id}/court/snap")
+def court_snap(job_id: str, req: Corners) -> dict:
+    _job(job_id)
+    return snap_corners(read_frame(store.video_path(job_id), req.t), req.corners)
+
+
+@app.post("/api/jobs/{job_id}/court/camera")
+def court_camera(job_id: str, req: CameraRequest) -> dict:
+    """3D camera for these corners: focal length (auto from the net tape, or
+    given), camera position and the projected net, to check the calibration."""
+    job = _job(job_id)
+    meta = job.get("meta") or {}
+    cam = calibrate_camera(store.video_path(job_id), req.corners, int(meta["width"]), int(meta["height"]),
+                           req.focal, store.dir(job_id))
+    return cam.to_json()
+
+
+@app.post("/api/jobs/{job_id}/hud/preview")
+def hud_preview_frame(job_id: str, req: HudPreviewRequest):
+    """The real HUD drawn on a frame of the video, with a simulated rally (live preview)."""
+    job = _job(job_id)
+    fps = float((job.get("meta") or {}).get("fps") or 30.0)
+    img = hud_preview.render(store.video_path(job_id), fps, req.corners, req.mode, req.t, req.team_names,
+                             req.player_names, req.hud.model_dump(), req.scene)
+    ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    if not ok:
+        raise HTTPException(500, "encoding failed")
+    return Response(buf.tobytes(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+# ------------------------------------------------------- HUD assets / templates
+ASSETS_DIR = DATA_DIR / "assets"
+TEMPLATES_FILE = DATA_DIR / "hud_templates.json"
+_templates_lock = threading.Lock()
+
+
+@app.post("/api/assets/logo")
+def upload_logo(file: UploadFile = File(...)) -> dict:
+    """Club logo for the HUD: stored once as PNG (transparency kept), referenced by its id."""
+    raw = file.file.read(8 * 1024 * 1024 + 1)
+    if len(raw) > 8 * 1024 * 1024:
+        raise HTTPException(413, "logo too large (8 MB max)")
+    try:
+        im = Image.open(io.BytesIO(raw))
+        if im.width * im.height > 40_000_000:
+            raise ValueError("image too large")
+        im = im.convert("RGBA")
+    except Exception:
+        raise HTTPException(400, "unsupported image (PNG, JPEG or WebP)")
+    im.thumbnail((1024, 1024))
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    data = out.getvalue()
+    asset_id = hashlib.sha1(data).hexdigest()[:16]
+    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    (ASSETS_DIR / f"{asset_id}.png").write_bytes(data)
+    return {"id": asset_id, "width": im.width, "height": im.height}
+
+
+@app.get("/api/assets/{asset_id}.png")
+def get_asset(asset_id: str):
+    if not asset_id or len(asset_id) > 32 or any(c not in "0123456789abcdef" for c in asset_id):
+        raise HTTPException(404, "not found")
+    path = ASSETS_DIR / f"{asset_id}.png"
+    if not path.exists():
+        raise HTTPException(404, "not found")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+
+
+def _read_templates() -> list[dict]:
+    if not TEMPLATES_FILE.exists():
+        return []
+    try:
+        return json.loads(TEMPLATES_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def _write_templates(items: list[dict]) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = TEMPLATES_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(TEMPLATES_FILE)
+
+
+@app.get("/api/hud/templates")
+def list_templates() -> list[dict]:
+    return _read_templates()
+
+
+@app.post("/api/hud/templates")
+def save_template(req: HudTemplate) -> list[dict]:
+    """Save (or replace) a named HUD, e.g. a club's colours and logo."""
+    name = req.name.strip()
+    if not name:
+        raise HTTPException(400, "empty name")
+    with _templates_lock:
+        items = [t for t in _read_templates() if t.get("name") != name]
+        items.append({"name": name, "hud": req.hud.model_dump()})
+        items.sort(key=lambda t: t["name"].lower())
+        _write_templates(items)
+        return items
+
+
+@app.delete("/api/hud/templates/{name}")
+def delete_template(name: str) -> list[dict]:
+    with _templates_lock:
+        items = [t for t in _read_templates() if t.get("name") != name]
+        _write_templates(items)
+        return items
+
+
+@app.post("/api/jobs/{job_id}/players/preview")
+def players_preview(job_id: str, req: PreviewRequest) -> dict:
+    _job(job_id)
+    return preview_players(store.video_path(job_id), req.corners, req.mode, req.t)
+
+
+@app.post("/api/jobs/{job_id}/start")
+def start(job_id: str, req: StartRequest) -> dict:
+    _job(job_id)
+    try:
+        seq = parse_scores(req.score_sequence)
+        check_sequence(seq, tuple(req.score_start))
+    except ValueError as exc:
+        raise HTTPException(400, f"score sequence: {exc}")
+    try:
+        return store.enqueue(job_id, req.model_dump())
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel(job_id: str) -> dict:
+    """Stop the analysis of a job and answer the job as it is now. A job that waits leaves
+    the queue at once (`cancelled`). The one being analysed stays `processing` with
+    `cancelling` set for the few seconds the analysis takes to stop, then becomes `cancelled`,
+    or `done` again when it had a result before this run (that result is kept). Nothing
+    happens to a job that is not being analysed; 409 for an analysis that the command line
+    is running (`--library`), which only that program can stop."""
+    _job(job_id)
+    try:
+        return store.cancel(job_id)
+    except KeyError:
+        raise HTTPException(404, "job not found")
+    except RuntimeError as exc:  # analysed by another program (the command line)
+        raise HTTPException(409, str(exc))
+
+
+@app.get("/api/jobs/{job_id}/video")
+def output_video(job_id: str, download: bool = False):
+    job = _job(job_id)
+    path = store.dir(job_id) / "output.mp4"
+    if not path.exists():
+        raise HTTPException(404, "no output yet")
+    name = f"{Path(job['filename']).stem}-hud.mp4" if download else None
+    return FileResponse(path, media_type="video/mp4", filename=name)
+
+
+@app.get("/api/jobs/{job_id}/source")
+def source_video(job_id: str):
+    _job(job_id)
+    return FileResponse(store.video_path(job_id))
+
+
+@app.get("/api/jobs/{job_id}/stats")
+def stats(job_id: str):
+    _job(job_id)
+    path = store.dir(job_id) / "stats.json"
+    if not path.exists():
+        raise HTTPException(404, "no stats yet")
+    return JSONResponse(json.loads(path.read_text(encoding="utf-8")))
+
+
+_scene_lock = threading.Lock()
+
+
+@app.get("/api/jobs/{job_id}/replay")
+def replay_scene(job_id: str, t0: float, t1: float):
+    """Everything the analysis knows about [t0, t1] (s), in court metres, for the 3D replay."""
+    job = _job(job_id)
+    d = store.dir(job_id)
+    path = d / "stats.json"
+    if job["status"] != "done" or not path.exists():
+        raise HTTPException(409, "the analysis is not finished")
+    stats = json.loads(path.read_text(encoding="utf-8"))
+    if not stats.get("events"):
+        raise HTTPException(409, "no shuttle analysis for this video: the 3D replay needs it")
+    if t1 <= t0:
+        raise HTTPException(400, "t1 must be after t0")
+    # jobs analysed before the replay existed: built once from the caches
+    with _scene_lock:
+        ok = ensure_scene(store.video_path(job_id), d, JobSettings.from_dict(job["settings"]))
+    if not ok:
+        raise HTTPException(409, "run the analysis again to enable the 3D replay")
+    return JSONResponse(replay.build(d, stats, t0, t1))
+
+
+# ------------------------------------------------- built frontend (optional)
+DIST = ROOT_DIR / "frontend" / "dist"
+if DIST.exists():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        target = (DIST / path).resolve()
+        if path and target.is_file() and DIST.resolve() in target.parents:
+            return FileResponse(target)
+        return FileResponse(DIST / "index.html")

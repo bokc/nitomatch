@@ -1,0 +1,11 @@
+# Python lint (https://docs.astral.sh/ruff/). CI runs `ruff check .`
+# Start small: real errors and pyflakes. Widen the selection rule by rule, fixing the
+# code in the same pull request.
+line-length = 120
+target-version = "py311"
+extend-exclude = ["frontend", "data"]
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
+# short names are fine for maths on court coordinates (l = length, w = width)
+ignore = ["E741"]

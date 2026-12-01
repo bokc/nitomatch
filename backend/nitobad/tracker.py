@@ -1,0 +1,339 @@
+"""Offline multi-player tracker.
+
+Badminton gives us strong priors that generic trackers ignore:
+  * the number of players is known (1 or 2 per side),
+  * a player never crosses the net during a rally,
+  * players stay on or near the court.
+We therefore keep a fixed set of player "slots" per side and solve a small
+assignment problem every frame (Hungarian), combining distance on the court
+plane and a colour-appearance cue. Tracking runs forward and backward from an
+initialisation frame where every player is clearly visible. A last pass over the
+whole video (fix_swaps) puts the names back when two partners were exchanged.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+from .court import COURT_LENGTH, COURT_WIDTH, NET_Y
+from .detect import L_ANK, R_ANK, Detection, appearance_distance
+
+INF = 1e6
+
+
+@dataclass
+class TrackerConfig:
+    players_per_side: int = 2
+    fps: float = 30.0
+    net_tolerance: float = 0.5   # metres a foot projection may spill over the net
+    lateral_margin: float = 1.5  # metres outside the sidelines still tracked (next courts start ~2 m away)
+    back_margin: float = 3.5     # metres behind the baselines still tracked
+    gate_base: float = 1.4       # max jump (m) between consecutive matches
+    gate_growth: float = 0.15    # extra metres allowed per missed frame
+    gate_max: float = 4.5
+    app_weight: float = 1.6
+    reacquire_after_s: float = 1.5
+    # players are numbered left to right as the corners were clicked (court.mirrored)
+    flip_x: bool = False
+
+
+class _Slot:
+    def __init__(self, pid: int, side: int, det: Detection):
+        self.pid = pid
+        self.side = side
+        self.pos = det.court.copy()
+        self.vel = np.zeros(2)
+        self.app = None if det.app is None else det.app.copy()
+        self.missed = 0
+
+    def predict(self) -> np.ndarray:
+        return self.pos + self.vel * min(self.missed + 1, 6)
+
+    def update(self, det: Detection, update_app: bool) -> None:
+        new = det.court
+        step = new - self.pos
+        self.vel = 0.55 * self.vel * (0.85 ** self.missed) + 0.45 * step / (self.missed + 1)
+        speed = np.linalg.norm(self.vel)
+        if speed > 0.3:  # ~9 m/s at 30 fps: physical limit for a sprinting player
+            self.vel *= 0.3 / speed
+        self.pos = new.copy()
+        self.missed = 0
+        if update_app and det.app is not None:
+            self.app = det.app.copy() if self.app is None else 0.93 * self.app + 0.07 * det.app
+
+    def miss(self) -> None:
+        self.missed += 1
+        self.pos = self.pos + self.vel
+        self.vel *= 0.8
+
+
+def _on_side(det: Detection, side: int, cfg: TrackerConfig) -> bool:
+    x, y = det.court
+    if not (-cfg.lateral_margin <= x <= COURT_WIDTH + cfg.lateral_margin):
+        return False
+    if side == 0:
+        return -cfg.back_margin <= y <= NET_Y + cfg.net_tolerance
+    return NET_Y - cfg.net_tolerance <= y <= COURT_LENGTH + cfg.back_margin
+
+
+def _iou(a: np.ndarray, b: np.ndarray) -> float:
+    x1, y1 = max(a[0], b[0]), max(a[1], b[1])
+    x2, y2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    ua = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / ua if ua > 0 else 0.0
+
+
+def merge_detections(all_dets: list[list[Detection]], extra: dict[int, list[Detection]]) -> list[list[Detection]]:
+    """First-pass detections with the zoomed ones: a player seen by both keeps the zoomed
+    version (bigger for the detector, finer keypoints), a player only the zoom saw is added."""
+    out = list(all_dets)
+    for f, zooms in extra.items():
+        cur = list(all_dets[f])
+        for z in zooms:
+            ious = [_iou(z.bbox, c.bbox) for c in cur]
+            k = int(np.argmax(ious)) if ious else -1
+            if k >= 0 and ious[k] > 0.5:
+                cur[k] = z
+            else:
+                cur.append(z)
+        out[f] = cur
+    return out
+
+
+def _drop_hidden_feet(foot: np.ndarray, kpts: np.ndarray, fps: float, max_gap_s: float = 2.0) -> np.ndarray:
+    """Foot points without the frames where no ankle is seen (legs hidden by a partner, an
+    opponent or the net: the point is then only guessed from the upper body), as long as
+    the feet are seen again within `max_gap_s`: the trajectory goes straight through
+    rather than follow guesses. Longer than that, a guess is better than nothing."""
+    seen = (np.nan_to_num(kpts[:, [L_ANK, R_ANK], 2]) > 0.35).any(axis=1) & np.isfinite(foot[:, 0])
+    idx = np.flatnonzero(seen)
+    out = foot.copy()
+    for a, b in zip(idx, idx[1:]):
+        if 1 < b - a <= max_gap_s * fps:
+            out[a + 1:b] = np.nan
+    return out
+
+
+def initial_players(dets: list[Detection], players_per_side: int, flip_x: bool = False) -> list[tuple[int, int]] | None:
+    """Pick the players in a single frame.
+
+    Returns a list of (side, det_index) ordered side A then side B, each side
+    sorted by x, or None when the frame does not show every player clearly.
+    """
+    chosen: list[tuple[int, int]] = []
+    for side in (0, 1):
+        cands = []
+        for i, d in enumerate(dets):
+            x, y = d.court
+            if not (-0.6 <= x <= COURT_WIDTH + 0.6):
+                continue
+            if side == 0 and not (-1.5 <= y <= NET_Y - 0.25):
+                continue
+            if side == 1 and not (NET_Y + 0.25 <= y <= COURT_LENGTH + 1.5):
+                continue
+            cands.append(i)
+        cands.sort(key=lambda i: -dets[i].conf)
+        picked: list[int] = []
+        for i in cands:
+            if any(_iou(dets[i].bbox, dets[j].bbox) > 0.3 for j in picked):
+                continue
+            picked.append(i)
+            if len(picked) == players_per_side:
+                break
+        if len(picked) < players_per_side:
+            return None
+        if players_per_side == 2 and np.linalg.norm(dets[picked[0]].court - dets[picked[1]].court) < 0.7:
+            return None
+        # numbering by court x, as the corners were clicked: names stay on the same players
+        picked.sort(key=lambda i: -dets[i].court[0] if flip_x else dets[i].court[0])
+        chosen += [(side, i) for i in picked]
+    return chosen
+
+
+def find_init_frame(all_dets: list[list[Detection]], players_per_side: int, preferred: int = 0,
+                    search: int | None = None, flip_x: bool = False) -> int | None:
+    """Closest frame to `preferred` where every player is clearly detected."""
+    n = len(all_dets)
+    search = n if search is None else search
+    best, best_score = None, -1.0
+    for off in range(0, search):
+        for f in (preferred + off, preferred - off) if off else (preferred,):
+            if not 0 <= f < n:
+                continue
+            init = initial_players(all_dets[f], players_per_side, flip_x)
+            if init is None:
+                continue
+            score = min(all_dets[f][i].conf for _, i in init)
+            if score > 0.6:
+                return f
+            if score > best_score:
+                best, best_score = f, score
+        if best is not None and off > 45:
+            return best
+    return best
+
+
+def _run(all_dets: list[list[Detection]], order: range, slots: list[_Slot], cfg: TrackerConfig,
+         assign: np.ndarray) -> None:
+    reacquire = int(cfg.reacquire_after_s * cfg.fps)
+    for f in order:
+        dets = all_dets[f]
+        for side in (0, 1):
+            side_slots = [s for s in slots if s.side == side]
+            cand = [i for i, d in enumerate(dets) if _on_side(d, side, cfg)]
+            if not cand:
+                for s in side_slots:
+                    s.miss()
+                continue
+            cost = np.full((len(side_slots), len(cand)), INF)
+            for a, s in enumerate(side_slots):
+                pred = s.predict()
+                gate = min(cfg.gate_base + cfg.gate_growth * s.missed, cfg.gate_max)
+                lost = s.missed > reacquire
+                for b, i in enumerate(cand):
+                    d = dets[i]
+                    dist = float(np.linalg.norm(d.court - pred))
+                    app = appearance_distance(s.app, d.app)
+                    if dist > gate and not (lost and app < 0.45):
+                        continue
+                    cost[a, b] = dist + cfg.app_weight * app + (1.0 - d.conf) * 0.5
+            rows, cols = linear_sum_assignment(cost)
+            matched = set()
+            for a, b in zip(rows, cols):
+                if cost[a, b] >= INF:
+                    continue
+                s, i = side_slots[a], cand[b]
+                crowded = any(_iou(dets[i].bbox, dets[j].bbox) > 0.15 for j in range(len(dets)) if j != i)
+                s.update(dets[i], update_app=not crowded)
+                assign[s.pid, f] = i
+                matched.add(a)
+            for a, s in enumerate(side_slots):
+                if a not in matched:
+                    s.miss()
+
+
+MIN_OUTFIT_GAP = 0.3     # Hellinger distance between two partners' outfits below which they look alike
+SWAP_NEAR, SWAP_FAR = 3.0, 60.0   # cost of changing who is who: where partners meet / anywhere else
+MEET_M = 1.5             # partners closer than this can be mistaken for one another
+
+
+def _hellinger(x: np.ndarray, c: np.ndarray) -> np.ndarray:
+    """Distance of each row of x (colour histograms) to the histogram c, in [0, 1]."""
+    bc = np.sqrt(np.clip(x, 0, None)) @ np.sqrt(np.clip(c, 0, None))
+    bc = bc / np.maximum(np.sqrt(x.sum(axis=1) * c.sum()), 1e-9)
+    return np.sqrt(np.clip(1.0 - bc, 0.0, None))
+
+
+def fix_swaps(all_dets: list[list[Detection]], assign: np.ndarray, cfg: TrackerConfig, init_frame: int) -> int:
+    """Undo identity swaps between the two partners of a side, from what they wear.
+
+    The frame-by-frame tracker follows positions: when two partners cross or hide one
+    another (seen from the side, the far pair does it all the time), it can come out
+    with the names exchanged, and nothing brings them back. Here the whole video is
+    looked at again: each partner's outfit is learnt from the frames where both are
+    clearly apart, then the most likely sequence of "straight / swapped" is decoded
+    (Viterbi) from what every box that touches no other one shows, changing only
+    where the partners meet or one of them was lost.
+    The names given on the initialisation frame are the truth. Returns the number of
+    frames relabelled; nothing is touched when both partners are dressed alike.
+    """
+    if cfg.players_per_side != 2:
+        return 0
+    n = assign.shape[1]
+    fixed = 0
+    for side in (0, 1):
+        a, b = 2 * side, 2 * side + 1
+        frames, da, db = [], [], []          # both partners clearly apart: their outfits are learnt here
+        lone: list[tuple[int, int, np.ndarray]] = []   # (frame, 0 = track a / 1 = track b, outfit seen)
+        near = np.ones(n, bool)              # frames where a swap is physically possible
+        for f in range(n):
+            i, j = assign[a, f], assign[b, f]
+            dets = all_dets[f]
+            if i >= 0 and j >= 0:
+                di, dj = dets[i], dets[j]
+                apart = np.linalg.norm(di.court - dj.court) > MEET_M and _iou(di.bbox, dj.bbox) == 0.0
+                near[f] = not apart
+                if apart and di.app is not None and dj.app is not None:
+                    frames.append(f)
+                    da.append(di.app)
+                    db.append(dj.app)
+                    continue
+            # one partner hidden or the two close together: a box that touches no other
+            # one still shows who it is
+            for which, k in ((0, i), (1, j)):
+                if k >= 0 and dets[k].app is not None and \
+                        all(_iou(dets[k].bbox, d.bbox) == 0.0 for m, d in enumerate(dets) if m != k):
+                    lone.append((f, which, dets[k].app))
+        if len(frames) < 20:
+            continue
+        frames = np.array(frames)
+        da, db = np.array(da, dtype=np.float64), np.array(db, dtype=np.float64)
+        # each partner's outfit: from the frames around the initialisation frame (where the
+        # names are right by definition), then refined on the whole video
+        order = np.argsort(np.abs(frames - init_frame))[:max(20, int(2 * cfg.fps))]
+        ca, cb = da[order].mean(axis=0), db[order].mean(axis=0)
+        x = np.concatenate([da, db])
+        for _ in range(5):
+            is_a = _hellinger(x, ca) <= _hellinger(x, cb)
+            if is_a.all() or not is_a.any():
+                break
+            ca, cb = x[is_a].mean(axis=0), x[~is_a].mean(axis=0)
+        if float(_hellinger(ca[None], cb)[0]) < MIN_OUTFIT_GAP:
+            continue
+        # evidence per frame, > 0 when the tracks wear what they should
+        sig = np.zeros(n)
+        sig[frames] = (_hellinger(da, cb) - _hellinger(da, ca)) - (_hellinger(db, cb) - _hellinger(db, ca))
+        if lone:
+            lf = np.array([f for f, _, _ in lone])
+            sign = np.array([1.0 if which == 0 else -1.0 for _, which, _ in lone])
+            la = np.array([app for _, _, app in lone], dtype=np.float64)
+            np.add.at(sig, lf, sign * (_hellinger(la, cb) - _hellinger(la, ca)))
+        switch = np.where(near | np.roll(near, 1), SWAP_NEAR, SWAP_FAR)
+        # Viterbi over two states: 0 = straight, 1 = swapped
+        cost = np.zeros((n, 2))
+        back = np.zeros((n, 2), dtype=np.int8)
+        emit = np.stack([-sig, sig], axis=1)
+        emit[init_frame, 1] += 1e6
+        cost[0] = emit[0]
+        for f in range(1, n):
+            for s in (0, 1):
+                stay, change = cost[f - 1, s], cost[f - 1, 1 - s] + switch[f]
+                back[f, s] = s if stay <= change else 1 - s
+                cost[f, s] = min(stay, change) + emit[f, s]
+        state = int(np.argmin(cost[-1]))
+        for f in range(n - 1, -1, -1):
+            if state == 1:
+                assign[a, f], assign[b, f] = assign[b, f], assign[a, f]
+                fixed += 1
+            state = int(back[f, state])
+    return fixed
+
+
+def track(all_dets: list[list[Detection]], cfg: TrackerConfig, init_frame: int,
+          init: list[tuple[int, int]] | None = None) -> np.ndarray:
+    """Return assign[pid, frame] = detection index (or -1).
+
+    `init`: who is who on the initialisation frame, as (side, detection index) per player,
+    when it is already known (a second tracking of the same video); found otherwise."""
+    n = len(all_dets)
+    n_players = 2 * cfg.players_per_side
+    assign = np.full((n_players, n), -1, dtype=np.int32)
+    if init is None:
+        init = initial_players(all_dets[init_frame], cfg.players_per_side, cfg.flip_x)
+    if init is None:
+        raise ValueError("players not visible on the initialisation frame")
+
+    def make_slots() -> list[_Slot]:
+        return [_Slot(pid, side, all_dets[init_frame][i]) for pid, (side, i) in enumerate(init)]
+
+    for pid, (_, i) in enumerate(init):
+        assign[pid, init_frame] = i
+    _run(all_dets, range(init_frame + 1, n), make_slots(), cfg, assign)
+    _run(all_dets, range(init_frame - 1, -1, -1), make_slots(), cfg, assign)
+    swapped = fix_swaps(all_dets, assign, cfg, init_frame)
+    if swapped:
+        print(f"[nitobad] tracking: partners' names put back on {swapped} frames ({swapped / cfg.fps:.1f} s)")
+    return assign

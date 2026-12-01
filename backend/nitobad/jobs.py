@@ -1,0 +1,295 @@
+"""Very small persistent job store + a single GPU worker thread.
+
+Jobs are analysed one at a time, in the order they were started. The user can cancel one
+at any moment: a job that waits leaves the queue at once, the one being analysed is asked
+to stop (see cancel.py) and the worker moves on to the next.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import threading
+import time
+import traceback
+import uuid
+from collections import deque
+from pathlib import Path
+
+import cv2
+
+from .cancel import Cancelled, CancelToken, cancellable
+from .config import JOBS_DIR
+from .memory import free_gpu, is_out_of_memory, memory_report
+from .video import probe, read_frame
+
+STAGE_WEIGHTS = {"detect": (0.0, 0.48), "shuttle": (0.48, 0.12), "track": (0.6, 0.12), "render": (0.72, 0.28)}
+
+
+def write_job(root: Path, job: dict) -> None:
+    """Save a job's record, in one move so that a reader never sees half a file."""
+    path = root / job["id"] / "job.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(path)
+
+
+def new_job(root: Path, filename: str, src_stream) -> dict:
+    """Create a job folder from a video stream: the copy of the video, its thumbnail and
+    its record. Used by the web app (upload) and by the command line (`--library`)."""
+    job_id = uuid.uuid4().hex[:12]
+    d = root / job_id
+    d.mkdir(parents=True)
+    ext = Path(filename).suffix.lower() or ".mp4"
+    video = d / f"input{ext}"
+    with open(video, "wb") as fh:
+        shutil.copyfileobj(src_stream, fh, length=4 * 1024 * 1024)
+    try:
+        meta = probe(video)
+    except Exception:
+        shutil.rmtree(d, ignore_errors=True)
+        raise
+    thumb = read_frame(video, min(1.0, meta["duration_s"] / 2))
+    h, w = thumb.shape[:2]
+    scale = 480 / max(w, h)
+    cv2.imwrite(str(d / "thumb.jpg"), cv2.resize(thumb, (int(w * scale), int(h * scale))),
+                [cv2.IMWRITE_JPEG_QUALITY, 85])
+    now = time.time()
+    job = {
+        "id": job_id, "filename": filename, "video": video.name, "created_at": now, "updated_at": now,
+        "status": "uploaded", "stage": None, "progress": 0.0, "error": None, "meta": meta,
+        "settings": None, "has_output": False,
+    }
+    write_job(root, job)
+    return job
+
+
+class Engine:
+    """The analysis, as the store sees it. The pipeline loads PyTorch and the models: it is
+    imported when first needed, so that the store (queue, cancelling, job files) can be
+    used, and tested, without them."""
+
+    def validate(self, settings: dict) -> None:
+        from .pipeline import JobSettings
+
+        JobSettings.from_dict(settings)
+
+    def run(self, video: Path, out_dir: Path, settings: dict, progress) -> None:
+        from .pipeline import JobSettings, run
+
+        run(video, out_dir, JobSettings.from_dict(settings), progress)
+
+
+class JobStore:
+    def __init__(self, root: Path = JOBS_DIR, engine: Engine | None = None) -> None:
+        self.root = root
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.engine = engine or Engine()
+        self.lock = threading.RLock()
+        # the jobs waiting for the worker, first in first out; `wake` tells it one has come
+        self.pending: deque[str] = deque()
+        self.wake = threading.Condition(self.lock)
+        # the job being analysed and the token that stops it
+        self.running: tuple[str, CancelToken] | None = None
+        self._recover()
+        self.worker = threading.Thread(target=self._work, daemon=True, name="nitobad-worker")
+        self.worker.start()
+
+    def _recover(self) -> None:
+        """Jobs interrupted when the server stopped go back to the queue, the one that was
+        being analysed first. Not those the user was getting rid of: a cancel or a delete
+        the pipeline had no time to obey is carried out now."""
+        resumed = []
+        for job in self.list():
+            if job.get("deleting"):
+                shutil.rmtree(self.dir(job["id"]), ignore_errors=True)
+            elif job["status"] == "processing" and job.get("cancelling"):
+                self._cancelled(job["id"])
+            elif job["status"] in ("queued", "processing"):
+                resumed.append(job)
+        resumed.sort(key=lambda j: (j["status"] != "processing", j.get("queued_at") or j.get("updated_at", 0)))
+        for job in resumed:
+            self.update(job["id"], status="queued", stage=None, progress=0.0)
+            self.pending.append(job["id"])
+
+    # ----------------------------------------------------------- storage
+    def dir(self, job_id: str) -> Path:
+        if not job_id or any(c not in "0123456789abcdef" for c in job_id):
+            raise KeyError(job_id)
+        return self.root / job_id
+
+    def get(self, job_id: str) -> dict:
+        path = self.dir(job_id) / "job.json"
+        if not path.exists():
+            raise KeyError(job_id)
+        with self.lock:
+            return json.loads(path.read_text(encoding="utf-8"))
+
+    def _save(self, job: dict) -> None:
+        self.dir(job["id"])  # refuses an id that is not one of ours
+        write_job(self.root, job)
+
+    def update(self, job_id: str, **fields) -> dict:
+        with self.lock:
+            job = self.get(job_id)
+            job.update(fields)
+            job["updated_at"] = time.time()
+            self._save(job)
+            return job
+
+    def list(self) -> list[dict]:
+        jobs = []
+        for d in self.root.iterdir():
+            if (d / "job.json").exists():
+                try:
+                    jobs.append(json.loads((d / "job.json").read_text(encoding="utf-8")))
+                except Exception:
+                    continue
+        return sorted(jobs, key=lambda j: -j.get("created_at", 0))
+
+    def create(self, filename: str, src_stream) -> dict:
+        return new_job(self.root, filename, src_stream)
+
+    def delete(self, job_id: str) -> bool:
+        """Delete a job and its files. The job being analysed is cancelled first, and deleted
+        by the worker once the pipeline has let go of its files: False is returned then, and
+        the job stays listed, with `deleting` set, for the few seconds that takes."""
+        with self.lock:
+            job = self.get(job_id)
+            if self.running and self.running[0] == job_id:
+                self.running[1].cancel()
+                self.update(job_id, cancelling=True, deleting=True)
+                return False
+            self._not_run_elsewhere(job)
+            if job_id in self.pending:
+                self.pending.remove(job_id)
+            shutil.rmtree(self.dir(job_id), ignore_errors=True)
+            return True
+
+    def video_path(self, job_id: str) -> Path:
+        return self.dir(job_id) / self.get(job_id)["video"]
+
+    # ------------------------------------------------------------- queue
+    def enqueue(self, job_id: str, settings: dict) -> dict:
+        with self.lock:
+            job = self.get(job_id)
+            if job["status"] in ("queued", "processing"):
+                raise RuntimeError("job already queued")
+            self.engine.validate(settings)  # validate early
+            # A finished result stays on disk until the new one is complete (see outputs.py).
+            # The settings that made it are kept: they come back with it if this run is cancelled.
+            shown = job["settings"] if job["status"] == "done" else None
+            job = self.update(job_id, settings=settings, result_settings=shown, status="queued", stage=None,
+                              progress=0.0, error=None, error_memory=None, queued_at=time.time(),
+                              cancelling=False, cancelled_at=None, cancelled_settings=None)
+            self.pending.append(job_id)
+            self.wake.notify()
+            return job
+
+    def cancel(self, job_id: str) -> dict:
+        """Stop the analysis of a job; returns the job as it is afterwards.
+
+        A job that waits leaves the queue at once. The one being analysed is asked to stop:
+        it stays `processing`, with `cancelling` set, for the few seconds the pipeline takes
+        to notice. Nothing happens to a job that is neither (the analysis may just have
+        finished when the user clicked)."""
+        with self.lock:
+            job = self.get(job_id)
+            if self.running and self.running[0] == job_id:
+                self.running[1].cancel()
+                return self.update(job_id, cancelling=True)
+            if job["status"] == "queued":
+                if job_id in self.pending:
+                    self.pending.remove(job_id)
+                return self._cancelled(job_id)
+            self._not_run_elsewhere(job)
+            return job
+
+    @staticmethod
+    def _not_run_elsewhere(job: dict) -> None:
+        """A job marked `processing` that this store is not running is being analysed by
+        another program: the command line with `--library` works in the same folder. It
+        cannot be stopped from here, and its files must not go from under it."""
+        if job["status"] == "processing":
+            raise RuntimeError("this analysis is running in another program (the command line): stop it there")
+
+    def _cancelled(self, job_id: str) -> dict:
+        """What a job becomes once its analysis is cancelled: `cancelled`, which is not an
+        error. A job that had a result before this run is `done` again and shows that result,
+        which the cancelled run did not touch, with the settings that made it. The settings
+        of the cancelled run are kept apart, to start it again without entering them twice.
+        The caches of the steps that had finished stay in both cases."""
+        with self.lock:
+            job = self.get(job_id)
+            fields = dict(status="cancelled", stage=None, progress=0.0, cancelling=False, cancelled_at=time.time(),
+                          cancelled_settings=job["settings"], result_settings=None)
+            if job.get("result_settings") is not None:
+                fields.update(status="done", stage="done", progress=1.0, settings=job["result_settings"])
+            return self.update(job_id, **fields)
+
+    # ------------------------------------------------------------ worker
+    def _work(self) -> None:
+        while True:
+            with self.wake:
+                while not self.pending:
+                    self.wake.wait()
+                job_id = self.pending.popleft()
+                token = self._begin(job_id)
+            if token is None:
+                continue
+            try:
+                self._process(job_id, token)
+            except Exception:
+                traceback.print_exc()
+            finally:
+                with self.lock:
+                    self.running = None
+
+    def _begin(self, job_id: str) -> CancelToken | None:
+        """Mark the next job of the queue as being analysed (with the lock held: a cancel
+        sees it either waiting or running, never in between)."""
+        try:
+            job = self.get(job_id)
+        except KeyError:
+            return None
+        if job["status"] != "queued":
+            return None
+        token = CancelToken()
+        self.running = (job_id, token)
+        self.update(job_id, status="processing", stage="detect", progress=0.0, started_at=time.time())
+        return token
+
+    def _process(self, job_id: str, token: CancelToken) -> None:
+        last = [0.0]
+
+        def progress(stage: str, frac: float) -> None:
+            start, span = STAGE_WEIGHTS.get(stage, (0.0, 1.0))
+            total = start + span * frac
+            now = time.time()
+            if now - last[0] > 0.5 or frac >= 1.0:
+                last[0] = now
+                self.update(job_id, stage=stage, progress=round(total, 4))
+
+        cancelled = False
+        try:
+            settings = self.get(job_id)["settings"]
+            with cancellable(token):  # the pipeline stops at its next checkpoint once the token is set
+                self.engine.run(self.video_path(job_id), self.dir(job_id), settings, progress)
+            # also when a cancel came too late for the pipeline to see it: the result is complete
+            end = dict(status="done", stage="done", progress=1.0, has_output=True, finished_at=time.time())
+        except Cancelled:
+            cancelled = True
+        except Exception as exc:
+            traceback.print_exc()
+            # the app explains out-of-memory errors (and what to free) instead of the raw message
+            memory = memory_report() if is_out_of_memory(exc) else None
+            end = dict(status="error", error=str(exc), error_memory=memory)
+        finally:
+            free_gpu()
+        with self.lock:
+            self.running = None
+            if self.get(job_id).get("deleting"):
+                shutil.rmtree(self.dir(job_id), ignore_errors=True)
+            elif cancelled:
+                self._cancelled(job_id)
+            else:
+                self.update(job_id, **end, cancelling=False, result_settings=None)

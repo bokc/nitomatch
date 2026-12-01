@@ -1,0 +1,30 @@
+name: Docker image
+
+# checks that the image still builds when its inputs change (CPU variant: smaller, same steps)
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - docker-compose.yml
+      - .dockerignore
+      - backend/requirements.txt
+      - frontend/package.json
+      - frontend/package-lock.json
+      - scripts/download_models.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build (CPU)
+        run: docker build --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cpu -t nitomatch:ci .
+      - name: Smoke test
+        run: |
+          docker run -d --name ns -p 8000:8000 nitomatch:ci sh -c "cd backend && uvicorn nitobad.api:app --host 0.0.0.0 --port 8000"
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/api/health && break; sleep 2; done
+          curl -fs http://localhost:8000/ | grep -q NitoMatch

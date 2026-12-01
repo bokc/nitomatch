@@ -1,0 +1,1070 @@
+# Coaching engine (phase 3): thresholds and texts, FR / EN.
+#
+# Loaded by backend/nitobad/coach.py and tactics.py. The rules come from
+# positioning.yaml and shots.yaml; this file holds what the engine needs to judge
+# a measure (thresholds) and to explain it (templates). Edit freely: the next
+# analysis uses the new values.
+#
+# Placeholders in {braces} are filled by the engine. Numbers arrive already
+# formatted for each language (decimal comma in French, units included).
+#
+# A rule may have:
+#   tip / good        what is said when the measure is bad / good
+#                     (tip_<case>, good_<case> when the rule has several cases)
+#   advice            how to improve: one text {fr, en} for everybody, or one per
+#                     level {beginner, intermediate, advanced}. The engine picks the
+#                     player's estimated level (see "levels"); the app can switch.
+#   exploit           the same weakness seen from across the net: what the
+#                     opponents should play. Feeds the "game plan" of the other side.
+#   use               for a strength: how the pair can build on it (game plan).
+#   theme             rules of the same theme say similar things: only the strongest
+#                     one of a theme enters a side's three priorities.
+#   confidence        medium / low when the measure leans on fragile data.
+#
+# Sources of the tactical advice: BWF Coach Education manual (level 1: base
+# position, split step), club coaching guides on doubles positioning, rotation and
+# return of serve (Badminton Insight, Badminton HQ, Badminton House, Badminton
+# Fanatiker, Decathlon Conseil Sport), checked against one another.
+
+thresholds:
+  min_samples: 4            # below this, a rule says nothing
+  # strokes
+  lift_short_m: 4.6         # a lift / clear intercepted closer than this to the net was short
+  lift_good_m: 5.2
+  net_high_m: 0.35          # net shot / push / block passing higher than this over the tape
+  net_tight_m: 0.22
+  serve_high_m: 0.30        # short serve
+  serve_tight_m: 0.15
+  overhead_low_m: 2.30      # height of the shuttle at an overhead contact
+  overhead_good_m: 2.55
+  errors_share_high: 0.25   # unforced errors worth a tip: this share of the points the player ends
+  lifts_share_high: 0.55    # share of a player's shots going up
+  lifts_share_good: 0.35
+  drop_long_m: 3.2          # a drop taken further than this from the net travelled too far
+  drop_good_m: 2.4
+  front_zone_m: 3.2         # shots played closer than this to the net: front court
+  front_contact_low_m: 0.8  # front court: shuttle taken lower than this (tape at 1.55 m)
+  front_contact_good_m: 1.2
+  cross_dx_m: 2.4           # a smash arriving this far sideways from where it was hit: cross-court
+  smash_cross_high: 0.5
+  # points
+  open_court_m: 1.2         # the shuttle landed this far from the nearest defender
+  between_m: 1.0            # ... and about as far from both partners (difference below this)
+  pressure_kmh: 150         # an opponent shot this fast puts the receiver under pressure
+  pressure_speed_ms: 3.0    # hitting while moving this fast = stretched
+  pressure_gap_s: 0.45      # less time than this between the two hits = rushed
+  # start of the rally
+  return_lift_high: 0.5     # share of the returns of a low serve that are lifted
+  return_lift_good: 0.25
+  receive_far_m: 3.0        # doubles: receiver's feet further than this from the net (short line at 1.98 m)
+  receive_good_m: 2.6
+  serve_far_m: 3.0          # doubles: server's feet further than this from the net
+  serve_good_m: 2.6
+  serve_points_min: 5       # serves needed to judge the points won on serve
+  serve_win_low: 0.35
+  serve_win_good: 0.6
+  short_lost_high: 0.5      # share of the lost points that end within four shots
+  # initiative
+  first_lift_high: 0.6      # share of the rallies in which this side lifts first
+  first_lift_good: 0.35
+  clear_share_high: 0.5     # doubles: share of the high shuttles cleared back instead of attacked
+  clear_share_good: 0.25
+  clear_share_high_singles: 0.7   # in singles the clear builds the rally: more tolerance
+  clear_share_good_singles: 0.45
+  targeted_min: 10          # opponents' shots needed to say one player is targeted
+  targeted_high: 0.65
+  # movement / posture
+  first_step_m: 0.30        # displacement that defines the first step
+  first_step_late_s: 0.45
+  first_step_good_s: 0.30
+  flex_low: 0.05            # hips lowered by less than 5 % of standing height: upright
+  flex_good: 0.09
+  stance_narrow_m: 0.45     # distance between the ankles, on the floor
+  stance_good_m: 0.55
+  split_hop: 0.03           # rise of the lower foot, fraction of the player's height
+  split_low: 0.20
+  racket_low: 0.30          # share of opponent hits with the racket up, front player in doubles
+  racket_good: 0.6
+  base_far_m: 1.0           # singles: distance to the base at the opponent's hit
+  base_good_m: 0.6
+  # doubles
+  rotation_low: 0.5
+  rotation_good: 0.75
+  overlap_m: 1.5            # partners closer than this leave one side empty
+  overlap_high: 0.12        # share of rally time
+  overlap_good: 0.05
+  middle_gap_m: 4.2         # side by side further apart than this: hole in the middle
+  middle_gap_high: 0.15
+  defence_close_m: 3.0      # defender closer than this to the net when the opponents smash
+  defence_deep_m: 5.4
+  defence_good_m: [3.4, 4.9]
+  front_close_m: 1.3        # front player closer than this to the net while the partner attacks
+  front_far_m: 3.4
+  front_pos_good_m: [1.7, 3.0]
+
+# Level of a player, estimated from what was measured on the video. Each measure
+# below gives 0 (beginner), 1 (intermediate) or 2 (advanced); the level is their
+# mean. [a, b] with a < b: the higher the better; with a > b: the lower the better.
+# Only measures that are solid on an ordinary video are listed: the split-step, the
+# first step and the height over the net rest on too few or too fine observations.
+levels:
+  min_marks: 3              # fewer measures than this: the default level
+  cut: [0.8, 1.45]          # mean below 0.8: beginner; below 1.45: intermediate; else advanced
+  default: intermediate
+  marks:
+    smash_max_kmh: [170, 250]
+    overhead_contact_m: [2.30, 2.55]
+    lift_depth_m: [4.6, 5.2]
+    front_contact_m: [0.8, 1.2]
+    hip_lowering: [0.05, 0.09]
+    high_attack_share: [0.5, 0.75]
+    lifts_share: [0.55, 0.35]
+    return_lift_share: [0.5, 0.2]
+    error_rate: [0.15, 0.06]
+
+words:
+  formation:
+    front_back: {fr: avant / arrière, en: front / back}
+    side_by_side: {fr: côte à côte, en: side by side}
+    transition: {fr: en transition, en: in transition}
+  zone:
+    front: {fr: "à l'avant", en: in the front court}
+    mid: {fr: à mi-court, en: at mid-court}
+    rear: {fr: au fond, en: in the rear court}
+  speed: {fr: " à {v} km/h", en: " at {v} km/h"}
+  including: {fr: ", dont {v}", en: ", including {v}"}
+  net: {fr: dans le filet, en: into the net}
+  out: {fr: dehors, en: out}
+  unknown_shot: {fr: coup non vu, en: unseen shot}
+
+# ----------------------------------------------------------------- points
+# Why a point was won or lost: one headline + causes.
+points:
+  outcome:
+    winner:
+      fr: "Coup gagnant de {player} : {shot}{speed}."
+      en: "Winner by {player}: {shot}{speed}."
+      hud: {fr: "{shot} GAGNANT · {player}", en: "{shot} WINNER · {player}"}
+    winner_unseen:
+      fr: "Point gagné par {team} : le volant est tombé dans le camp adverse (dernier coup non vu)."
+      en: "Point won by {team}: the shuttle landed on the other side (last shot not seen)."
+      hud: {fr: COUP GAGNANT, en: WINNER}
+    forced_error:
+      fr: "Faute provoquée : {player} met son {shot} {error}, sous la pression."
+      en: "Forced error: {player} hits a {shot} {error}, under pressure."
+      hud: {fr: "FAUTE PROVOQUÉE · {player}", en: "FORCED ERROR · {player}"}
+    unforced_error:
+      fr: "Faute directe de {player} : {shot} {error}."
+      en: "Unforced error by {player}: {shot} {error}."
+      hud: {fr: "FAUTE DIRECTE · {player}", en: "UNFORCED ERROR · {player}"}
+    service_fault:
+      fr: "Faute de service de {player} ({error})."
+      en: "Service fault by {player} ({error})."
+      hud: {fr: "FAUTE DE SERVICE · {player}", en: "SERVICE FAULT · {player}"}
+    unknown:
+      fr: "Fin d'échange non vue, point pour {team} (dernier coup : {shot} de {player})."
+      en: "End of rally not seen, point for {team} (last shot: {shot} by {player})."
+    serve:
+      fr: "Fin d'échange non vue : point pour {team}, qui sert l'échange suivant (dernier coup : {shot} de {player})."
+      en: "End of rally not seen: point for {team}, who serves the next rally (last shot: {shot} by {player})."
+    manual:
+      fr: "Point pour {team} (correction manuelle) ; dernier coup : {shot} de {player}."
+      en: "Point for {team} (manual correction); last shot: {shot} by {player}."
+  causes:
+    lifted_return:
+      fr: "Retour de service relevé par {player} : l'attaque est donnée dès le 2e coup."
+      en: "{player} lifted the return of serve: the attack was given away on the second shot."
+      hud: {fr: RETOUR RELEVÉ, en: LIFTED RETURN}
+    return_fault:
+      fr: "Faute de {player} sur le retour de service : point donné sans échange."
+      en: "Error by {player} on the return of serve: a point given away without a rally."
+      hud: {fr: FAUTE AU RETOUR, en: RETURN ERROR}
+    attack_given_up:
+      fr: "{player} dégage un volant haut au lieu de l'attaquer : l'attaque change de camp."
+      en: "{player} cleared a high shuttle instead of attacking it: the attack changed sides."
+      hud: {fr: ATTAQUE RENDUE, en: ATTACK GIVEN BACK}
+    open_court:
+      fr: "Le volant est tombé à {dist} du défenseur le plus proche ({player}) : zone non couverte."
+      en: "The shuttle landed {dist} from the nearest defender ({player}): uncovered area."
+      hud: {fr: ZONE LIBRE, en: OPEN COURT}
+    between:
+      fr: "Le volant est tombé entre {a} et {b}, à {dist} du plus proche : personne ne l'a pris."
+      en: "The shuttle landed between {a} and {b}, {dist} from the nearer one: nobody took it."
+      hud: {fr: ENTRE LES DEUX, en: BETWEEN THE TWO}
+    defender_beaten:
+      fr: "{player} était à {dist} du volant mais n'a pas pu le reprendre{speed}."
+      en: "{player} was {dist} from the shuttle but could not return it{speed}."
+    defence_close:
+      fr: "{player} défendait à {dist} du filet : trop près pour réagir à un smash."
+      en: "{player} was defending {dist} from the net: too close to react to a smash."
+      hud: {fr: DÉFENSE TROP PRÈS, en: DEFENDING TOO CLOSE}
+    wrong_formation:
+      fr: "Formation {formation} ({team}) au moment de l'attaque au lieu de côte à côte : un côté restait ouvert."
+      en: "{formation} formation ({team}) when the attack came instead of side by side: one side was open."
+      hud: {fr: MAUVAISE FORMATION, en: WRONG FORMATION}
+    empty_front:
+      fr: "Personne au filet ({team}) : les deux joueurs étaient à plus de {dist} du filet."
+      en: "Nobody at the net ({team}): both players were more than {dist} from the net."
+      hud: {fr: FILET LIBRE, en: NET LEFT OPEN}
+    short_lift:
+      fr: "Lob trop court de {player} : repris à {dist} du filet, l'adversaire a pu attaquer en position idéale."
+      en: "Short lift by {player}: taken {dist} from the net, the opponent attacked from an ideal position."
+      hud: {fr: LOB TROP COURT, en: SHORT LIFT}
+    high_net:
+      fr: "{shot} trop haut de {player} ({dist} au-dessus de la bande) : volant offert à l'attaque."
+      en: "{shot} by {player} too high ({dist} over the tape): an easy ball to attack."
+      hud: {fr: FILET TROP HAUT, en: LOOSE NET SHOT}
+    late_start:
+      fr: "Départ tardif de {player} : {time} avant le premier pas."
+      en: "Late start by {player}: {time} before the first step."
+      hud: {fr: DÉPART TARDIF, en: LATE START}
+    upright:
+      fr: "{player} attendait jambes presque tendues (hanches abaissées de {pct} seulement) : réaction plus lente."
+      en: "{player} was waiting with almost straight legs (hips lowered by only {pct}): slower reaction."
+    pressure_attack:
+      fr: "Sous la pression d'un {shot}{speed} de {player}."
+      en: "Under pressure from a {shot}{speed} by {player}."
+      hud: {fr: SOUS PRESSION, en: UNDER PRESSURE}
+    pressure_stretched:
+      fr: "{player} frappait en plein déplacement ({speed}) : en déséquilibre."
+      en: "{player} was hitting on the run ({speed}): off balance."
+      hud: {fr: EN DÉSÉQUILIBRE, en: OFF BALANCE}
+    pressure_rushed:
+      fr: "Seulement {time} pour jouer après le coup précédent."
+      en: "Only {time} to play after the previous shot."
+    unforced:
+      fr: "Aucune pression particulière : volant jouable."
+      en: "No particular pressure: a playable shuttle."
+      hud: {fr: SANS PRESSION, en: NO PRESSURE}
+    net_low:
+      fr: "Le volant est passé {dist} sous la bande."
+      en: "The shuttle passed {dist} below the tape."
+    out_long:
+      fr: "Out de {dist} derrière la ligne de fond."
+      en: "Out by {dist} past the back line."
+      hud: {fr: TROP LONG, en: TOO LONG}
+    out_side:
+      fr: "Out de {dist} sur le côté."
+      en: "Out by {dist} wide."
+      hud: {fr: TROP LARGE, en: TOO WIDE}
+    long_rally:
+      fr: "Échange long ({shots} coups)."
+      en: "Long rally ({shots} shots)."
+
+# ------------------------------------------------------------------ rules
+# Feedback items per player (or per pair). "tip" = to work on, "good" = strength.
+rules:
+  # ------------------------------------------------------------ strokes
+  lift_depth:
+    weight: 3
+    theme: lift
+    title: {fr: Profondeur des lobs, en: Lift depth}
+    tip:
+      fr: "Vos lobs et dégagements sont repris en moyenne à {value} du filet ({bad} sur {n} trop courts)."
+      en: "Your lifts and clears are taken on average {value} from the net ({bad} of {n} too short)."
+    good:
+      fr: "Lobs profonds : repris en moyenne à {value} du filet, l'adversaire attaque de loin."
+      en: "Deep lifts: taken on average {value} from the net, the opponent attacks from far away."
+    advice:
+      beginner:
+        fr: "Frappez vos lobs haut et loin, vers la ligne de fond : mieux vaut trop long que trop court."
+        en: "Hit your lifts high and far, towards the back line: too long is better than too short."
+      intermediate:
+        fr: "Visez le dernier mètre du terrain et levez plus haut quand vous êtes en retard : un lob court se fait smasher en position idéale."
+        en: "Aim for the last metre of the court and lift higher when you are late: a short lift gets smashed from an ideal position."
+      advanced:
+        fr: "Alternez lob haut (pour vous replacer) et lob tendu dans les coins (pour presser l'attaquant) ; jamais à mi-court."
+        en: "Mix high lifts (to recover) with flatter lifts to the corners (to rush the attacker); never to mid-court."
+    exploit:
+      fr: "Faites lever {player} : ses lobs sont repris à {value} du filet, prêts à smasher."
+      en: "Make {player} lift: those lifts are taken {value} from the net, ready to be smashed."
+    use:
+      fr: "Les lobs de {player} sont profonds ({value}) : levez sans crainte pour vous replacer, puis contrez."
+      en: "{player}'s lifts are deep ({value}): lift without fear to recover, then counter."
+  net_tight:
+    weight: 2
+    theme: net
+    title: {fr: Jeu au filet, en: Net play}
+    tip:
+      fr: "Vos filets, poussettes et blocs passent en moyenne {value} au-dessus de la bande : l'adversaire peut les attaquer."
+      en: "Your net shots, pushes and blocks pass on average {value} over the tape: the opponent can attack them."
+    good:
+      fr: "Jeu au filet serré : {value} au-dessus de la bande en moyenne."
+      en: "Tight net play: {value} over the tape on average."
+    advice:
+      beginner:
+        fr: "Au filet, ne frappez pas : posez le volant juste derrière la bande, raquette à plat."
+        en: "At the net, do not hit: lay the shuttle just over the tape with a flat racket."
+      intermediate:
+        fr: "Prenez le volant plus tôt, le plus haut possible près de la bande, et accompagnez-le sans le frapper."
+        en: "Take the shuttle earlier, as high and close to the tape as possible, and guide it rather than hit it."
+      advanced:
+        fr: "Prenez au ras de la bande et faites tourner le volant ; croisez seulement quand l'adversaire est engagé."
+        en: "Take it at tape height and spin the shuttle; go cross-court only once the opponent has committed."
+    exploit:
+      fr: "Jouez au filet sur {player} : ses réponses montent à {value} au-dessus de la bande, à tuer."
+      en: "Play to the net on {player}: the replies rise {value} over the tape, ready to kill."
+    use:
+      fr: "Amenez le jeu au filet : {player} y joue serré ({value}), l'adversaire devra lever."
+      en: "Bring the rally to the net: {player} plays tight there ({value}), the opponents will have to lift."
+  serve_tight:
+    weight: 2
+    theme: serve
+    title: {fr: Service court, en: Short serve}
+    tip:
+      fr: "Vos services courts passent en moyenne {value} au-dessus de la bande : le receveur peut attaquer."
+      en: "Your short serves pass on average {value} over the tape: the receiver can attack."
+    good:
+      fr: "Services courts rasants : {value} au-dessus de la bande en moyenne."
+      en: "Skimming short serves: {value} over the tape on average."
+    advice:
+      beginner:
+        fr: "Tenez le volant devant vous et poussez-le doucement, sans élan : il doit passer juste au-dessus de la bande."
+        en: "Hold the shuttle in front of you and push it gently, without a swing: it should just clear the tape."
+      intermediate:
+        fr: "Le volant doit culminer avant la bande et redescendre en passant le filet ; poussez-le avec le pouce, sans élan."
+        en: "The shuttle should peak before the tape and be falling as it crosses; push it with the thumb, without a swing."
+      advanced:
+        fr: "Même geste pour le service court et le flick ; servez au T, variez vers le couloir et le corps du receveur."
+        en: "Same action for the low serve and the flick; serve to the T, vary to the tramline and the receiver's body."
+    exploit:
+      fr: "Attaquez le service de {player} : il passe {value} au-dessus de la bande."
+      en: "Attack {player}'s serve: it passes {value} over the tape."
+  overhead_height:
+    weight: 2
+    theme: overhead
+    title: {fr: Hauteur de frappe au-dessus de la tête, en: Overhead contact height}
+    tip:
+      fr: "Vos frappes hautes sont prises en moyenne à {value} : vous laissez trop descendre le volant."
+      en: "Your overhead shots are taken on average at {value}: you let the shuttle drop too much."
+    good:
+      fr: "Frappes hautes prises tôt : {value} en moyenne."
+      en: "Overhead shots taken early: {value} on average."
+    advice:
+      beginner:
+        fr: "Placez-vous sous le volant, de profil, et frappez bras tendu au-dessus de la tête."
+        en: "Get under the shuttle, side on, and hit with a straight arm above your head."
+      intermediate:
+        fr: "Placez-vous derrière le volant plus vite et frappez bras tendu, devant vous : un volant pris haut part plus vite et plus vers le bas."
+        en: "Get behind the shuttle sooner and hit with a straight arm, in front of you: a shuttle taken high goes faster and steeper."
+      advanced:
+        fr: "Sautez pour prendre le volant au plus haut, devant l'épaule : l'angle du smash vient de la hauteur de frappe."
+        en: "Jump to take the shuttle at full height, in front of the shoulder: the smash angle comes from the contact height."
+    exploit:
+      fr: "Levez haut et loin sur {player} : frappe à {value} seulement, son attaque plonge peu."
+      en: "Lift high and deep to {player}: contact at only {value}, an attack that does not come down steeply."
+  lifts_share:
+    weight: 2
+    theme: lifting
+    title: {fr: Volants relevés, en: Lifted shuttles}
+    tip:
+      fr: "Vous relevez {value} de vos volants : l'adversaire garde l'attaque."
+      en: "You lift {value} of your shots: the opponents keep the attack."
+    good:
+      fr: "Vous ne relevez que {value} de vos volants : vous gardez l'initiative."
+      en: "You lift only {value} of your shots: you keep the initiative."
+    advice:
+      beginner:
+        fr: "Dès que le volant est au-dessus de la bande, jouez-le vers le bas ou à plat ; le lob sert à se sortir d'un mauvais pas."
+        en: "As soon as the shuttle is above the tape, play it down or flat; the lift is for getting out of trouble."
+      intermediate:
+        fr: "Quand le volant arrive sous la bande, cherchez d'abord un filet serré ou une poussette à plat ; ne levez que si vous êtes en retard."
+        en: "When the shuttle comes below the tape, look first for a tight net shot or a flat push; only lift when you are late."
+      advanced:
+        fr: "Remplacez le lob par un bloc au filet ou un drive de contre : le camp qui lève le premier perd le plus souvent l'échange."
+        en: "Replace the lift with a block to the net or a counter drive: the side that lifts first usually loses the rally."
+    exploit:
+      fr: "Tenez l'attaque : {player} relève {value} de ses volants, joueur avant prêt à tuer."
+      en: "Keep attacking: {player} lifts {value} of the shots, front player ready to kill."
+  drop_tight:
+    weight: 2
+    theme: drop
+    confidence: medium
+    title: {fr: Longueur des amortis, en: Drop length}
+    tip:
+      fr: "Vos amortis sont repris à {value} du filet : trop longs, l'adversaire les joue sans se baisser."
+      en: "Your drops are taken {value} from the net: too long, the opponent plays them without bending."
+    good:
+      fr: "Amortis courts : repris à {value} du filet, l'adversaire doit lever."
+      en: "Short drops: taken {value} from the net, the opponent has to lift."
+    advice:
+      beginner:
+        fr: "Freinez votre geste à l'impact : l'amorti doit tomber juste derrière le filet."
+        en: "Slow your swing at contact: the drop should fall just behind the net."
+      intermediate:
+        fr: "Visez avant la ligne de service court et prenez le volant haut pour qu'il plonge."
+        en: "Aim in front of the short service line and take the shuttle high so that it dips."
+      advanced:
+        fr: "Même préparation que le smash ; alternez amorti lent serré et amorti rapide coupé vers les couloirs."
+        en: "Same preparation as the smash; mix slow tight drops with fast sliced drops to the tramlines."
+    exploit:
+      fr: "Avancez sur les amortis de {player} : repris à {value} du filet, vous pouvez les pousser à plat."
+      en: "Step in on {player}'s drops: taken {value} from the net, you can push them flat."
+  front_contact:
+    weight: 3
+    theme: front
+    confidence: medium
+    title: {fr: Volant pris tard à l'avant, en: Late contact in the front court}
+    tip:
+      fr: "À l'avant, vous prenez le volant à {value} du sol en moyenne (bande à 1,55 m) : il ne vous reste souvent que le lob."
+      en: "In the front court you take the shuttle {value} off the floor on average (tape at 1.55 m): often only the lift is left."
+    good:
+      fr: "À l'avant, volant pris tôt ({value} du sol en moyenne) : vous gardez le choix du coup."
+      en: "In the front court you take the shuttle early ({value} off the floor on average): you keep your options."
+    advice:
+      beginner:
+        fr: "Dès que le volant part court, avancez raquette tendue devant vous, en fente du pied côté raquette : plus il est pris haut, plus vous avez de choix."
+        en: "As soon as the shuttle goes short, move in with the racket stretched in front, lunging on the racket foot: the higher you take it, the more choices you have."
+      intermediate:
+        fr: "Attendez raquette haute et partez sur le geste adverse : au-dessus de la bande le volant se tue, juste dessous jouez un filet serré plutôt qu'un lob."
+        en: "Wait with the racket up and move on the opponent's swing: above the tape you kill it, just below play a tight net shot rather than a lift."
+      advanced:
+        fr: "Lisez l'amorti sur la préparation adverse, prenez au ras de la bande et faites tourner le volant pour forcer un lob court."
+        en: "Read the drop from the opponent's preparation, take it at tape height and spin the shuttle to force a short lift."
+    exploit:
+      fr: "Amortis et filets sur {player} : volant pris à {value} du sol, il ne reste que le lob."
+      en: "Drops and net shots to {player}: the shuttle is taken {value} off the floor, only the lift is left."
+  smash_cross:
+    weight: 1
+    theme: smash_dir
+    confidence: medium
+    title: {fr: Smashs croisés, en: Cross-court smashes}
+    tip:
+      fr: "{bad} de vos {n} smashs sont croisés : le volant met plus de temps et votre côté reste ouvert."
+      en: "{bad} of your {n} smashes go cross-court: the shuttle takes longer and your own side stays open."
+    advice:
+      beginner:
+        fr: "Smashez droit devant vous : c'est le chemin le plus court."
+        en: "Smash straight ahead: it is the shortest way."
+      intermediate:
+        fr: "Smashez dans l'axe ou au milieu entre les deux défenseurs ; le croisé seulement sur un lob court."
+        en: "Smash straight or down the middle between the two defenders; cross-court only on a short lift."
+      advanced:
+        fr: "Visez la hanche côté raquette du défenseur en face ou le milieu ; gardez le croisé comme variation quand votre partenaire couvre déjà la ligne."
+        en: "Aim at the racket hip of the straight defender or the middle; keep the cross as a variation when your partner already covers the line."
+    exploit:
+      fr: "Sur le smash de {player}, souvent croisé ({bad} sur {n}), bloquez le long de la ligne : ce côté reste ouvert."
+      en: "{player}'s smash is often cross-court ({bad} of {n}): block down the line, that side stays open."
+  errors:
+    weight: 3
+    theme: errors
+    title: {fr: Fautes directes, en: Unforced errors}
+    tip:
+      fr: "{value} fautes directes (sans pression adverse) sur {n} points terminés par vos coups{detail}."
+      en: "{value} unforced errors (no pressure from the opponents) out of {n} points ended by your shots{detail}."
+    advice:
+      beginner:
+        fr: "Remettez le volant une fois de plus : visez le milieu du terrain, 50 cm au-dessus de la bande."
+        en: "Put the shuttle back one more time: aim for the middle of the court, 50 cm over the tape."
+      intermediate:
+        fr: "Sur un volant facile, visez plus loin des lignes et plus haut au-dessus du filet : un point donné compte autant qu'un point gagné."
+        en: "On an easy shuttle, aim further from the lines and higher over the net: a point given away counts as much as a point won."
+      advanced:
+        fr: "Gardez 30 cm de marge sur les lignes quand vous n'êtes pas en position ; n'attaquez fort qu'équilibré."
+        en: "Keep a 30 cm margin on the lines when you are out of position; only attack hard when balanced."
+    exploit:
+      fr: "Faites durer l'échange sur {player} : {value} fautes directes sans pression."
+      en: "Keep the rally going on {player}: {value} unforced errors without pressure."
+  winners:
+    weight: 1
+    title: {fr: Coups gagnants, en: Winners}
+    good:
+      fr: "{value} coups gagnants{detail}."
+      en: "{value} winners{detail}."
+  smash_power:
+    weight: 1
+    theme: smash
+    title: {fr: Smash, en: Smash}
+    good:
+      fr: "Smash puissant : jusqu'à {value} ({n} smashs mesurés)."
+      en: "Powerful smash: up to {value} ({n} smashes measured)."
+    use:
+      fr: "Créez des lobs courts pour le smash de {player} ({value}) : filets serrés et poussettes à plat."
+      en: "Create short lifts for {player}'s smash ({value}): tight net shots and flat pushes."
+
+  # ---------------------------------------------------- start of the rally
+  serve_return:
+    weight: 3
+    theme: lifting
+    confidence: medium
+    title: {fr: Retour de service, en: Return of serve}
+    tip:
+      fr: "Vous relevez {bad} retours de service court sur {n} : l'adversaire attaque dès le 3e coup."
+      en: "You lift {bad} of {n} returns of a low serve: the opponents attack on the third shot."
+    good:
+      fr: "Retours de service joués à plat ou au filet dans {value} des cas : vous prenez l'initiative."
+      en: "Returns of serve played flat or to the net {value} of the time: you take the initiative."
+    advice:
+      beginner:
+        fr: "Raquette levée devant vous, avancez sur le service et poussez le volant à plat ou posez-le au filet au lieu de le lever."
+        en: "Racket up in front of you, step into the serve and push it flat or lay it at the net instead of lifting."
+      intermediate:
+        fr: "Prenez le service tôt, au-dessus de la bande : poussette à mi-court dans le couloir, filet serré ou drive sur le serveur."
+        en: "Take the serve early, above the tape: push to the mid-court tramline, tight net shot or drive at the server."
+      advanced:
+        fr: "Variez : poussette entre le serveur et son partenaire, filet croisé, attaque sur le corps ; gardez le lob pour punir un serveur qui avance trop."
+        en: "Vary: push between the server and the partner, cross net shot, attack at the body; keep the lift to punish a server who moves in too far."
+    exploit:
+      fr: "Servez court sur {player} : retour relevé {bad} fois sur {n}, préparez l'attaque au 3e coup."
+      en: "Serve low to {player}: the return was lifted {bad} times out of {n}, be ready to attack on the third shot."
+  return_errors:
+    weight: 3
+    theme: start
+    confidence: medium
+    title: {fr: Fautes au retour de service, en: Errors on the return of serve}
+    tip:
+      fr: "{value} fautes sur le retour de service ({n} retours joués)."
+      en: "{value} errors on the return of serve ({n} returns played)."
+    advice:
+      beginner:
+        fr: "Assurez le retour : poussez le volant nettement au-dessus de la bande, vers le milieu du terrain, sans chercher le point."
+        en: "Make the return safe: push the shuttle clearly over the tape, to the middle of the court, without going for the point."
+      intermediate:
+        fr: "Raquette haute et devant vous avant le service ; visez 20 à 30 cm au-dessus de la bande."
+        en: "Racket up and in front of you before the serve; aim 20 to 30 cm over the tape."
+      advanced:
+        fr: "Geste court, prise raccourcie ; décidez du retour avant le service et ne changez que si le service flotte."
+        en: "Short swing, short grip; decide the return before the serve and change only if the serve floats."
+    exploit:
+      fr: "Servez serré sur {player} : {value} fautes au retour."
+      en: "Serve tight to {player}: {value} errors on the return."
+  receive_position:
+    weight: 2
+    theme: receive
+    confidence: medium
+    title: {fr: Position de réception, en: Receiving position}
+    tip:
+      fr: "Vous attendez le service à {value} du filet, soit {gap} derrière la ligne de service court."
+      en: "You wait for the serve {value} from the net, {gap} behind the short service line."
+    good:
+      fr: "Vous recevez près de la ligne de service ({value} du filet) : le volant est pris tôt."
+      en: "You receive close to the service line ({value} from the net): the shuttle is taken early."
+    advice:
+      beginner:
+        fr: "Avancez jusqu'à la ligne de service court, un pied devant l'autre, raquette levée devant vous."
+        en: "Move up to the short service line, one foot in front of the other, racket up in front of you."
+      intermediate:
+        fr: "Pied avant juste derrière la ligne, poids vers l'avant, raquette à hauteur de bande : vous prenez le service plus tôt et plus haut."
+        en: "Front foot just behind the line, weight forward, racket at tape height: you take the serve earlier and higher."
+      advanced:
+        fr: "Collez la ligne en gardant la jambe arrière chargée pour reculer sur le flick ; décalez-vous vers le T pour fermer le service au centre."
+        en: "Toe the line with the back leg loaded to go back for the flick; shade towards the T to close the serve down the middle."
+    exploit:
+      fr: "Servez court et serré sur {player}, qui reçoit à {value} du filet : le volant sera pris bas."
+      en: "Serve low and tight to {player}, who receives {value} from the net: the shuttle will be taken low."
+  serve_position:
+    weight: 2
+    theme: serve_pos
+    confidence: medium
+    title: {fr: Position au service, en: Serving position}
+    tip:
+      fr: "Vous servez à {value} du filet, soit {gap} derrière la ligne de service court."
+      en: "You serve {value} from the net, {gap} behind the short service line."
+    good:
+      fr: "Vous servez près de la ligne ({value} du filet) : le volant voyage peu et vous êtes déjà au filet."
+      en: "You serve close to the line ({value} from the net): the shuttle travels little and you are already at the net."
+    advice:
+      beginner:
+        fr: "Servez depuis le T, juste derrière la ligne de service court : le volant a moins de chemin à faire."
+        en: "Serve from the T, just behind the short service line: the shuttle has less distance to travel."
+      intermediate:
+        fr: "Servez au T puis restez devant, raquette haute : le serveur couvre le filet, son partenaire le reste du terrain."
+        en: "Serve from the T, then stay in front with the racket up: the server covers the net, the partner the rest of the court."
+      advanced:
+        fr: "Du T, suivez votre service d'un pas vers le retour probable pour couper les filets et les poussettes."
+        en: "From the T, follow your serve with a step towards the likely return to cut off net shots and pushes."
+    exploit:
+      fr: "Avancez sur le service de {player}, joué à {value} du filet : il met du temps à arriver, prenez-le tôt."
+      en: "Step into {player}'s serve, played {value} from the net: it takes time to arrive, take it early."
+  serve_points:
+    weight: 2
+    theme: start
+    title: {fr: Points sur votre service, en: Points on your serve}
+    tip:
+      fr: "Vous ne gagnez que {won} points sur {n} quand vous servez."
+      en: "You win only {won} of {n} points when you serve."
+    good:
+      fr: "{won} points gagnés sur {n} sur votre service."
+      en: "{won} of {n} points won on your serve."
+    advice:
+      beginner:
+        fr: "Assurez un service court qui passe juste au-dessus de la bande, puis levez la raquette."
+        en: "Play a safe low serve that just clears the tape, then get the racket up."
+      intermediate:
+        fr: "Préparez le 3e coup : serveur au filet, partenaire prêt à attaquer tout retour relevé."
+        en: "Prepare the third shot: server at the net, partner ready to attack any lifted return."
+      advanced:
+        fr: "Variez court au T, court extérieur et flick ; servez sur le receveur le moins agressif."
+        en: "Vary low to the T, low wide and flick; serve to the less aggressive receiver."
+  short_rallies:
+    weight: 2
+    theme: start
+    title: {fr: Débuts d'échange, en: First shots of the rally}
+    tip:
+      fr: "{value} de vos {n} points perdus le sont dans les 4 premiers coups (vous en gagnez {won} ainsi)."
+      en: "{value} of your {n} lost points are lost within the first 4 shots (you win {won} that way)."
+    advice:
+      beginner:
+        fr: "Travaillez le service et le retour : ce sont eux qui décident de ces échanges."
+        en: "Work on the serve and the return: they decide these rallies."
+      intermediate:
+        fr: "Répétez service, retour et 3e coup : un retour à plat, et un serveur qui suit son service au filet."
+        en: "Drill serve, return and third shot: a flat return, and a server who follows the serve to the net."
+      advanced:
+        fr: "Préparez deux schémas de service et de retour par match, et changez dès que l'adversaire s'adapte."
+        en: "Prepare two serve and return patterns per match, and change as soon as the opponents adapt."
+    exploit:
+      fr: "Mettez la pression dès le service et le retour : {value} de leurs {n} points perdus le sont en 4 coups ou moins."
+      en: "Put pressure on from the serve and the return: {value} of their {n} lost points are lost within 4 shots."
+
+  # ----------------------------------------------------------- initiative
+  first_lift:
+    weight: 3
+    theme: lifting
+    confidence: medium
+    title: {fr: Qui lève en premier, en: Who lifts first}
+    tip:
+      fr: "Vous relevez en premier dans {mine} échanges sur {n}, et vous en perdez {lost}."
+      en: "You are the first to lift in {mine} of {n} rallies, and you lose {lost} of them."
+    good:
+      fr: "L'adversaire relève en premier dans {opp} échanges sur {n} : vous prenez l'attaque."
+      en: "The opponents lift first in {opp} of {n} rallies: you take the attack."
+    advice:
+      beginner:
+        fr: "Tant que le volant est jouable devant vous, poussez-le à plat ou posez-le au filet au lieu de le lever."
+        en: "As long as the shuttle is playable in front of you, push it flat or lay it at the net instead of lifting."
+      intermediate:
+        fr: "Service, retour, 3e coup : gardez le volant bas ; le premier qui lève donne le smash."
+        en: "Serve, return, third shot: keep the shuttle low; the first to lift gives the smash away."
+      advanced:
+        fr: "Tenez le milieu de terrain à plat, poussettes à mi-court dans les couloirs, pour forcer l'adversaire à lever."
+        en: "Hold the mid-court with flat shots, pushes to the mid-court tramlines, to force the opponents to lift."
+    exploit:
+      fr: "Gardez le volant bas en début d'échange : ils relèvent en premier {mine} fois sur {n}."
+      en: "Keep the shuttle low early in the rally: they lift first {mine} times out of {n}."
+  attack_choice:
+    weight: 3
+    theme: attack
+    confidence: medium
+    title: {fr: Volants hauts, en: High shuttles}
+    tip:
+      fr: "Sur {n} volants hauts, vous dégagez {bad} fois au lieu d'attaquer : l'adversaire reprend la main."
+      en: "Out of {n} high shuttles, you clear {bad} instead of attacking: the opponents take the initiative back."
+    good:
+      fr: "Vous attaquez {value} des volants hauts (smash ou amorti) : vous gardez la main."
+      en: "You attack {value} of the high shuttles (smash or drop): you keep the initiative."
+    advice:
+      beginner:
+        fr: "Sur un volant haut, frappez vers le bas : un amorti ou un smash, même doux, oblige l'adversaire à relever."
+        en: "On a high shuttle, hit down: a drop or a smash, even a soft one, makes the opponent lift."
+      intermediate:
+        fr: "Gardez l'attaque : smash si vous êtes derrière le volant, amorti rapide si vous êtes en retard ; ne dégagez qu'en déséquilibre."
+        en: "Keep the attack: smash when you are behind the shuttle, fast drop when you are late; clear only when off balance."
+      advanced:
+        fr: "Alternez smash, demi-smash et amorti coupé sur la même préparation ; le dégagement tendu seulement pour repousser un joueur avant qui anticipe."
+        en: "Mix smash, half smash and sliced drop from the same preparation; the flat clear only to push back a front player who anticipates."
+    exploit:
+      fr: "Levez haut sur {player} sans crainte : {bad} volants hauts sur {n} sont dégagés, pas attaqués."
+      en: "Lift high to {player} without fear: {bad} of {n} high shuttles are cleared, not attacked."
+  targeted:
+    weight: 1
+    theme: targeted
+    confidence: medium
+    title: {fr: Joueur visé, en: Targeted player}
+    tip:
+      fr: "{player} reçoit {value} des volants adverses ({n} coups) : l'adversaire insiste sur un joueur."
+      en: "{player} receives {value} of the opponents' shots ({n} shots): they are picking on one player."
+    advice:
+      beginner:
+        fr: "Le partenaire de {player} se rapproche et prend les volants du milieu."
+        en: "{player}'s partner moves closer and takes the shuttles down the middle."
+      intermediate:
+        fr: "Sortez {player} de la pression : un lob croisé change l'attaquant et le défenseur visé."
+        en: "Take the pressure off {player}: a cross-court lift changes the attacker and the defender under fire."
+      advanced:
+        fr: "Servez-vous-en : {player} bloque court au filet, son partenaire avance pour tuer le retour."
+        en: "Use it: {player} blocks short to the net, the partner moves in to kill the reply."
+
+  # ------------------------------------------------- posture and movement
+  ready_stance:
+    weight: 2
+    theme: posture
+    title: {fr: Position d'attente, en: Ready stance}
+    tip:
+      fr: "Au moment de la frappe adverse, vos hanches ne sont abaissées que de {value} en moyenne : jambes presque tendues."
+      en: "When the opponent hits, your hips are lowered by only {value} on average: legs almost straight."
+    good:
+      fr: "Bonne position d'attente : hanches abaissées de {value} en moyenne à la frappe adverse."
+      en: "Good ready stance: hips lowered by {value} on average when the opponent hits."
+    advice:
+      beginner:
+        fr: "Genoux fléchis, pieds écartés, raquette devant vous avant chaque frappe adverse."
+        en: "Knees bent, feet apart, racket in front of you before every shot of the opponent."
+      intermediate:
+        fr: "Genoux fléchis, poids sur l'avant des pieds, raquette devant : on démarre plus vite d'une position basse."
+        en: "Knees bent, weight on the balls of the feet, racket in front: you push off faster from a low position."
+      advanced:
+        fr: "Abaissez-vous au moment de la frappe adverse (split-step) plutôt que de rester bas tout l'échange."
+        en: "Drop as the opponent hits (split-step) rather than staying low for the whole rally."
+    exploit:
+      fr: "Variez amorti et smash sur {player} : jambes presque tendues, démarrage plus lent."
+      en: "Mix drops and smashes on {player}: almost straight legs, a slower start."
+  stance_width:
+    weight: 1
+    theme: posture
+    title: {fr: Appuis, en: Base of support}
+    tip:
+      fr: "Pieds serrés à la frappe adverse ({value} entre les chevilles en moyenne) : appuis instables."
+      en: "Feet close together when the opponent hits ({value} between the ankles on average): unstable base."
+    good:
+      fr: "Appuis larges et stables : {value} entre les chevilles à la frappe adverse."
+      en: "Wide, stable base: {value} between the ankles when the opponent hits."
+    advice:
+      fr: "Écartez les pieds d'environ la largeur des épaules ou un peu plus pour pouvoir partir des deux côtés."
+      en: "Keep the feet about shoulder-width apart or a little more to push off to either side."
+  split_step:
+    weight: 1
+    theme: movement
+    confidence: low
+    title: {fr: Split-step, en: Split-step}
+    tip:
+      fr: "Peu de split-step détectés : {value} des frappes adverses."
+      en: "Few split-steps detected: {value} of the opponent's hits."
+    good:
+      fr: "Split-step fréquent : {value} des frappes adverses."
+      en: "Frequent split-step: {value} of the opponent's hits."
+    advice:
+      beginner:
+        fr: "Faites un petit saut sur place juste avant chaque frappe adverse."
+        en: "Make a small hop on the spot just before every shot of the opponent."
+      intermediate:
+        fr: "Faites un petit saut d'équilibre juste avant que l'adversaire touche le volant, et retombez en vous élançant vers lui."
+        en: "Make a small balancing hop just before the opponent hits, and land pushing off towards the shuttle."
+      advanced:
+        fr: "Retombez pieds écartés à l'instant de l'impact adverse, déjà orienté vers la réponse la plus probable."
+        en: "Land with the feet apart at the instant the opponent hits, already turned towards the most likely reply."
+  first_step:
+    weight: 2
+    theme: movement
+    title: {fr: Premier pas, en: First step}
+    tip:
+      fr: "Sur les volants rapides, il vous faut en moyenne {value} pour faire le premier pas (30 cm) après la frappe adverse."
+      en: "On fast shuttles, you need {value} on average to make the first step (30 cm) after the opponent's hit."
+    good:
+      fr: "Démarrage rapide : premier pas en {value} en moyenne après la frappe adverse."
+      en: "Quick start: first step in {value} on average after the opponent's hit."
+    advice:
+      beginner:
+        fr: "Regardez la raquette adverse, pas le volant en l'air : vous partirez plus tôt."
+        en: "Watch the opponent's racket, not the shuttle in the air: you will leave earlier."
+      intermediate:
+        fr: "Lisez la préparation adverse et synchronisez votre split-step avec sa frappe pour partir dès que la direction est connue."
+        en: "Read the opponent's preparation and time your split-step with the hit to leave as soon as the direction is known."
+      advanced:
+        fr: "Réduisez les options : après votre coup, placez-vous du côté de la réponse la plus rapide, la ligne droite."
+        en: "Narrow the options: after your shot, stand on the side of the fastest reply, the straight one."
+    exploit:
+      fr: "Changez de direction sur {player} : premier pas en {value}."
+      en: "Change direction on {player}: first step in {value}."
+  racket_up:
+    weight: 2
+    theme: net_ready
+    title: {fr: Raquette haute au filet, en: Racket up at the net}
+    tip:
+      fr: "Au filet, raquette basse (sous la poitrine) à {low} des frappes adverses."
+      en: "At the net, racket low (below the chest) for {low} of the opponent's hits."
+    good:
+      fr: "Raquette haute au filet : {value} des frappes adverses."
+      en: "Racket up at the net: {value} of the opponent's hits."
+    advice:
+      beginner:
+        fr: "Au filet, gardez la raquette levée devant vous, tête de raquette au-dessus de la bande."
+        en: "At the net, keep the racket up in front of you, racket head above the tape."
+      intermediate:
+        fr: "Joueur avant : tête de raquette au-dessus de la bande, devant le visage, pour intercepter tôt et pousser vers le bas."
+        en: "Front player: racket head above the tape, in front of the face, to intercept early and push down."
+      advanced:
+        fr: "Raquette haute et prise courte ; suivez le volant de la tête de raquette pour couper les drives et les retours croisés."
+        en: "Racket up and a short grip; follow the shuttle with the racket head to cut off drives and cross replies."
+    exploit:
+      fr: "Jouez vite et à plat sur {player} au filet : raquette basse à {low} des frappes."
+      en: "Play fast and flat at {player} at the net: racket low for {low} of the hits."
+  base_recovery:
+    weight: 3
+    theme: position
+    title: {fr: Replacement, en: Recovery}
+    tip:
+      fr: "À la frappe adverse, vous êtes en moyenne à {value} de votre base."
+      en: "When the opponent hits, you are on average {value} from your base."
+    good:
+      fr: "Bon replacement : {value} de la base en moyenne à la frappe adverse."
+      en: "Good recovery: {value} from the base on average when the opponent hits."
+    advice:
+      beginner:
+        fr: "Après chaque frappe, revenez au centre de votre demi-terrain."
+        en: "After each shot, come back to the centre of your half."
+      intermediate:
+        fr: "Après chaque frappe, revenez vers le centre de votre demi-terrain avant que l'adversaire touche le volant."
+        en: "After each shot, head back to the centre of your half before the opponent touches the shuttle."
+      advanced:
+        fr: "Votre base bouge : décalée du côté où vous avez joué (la ligne droite arrive plus vite), plus en arrière après un lob, plus en avant après un filet serré."
+        en: "Your base moves: shifted to the side you played to (the straight reply comes faster), deeper after a lift, further forward after a tight net shot."
+    exploit:
+      fr: "Jouez à l'opposé de {player} : à {value} de sa base au moment de vos frappes."
+      en: "Play away from {player}: {value} from the base when you hit."
+
+  # --------------------------------------------------------------- doubles
+  rotation_defence:
+    weight: 3
+    theme: rotation
+    title: {fr: Passage en défense, en: Switching to defence}
+    tip:
+      fr: "Après avoir relevé, vous n'êtes côte à côte à la frappe adverse que dans {value} des cas ({bad} oublis sur {n})."
+      en: "After lifting, you are side by side at the opponent's hit only {value} of the time ({bad} of {n} missed)."
+    good:
+      fr: "Après avoir relevé, côte à côte à la frappe adverse dans {value} des cas."
+      en: "After lifting, side by side at the opponent's hit {value} of the time."
+    advice:
+      beginner:
+        fr: "Vous avez levé ? Chacun sa moitié de terrain, côte à côte, tout de suite."
+        en: "You lifted? One half of the court each, side by side, at once."
+      intermediate:
+        fr: "Dès que votre équipe lève, chacun prend sa moitié en largeur, à 3,5–4,5 m du filet, raquette basse devant, prêt en revers."
+        en: "As soon as your side lifts, each player takes one half of the width, 3.5–4.5 m from the net, racket low in front, backhand ready."
+      advanced:
+        fr: "Décalez-vous du côté où vous avez levé : le défenseur en face couvre la ligne, l'autre le milieu et le croisé."
+        en: "Shift to the side you lifted to: the straight defender covers the line, the other one the middle and the cross."
+    exploit:
+      fr: "Attaquez dès qu'ils lèvent : ils ne sont côte à côte que dans {value} des cas."
+      en: "Attack as soon as they lift: they are side by side only {value} of the time."
+  rotation_attack:
+    weight: 2
+    theme: rotation_attack
+    title: {fr: Passage en attaque, en: Switching to attack}
+    tip:
+      fr: "Après un smash ou un amorti, vous passez avant / arrière dans seulement {value} des cas ({bad} oublis sur {n})."
+      en: "After a smash or a drop, you get front / back only {value} of the time ({bad} of {n} missed)."
+    good:
+      fr: "Après un smash ou un amorti, avant / arrière dans {value} des cas."
+      en: "After a smash or a drop, front / back {value} of the time."
+    advice:
+      beginner:
+        fr: "Votre partenaire smashe ? Avancez vers le filet, raquette haute."
+        en: "Your partner smashes? Move up to the net, racket up."
+      intermediate:
+        fr: "Quand votre partenaire attaque, avancez vers la ligne de service court au centre, raquette haute, pour tuer le retour."
+        en: "When your partner attacks, move up to the centre of the short service line, racket up, to kill the reply."
+      advanced:
+        fr: "Joueur avant un pas derrière la ligne de service, décalé du côté du smash, pour couper les retours à plat ; l'arrière enchaîne en avançant."
+        en: "Front player one step behind the service line, shifted to the side of the smash, to cut off flat replies; the rear player follows in."
+    exploit:
+      fr: "Bloquez court au filet sur leurs attaques : personne n'y monte ({value} des cas seulement)."
+      en: "Block short to the net on their attacks: nobody moves up there (only {value} of the time)."
+  front_position:
+    weight: 2
+    theme: rotation_attack
+    confidence: medium
+    title: {fr: Placement du joueur avant, en: Front player position}
+    tip_close:
+      fr: "Quand votre partenaire attaque, vous êtes à {value} du filet : trop collé pour couper les retours à plat."
+      en: "When your partner attacks, you are {value} from the net: too close to cut off flat replies."
+    tip_deep:
+      fr: "Quand votre partenaire attaque, vous restez à {value} du filet : trop loin pour tuer le retour."
+      en: "When your partner attacks, you stay {value} from the net: too far to kill the reply."
+    good:
+      fr: "Bon placement de joueur avant : {value} du filet quand votre partenaire attaque."
+      en: "Good front player position: {value} from the net when your partner attacks."
+    advice:
+      beginner:
+        fr: "Joueur avant : placez-vous sur la ligne de service court, au centre, raquette haute."
+        en: "Front player: stand on the short service line, in the centre, racket up."
+      intermediate:
+        fr: "Un pas derrière la ligne de service court, du côté du volant : vous coupez les drives et tuez les blocs."
+        en: "One step behind the short service line, on the shuttle's side: you cut off drives and kill blocks."
+      advanced:
+        fr: "Ajustez à l'attaque : plus près sur un smash plongeant (bloc court probable), plus loin sur un smash à plat (contre en drive)."
+        en: "Adjust to the attack: closer on a steep smash (short block likely), deeper on a flat one (drive counter)."
+    exploit_close:
+      fr: "Contrez à plat le long de la ligne : {player} est collé au filet ({value}) et ne peut pas couper."
+      en: "Counter flat down the line: {player} is glued to the net ({value}) and cannot cut it off."
+    exploit_deep:
+      fr: "Bloquez court sur leurs smashs : {player} reste à {value} du filet."
+      en: "Block short on their smashes: {player} stays {value} from the net."
+  defence_depth:
+    weight: 2
+    theme: defence
+    confidence: medium
+    title: {fr: Profondeur de défense, en: Defensive depth}
+    tip_close:
+      fr: "Face au smash, vous défendez à {value} du filet : trop près pour réagir."
+      en: "Facing the smash, you defend {value} from the net: too close to react."
+    tip_deep:
+      fr: "Face au smash, vous défendez à {value} du filet : l'amorti devant vous est libre."
+      en: "Facing the smash, you defend {value} from the net: the drop in front of you is free."
+    good:
+      fr: "Bonne profondeur de défense : {value} du filet face au smash."
+      en: "Good defensive depth: {value} from the net facing the smash."
+    advice_close:
+      beginner:
+        fr: "Reculez de deux pas quand votre équipe lève : au milieu de votre demi-terrain."
+        en: "Take two steps back when your side lifts: to the middle of your half."
+      intermediate:
+        fr: "Défendez à 3,5–4,5 m du filet, raquette devant le corps, prêt en revers."
+        en: "Defend 3.5–4.5 m from the net, racket in front of the body, backhand ready."
+      advanced:
+        fr: "N'avancez que si le lob est très long ou l'attaquant en déséquilibre, pour contrer à plat."
+        en: "Step in only when the lift is very deep or the attacker off balance, to counter flat."
+    advice_deep:
+      beginner:
+        fr: "Avancez d'un pas : au milieu de votre demi-terrain, vous couvrez aussi l'amorti."
+        en: "Take a step forward: from the middle of your half you also cover the drop."
+      intermediate:
+        fr: "Défendez à 3,5–4,5 m du filet, raquette devant le corps, prêt en revers."
+        en: "Defend 3.5–4.5 m from the net, racket in front of the body, backhand ready."
+      advanced:
+        fr: "Tenez-vous à 4 m et avancez dès que vous lisez l'amorti ; ne reculez que face à un gros smasheur."
+        en: "Stand at 4 m and step in as soon as you read the drop; go deeper only against a big smasher."
+    exploit_close:
+      fr: "Smashez au corps sur {player}, qui défend à {value} du filet."
+      en: "Smash at the body of {player}, who defends {value} from the net."
+    exploit_deep:
+      fr: "Amortis devant {player}, qui défend à {value} du filet."
+      en: "Drop in front of {player}, who defends {value} from the net."
+  partner_overlap:
+    weight: 2
+    theme: spacing
+    title: {fr: Distance entre partenaires, en: Partner spacing}
+    tip:
+      fr: "Partenaires à moins de 1,5 m l'un de l'autre {value} du temps de jeu : un côté du terrain reste vide."
+      en: "Partners less than 1.5 m apart {value} of the playing time: one side of the court is empty."
+    good:
+      fr: "Bonne répartition : partenaires trop proches seulement {value} du temps de jeu."
+      en: "Good spacing: partners too close only {value} of the playing time."
+    advice:
+      fr: "Annoncez le volant (« à moi ! ») et gardez toujours au moins 2 m entre vous ; le volant au milieu revient au joueur en coup droit."
+      en: "Call the shuttle (\"mine!\") and always keep at least 2 m between you; a shuttle down the middle belongs to the forehand player."
+    exploit:
+      fr: "Jouez dans l'espace opposé : ils sont à moins de 1,5 m l'un de l'autre {value} du temps."
+      en: "Play into the opposite space: they are less than 1.5 m apart {value} of the time."
+  middle_gap:
+    weight: 2
+    theme: spacing
+    title: {fr: Trou au milieu, en: Hole in the middle}
+    tip:
+      fr: "En défense côte à côte, plus de 4,2 m entre vous {value} du temps : le milieu est ouvert."
+      en: "In side-by-side defence, more than 4.2 m between you {value} of the time: the middle is open."
+    advice:
+      beginner:
+        fr: "En défense, rapprochez-vous du milieu : chacun à environ 1,5 m de la ligne médiane."
+        en: "In defence, move towards the middle: each about 1.5 m from the centre line."
+      intermediate:
+        fr: "En défense, restez chacun à environ 1,5 m de la ligne médiane : le smash au milieu est le plus dangereux."
+        en: "In defence, each stay about 1.5 m from the centre line: the smash down the middle is the most dangerous."
+      advanced:
+        fr: "Décidez avant le match qui prend le milieu (le joueur en coup droit) et resserrez du côté du volant."
+        en: "Decide before the match who takes the middle (the forehand player) and close up on the shuttle's side."
+    exploit:
+      fr: "Smashez au milieu : plus de 4,2 m entre eux {value} du temps."
+      en: "Smash down the middle: more than 4.2 m between them {value} of the time."
+  loss_zone:
+    weight: 2
+    theme: zone
+    confidence: medium
+    title: {fr: Zone mal couverte, en: Poorly covered area}
+    tip:
+      fr: "{value} points perdus sur des volants placés {zone} (hors smash)."
+      en: "{value} points lost to shuttles placed {zone} (smashes apart)."
+    advice_front:
+      beginner:
+        fr: "Après un lob, ne reculez pas tous les deux : gardez le poids vers l'avant pour aller chercher l'amorti."
+        en: "After a lift, do not both step back: keep your weight forward to reach the drop."
+      intermediate:
+        fr: "En défense, pied avant prêt à partir ; en attaque, le joueur avant couvre tout le filet."
+        en: "In defence, front foot ready to go; in attack, the front player covers the whole net."
+      advanced:
+        fr: "Lisez l'amorti sur la préparation adverse et prenez-le au-dessus de la bande."
+        en: "Read the drop from the opponent's preparation and take it above the tape."
+    advice_mid:
+      fr: "Annoncez le volant : à mi-court, il revient au joueur arrière si le joueur avant ne peut pas le couper."
+      en: "Call the shuttle: at mid-court it belongs to the rear player if the front player cannot cut it off."
+    advice_rear:
+      beginner:
+        fr: "Si vous montez au filet, votre partenaire recule : quelqu'un couvre toujours le fond."
+        en: "If you go to the net, your partner moves back: somebody always covers the rear court."
+      intermediate:
+        fr: "En attaque, un seul joueur au filet ; l'autre couvre tout le fond de court."
+        en: "In attack, only one player at the net; the other covers the whole rear court."
+      advanced:
+        fr: "Sur les lobs tendus, le joueur arrière intercepte en avançant plutôt que de reculer."
+        en: "On flat lifts, the rear player intercepts moving forward rather than going back."
+    exploit:
+      fr: "Jouez {zone} : {value} points gagnés là (hors smash)."
+      en: "Play {zone}: {value} points won there (smashes apart)."
+  loss_pattern:
+    weight: 3
+    title: {fr: Points perdus, en: Points lost}
+    tip:
+      fr: "{value} points perdus : {cause}."
+      en: "{value} points lost: {cause}."
+    # theme of each cause (see "theme" above): a priority already given by a rule is not repeated
+    themes: {lifted_return: lifting, return_fault: start, attack_given_up: attack, short_lift: lift, high_net: net,
+             between: spacing, defence_close: defence, wrong_formation: rotation, unforced: errors}
+    # causes that are another rule's subject take its advice ("rule" or "rule.case")
+    advice_from: {lifted_return: serve_return, return_fault: return_errors, attack_given_up: attack_choice,
+                  short_lift: lift_depth, high_net: net_tight, defence_close: defence_depth.close,
+                  wrong_formation: rotation_defence, unforced: errors, between: partner_overlap}
+    advice_open_court:
+      beginner:
+        fr: "Après chaque frappe, revenez vers le milieu de votre zone au lieu de regarder votre coup."
+        en: "After each shot, come back towards the middle of your area instead of watching your shot."
+      intermediate:
+        fr: "Replacez-vous pendant que le volant vole : côte à côte si vous avez levé, avant / arrière si vous attaquez."
+        en: "Recover while the shuttle is in the air: side by side if you lifted, front / back if you are attacking."
+      advanced:
+        fr: "Couvrez d'abord la réponse la plus rapide (la ligne droite) et laissez à l'adversaire le coup le plus long et le plus risqué."
+        en: "Cover the fastest reply first (the straight one) and leave the opponent the longest, riskiest shot."
+    advice_empty_front:
+      beginner:
+        fr: "Quand votre équipe frappe vers le bas, l'un de vous avance au filet."
+        en: "When your side hits down, one of you moves up to the net."
+      intermediate:
+        fr: "Après un smash ou un amorti, le partenaire monte à la ligne de service court ; après un filet, celui qui l'a joué reste devant."
+        en: "After a smash or a drop, the partner moves up to the short service line; after a net shot, whoever played it stays in front."
+      advanced:
+        fr: "Le joueur avant suit le volant sur la largeur, un pas derrière la ligne de service, pour couper le bloc comme le drive."
+        en: "The front player follows the shuttle across the width, a step behind the service line, to cut off the block as well as the drive."
+    advice_late_start:
+      beginner:
+        fr: "Restez en mouvement entre deux frappes : petits pas sur l'avant des pieds, jamais à l'arrêt."
+        en: "Keep moving between two shots: small steps on the balls of the feet, never standing still."
+      intermediate:
+        fr: "Split-step au moment de la frappe adverse, puis premier pas explosif vers le volant."
+        en: "Split-step as the opponent hits, then an explosive first step towards the shuttle."
+      advanced:
+        fr: "Lisez la préparation adverse pour engager le poids du bon côté avant la frappe."
+        en: "Read the opponent's preparation to commit your weight to the right side before the hit."
+    advice_out_long:
+      fr: "Sur les lobs et dégagements, visez un mètre avant la ligne de fond : la profondeur vient de la hauteur, pas de la force."
+      en: "On lifts and clears, aim a metre inside the back line: depth comes from height, not from power."
+    advice_out_side:
+      fr: "Gardez 50 cm de marge sur les lignes de côté, plus encore quand vous frappez en déséquilibre ou en croisé."
+      en: "Keep a 50 cm margin on the side lines, more when you hit off balance or cross-court."
+    advice_net_low:
+      fr: "Donnez de la marge au-dessus de la bande : prenez le volant plus tôt et accompagnez-le vers le haut."
+      en: "Give yourself margin over the tape: take the shuttle earlier and carry it upwards."
+    causes:
+      lifted_return: {fr: retour de service relevé, en: lifted return of serve}
+      return_fault: {fr: faute sur le retour de service, en: error on the return of serve}
+      attack_given_up: {fr: volant haut dégagé au lieu d'être attaqué, en: high shuttle cleared instead of attacked}
+      short_lift: {fr: lob trop court, en: short lift}
+      open_court: {fr: volant tombé dans une zone libre, en: shuttle landed in an open area}
+      between: {fr: volant tombé entre les deux partenaires, en: shuttle landed between the two partners}
+      defence_close: {fr: défense trop près du filet, en: defending too close to the net}
+      wrong_formation: {fr: pas côte à côte face à l'attaque, en: not side by side against the attack}
+      empty_front: {fr: personne au filet, en: nobody at the net}
+      high_net: {fr: filet trop haut, en: loose net shot}
+      late_start: {fr: départ tardif, en: late start}
+      unforced: {fr: faute directe, en: unforced error}
+      out_long: {fr: volant trop long, en: shuttle too long}
+      out_side: {fr: volant trop large, en: shuttle too wide}
+      net_low: {fr: volant dans le filet, en: shuttle into the net}

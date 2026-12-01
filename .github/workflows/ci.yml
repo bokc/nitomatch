@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+    # "edited": a corrected title is checked again
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    # Pull requests are squash-merged: the title becomes the commit on main, so it has to
+    # follow the commit convention (CONTRIBUTING.md).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The pull request title follows the commit convention
+        env:
+          # through the environment, never pasted into the script: a title is text chosen
+          # by whoever opens the pull request
+          TITLE: ${{ github.event.pull_request.title }}
+        run: python3 scripts/check_commit_message.py "$TITLE"
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Type-check and build the app
+        run: npm run build
+      - name: Build the public website
+        run: npm run build:site
+      - name: Build the preview website
+        run: npm run build:preview
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # the tests cover the parts that run without models or GPU (geometry, score decoding,
+      # shot rules): the engine's light dependencies only, pinned as in requirements.txt
+      - name: Install test dependencies
+        run: |
+          python -m pip install pytest ruff $(grep -E '^(numpy|scipy|opencv-python-headless|pyyaml|pillow)==' backend/requirements.txt)
+      - name: Lint (ruff.toml)
+        run: ruff check .
+      - name: Byte-compile every module
+        run: python -m compileall -q backend/nitobad scripts
+      - name: Tests
+        working-directory: backend
+        run: python -m pytest -q tests
