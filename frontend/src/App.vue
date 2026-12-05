@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import SiteFooter from './components/SiteFooter.vue'
 import { api } from './lib/api'
-import { BETA, FEEDBACK_URL, PREVIEW, REPO_URL, SITE } from './lib/site'
+import { BETA, REPO_URL, SITE } from './lib/site'
 import { LANGS, setLang, type Lang } from './i18n'
 
 const { t, locale } = useI18n()
@@ -57,9 +57,8 @@ onBeforeUnmount(() => clearTimeout(retry))
       <nav class="nav" :aria-label="t('nav.main')">
         <RouterLink to="/#sports" class="hide-sm">{{ t('nav.sports') }}</RouterLink>
         <RouterLink to="/demo">{{ t('nav.demo') }}</RouterLink>
-        <RouterLink v-if="!PREVIEW" to="/docs" class="hide-sm">{{ t('nav.docs') }}</RouterLink>
+        <RouterLink to="/docs" class="hide-sm">{{ t('nav.docs') }}</RouterLink>
         <a
-          v-if="!PREVIEW"
           :href="REPO_URL"
           target="_blank"
           rel="noopener"
@@ -87,17 +86,7 @@ onBeforeUnmount(() => clearTimeout(retry))
             {{ l.toUpperCase() }}
           </button>
         </div>
-        <a
-          v-if="PREVIEW && FEEDBACK_URL"
-          :href="FEEDBACK_URL"
-          target="_blank"
-          rel="noopener"
-          class="btn primary sm open-app"
-          >{{ t('preview.feedback') }}</a
-        >
-        <RouterLink v-else-if="!PREVIEW && !inApp" to="/badminton" class="btn primary sm open-app">{{
-          t('nav.openApp')
-        }}</RouterLink>
+        <RouterLink v-if="!inApp" to="/badminton" class="btn primary sm open-app">{{ t('nav.openApp') }}</RouterLink>
       </div>
     </div>
   </header>
