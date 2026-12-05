@@ -16,8 +16,11 @@ export const LEGAL_UPDATED = '2026-11-28'
 const p = (full: string, preview: string) => (PREVIEW ? (preview ? [{ p: preview }] : []) : [{ p: full }])
 
 // the preview website is served by Cloudflare, which builds it from the repository while it is private
-const CLOUDFLARE = 'Cloudflare, Inc. — 101 Townsend St, San Francisco, CA 94107, USA — +1 650 319 8930 — [cloudflare.com](https://www.cloudflare.com)'
-const HOST = PREVIEW ? CLOUDFLARE : 'GitHub, Inc. (GitHub Pages) — 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA — +1 415 735 4488 — [github.com](https://github.com)'
+const CLOUDFLARE =
+  'Cloudflare, Inc. — 101 Townsend St, San Francisco, CA 94107, USA — +1 650 319 8930 — [cloudflare.com](https://www.cloudflare.com)'
+const HOST = PREVIEW
+  ? CLOUDFLARE
+  : 'GitHub, Inc. (GitHub Pages) — 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA — +1 415 735 4488 — [github.com](https://github.com)'
 
 export const LEGAL: Record<'fr' | 'en', Section[]> = {
   fr: [
@@ -29,7 +32,9 @@ export const LEGAL: Record<'fr' | 'en', Section[]> = {
           "Ce site présente NitoMatch, un logiciel libre d'analyse vidéo de sports de raquette.",
           "Ce site présente, avant sa sortie, NitoMatch, un logiciel d'analyse vidéo de sports de raquette.",
         ),
-        { p: "Il est édité à titre non professionnel par une personne physique. Comme le permet l'article 1-1 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l'économie numérique (LCEN), ses nom et adresse ne sont pas publiés : ces éléments d'identification ont été communiqués à l'hébergeur." },
+        {
+          p: "Il est édité à titre non professionnel par une personne physique. Comme le permet l'article 1-1 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l'économie numérique (LCEN), ses nom et adresse ne sont pas publiés : ces éléments d'identification ont été communiqués à l'hébergeur.",
+        },
         ...p(
           `Contact : [ouvre une issue sur GitHub](${REPO_URL}/issues). Pour signaler une faille de sécurité, suis [la politique de sécurité](${REPO_URL}/blob/main/SECURITY.md).`,
           FEEDBACK_URL && `Contact : [donne ton avis ou signale un problème](${FEEDBACK_URL}).`,
@@ -88,7 +93,9 @@ export const LEGAL: Record<'fr' | 'en', Section[]> = {
           'This website presents NitoMatch, free and open-source video analysis software for racket sports.',
           'This website presents, before its release, NitoMatch, video analysis software for racket sports.',
         ),
-        { p: 'It is published on a non-professional basis by a private individual. As allowed by article 1-1 of the French law no. 2004-575 of 21 June 2004 on confidence in the digital economy (LCEN), their name and address are not published: this identification has been given to the host.' },
+        {
+          p: 'It is published on a non-professional basis by a private individual. As allowed by article 1-1 of the French law no. 2004-575 of 21 June 2004 on confidence in the digital economy (LCEN), their name and address are not published: this identification has been given to the host.',
+        },
         ...p(
           `Contact: [open an issue on GitHub](${REPO_URL}/issues). To report a security issue, follow [the security policy](${REPO_URL}/blob/main/SECURITY.md).`,
           FEEDBACK_URL && `Contact: [give feedback or report a problem](${FEEDBACK_URL}).`,

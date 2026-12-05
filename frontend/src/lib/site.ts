@@ -8,7 +8,7 @@ export const SITE = import.meta.env.VITE_SITE === '1'
 export const PREVIEW = import.meta.env.VITE_PREVIEW === '1'
 /** where preview visitors send their feedback (a form, a mailto: link), given at build time */
 export const FEEDBACK_URL: string = import.meta.env.VITE_FEEDBACK_URL ?? ''
-export const REPO_URL ='https://github.com/nitocode/nitomatch'
+export const REPO_URL = 'https://github.com/nitocode/nitomatch'
 /** "0.1.0-beta" (package.json) */
 export const VERSION = __APP_VERSION__
 /** a beta version: the website and the app say "NitoMatch Beta" rather than a number */

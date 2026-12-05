@@ -18,33 +18,36 @@ const pages: RouteRecordRaw[] = [
 // The preview website has neither the install guide nor the app pages: the demo stands for
 // them. The test is written on the build variable itself so that the bundler drops those
 // pages from the preview build instead of shipping them unreachable.
-const more: RouteRecordRaw[] = import.meta.env.VITE_PREVIEW === '1' ? [
-  { path: '/docs', redirect: '/' },
-  { path: '/badminton/:rest(.*)*', redirect: '/demo' },
-] : [
-  { path: '/docs', name: 'docs', component: () => import('./views/DocsView.vue') },
-  {
-    path: '/badminton',
-    name: 'home',
-    component: SITE ? localOnly : () => import('./views/HomeView.vue'),
-    meta: { app: true },
-  },
-  {
-    path: '/badminton/jobs/:id/setup',
-    name: 'setup',
-    component: SITE ? localOnly : () => import('./views/SetupView.vue'),
-    meta: { app: true },
-  },
-  {
-    path: '/badminton/jobs/:id',
-    name: 'job',
-    component: SITE ? localOnly : () => import('./views/JobView.vue'),
-    meta: { app: true },
-  },
-  // links of the first versions
-  { path: '/jobs/:id/setup', redirect: (to) => `/badminton/jobs/${to.params.id}/setup` },
-  { path: '/jobs/:id', redirect: (to) => `/badminton/jobs/${to.params.id}` },
-]
+const more: RouteRecordRaw[] =
+  import.meta.env.VITE_PREVIEW === '1'
+    ? [
+        { path: '/docs', redirect: '/' },
+        { path: '/badminton/:rest(.*)*', redirect: '/demo' },
+      ]
+    : [
+        { path: '/docs', name: 'docs', component: () => import('./views/DocsView.vue') },
+        {
+          path: '/badminton',
+          name: 'home',
+          component: SITE ? localOnly : () => import('./views/HomeView.vue'),
+          meta: { app: true },
+        },
+        {
+          path: '/badminton/jobs/:id/setup',
+          name: 'setup',
+          component: SITE ? localOnly : () => import('./views/SetupView.vue'),
+          meta: { app: true },
+        },
+        {
+          path: '/badminton/jobs/:id',
+          name: 'job',
+          component: SITE ? localOnly : () => import('./views/JobView.vue'),
+          meta: { app: true },
+        },
+        // links of the first versions
+        { path: '/jobs/:id/setup', redirect: (to) => `/badminton/jobs/${to.params.id}/setup` },
+        { path: '/jobs/:id', redirect: (to) => `/badminton/jobs/${to.params.id}` },
+      ]
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),

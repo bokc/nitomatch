@@ -14,10 +14,15 @@ const repo = (path: string) => `${REPO_URL}/blob/main/${path}`
         <div class="line">
           <b>NitoMatch</b>
           <span v-if="PREVIEW" class="ver" :title="VERSION">{{ VERSION_LABEL }}</span>
-          <a v-else :href="repo('CHANGELOG.md')" target="_blank" rel="noopener" class="ver" :title="VERSION">{{ VERSION_LABEL }}</a>
+          <a v-else :href="repo('CHANGELOG.md')" target="_blank" rel="noopener" class="ver" :title="VERSION">{{
+            VERSION_LABEL
+          }}</a>
         </div>
         <p class="small muted">{{ t('footer.tagline') }}</p>
-        <p class="small muted">© {{ year }} NitoMatch<template v-if="!PREVIEW"> · {{ t('landing.license') }}</template> · {{ t('landing.credits') }}</p>
+        <p class="small muted">
+          © {{ year }} NitoMatch<template v-if="!PREVIEW"> · {{ t('landing.license') }}</template> ·
+          {{ t('landing.credits') }}
+        </p>
       </div>
       <!-- the preview website links to nothing in the repository, which is not public yet -->
       <nav v-if="PREVIEW" class="links small" :aria-label="t('footer.nav')">
