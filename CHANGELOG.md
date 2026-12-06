@@ -12,6 +12,8 @@ Notable changes, newest first. The format follows
   analyse, runs the usual pipeline and sends the results back. It only makes outgoing calls, so it
   runs behind a home router as well as on a rented graphics card. The few HTTP calls it makes are
   described in [docs/worker.md](docs/worker.md).
+- `Dockerfile.worker`: an image of the worker alone, model weights included, for a rented
+  graphics card that starts from nothing each time. Tried on an OVHcloud AI Training L4.
 - The racket hand of a player can be corrected in the results ("Rallies & score" tab, next to their
   name), where the analysis took a left-hander for a right-hander or the other way round. Like a
   corrected winner, it is applied with "Apply corrections": forehands, backhands and the video are
