@@ -17,7 +17,10 @@ const { t } = useI18n()
 const SETUPS: Record<'one' | 'two', Cam[]> = {
   one: [{ x: 200, y: 214, a: -90, spread: 70 }],
   // opposite corners: each touchline has a camera near it, and a player hidden from one is seen from the other side
-  two: [{ x: 26, y: 214, a: -38, spread: 64 }, { x: 374, y: 6, a: 142, spread: 64 }],
+  two: [
+    { x: 26, y: 214, a: -38, spread: 64 },
+    { x: 374, y: 6, a: 142, spread: 64 },
+  ],
 }
 const setup = ref<keyof typeof SETUPS>('two')
 const cone = (c: Cam) => {

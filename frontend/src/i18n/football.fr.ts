@@ -48,7 +48,14 @@ export default {
     results: 'Voir les résultats',
     follow: 'Suivre l’analyse',
   },
-  tabs: { analysis: 'Analyse', players: 'Joueurs', questions: 'Questions', results: 'Résultats', export: 'Exporter', video: 'Vidéo' },
+  tabs: {
+    analysis: 'Analyse',
+    players: 'Joueurs',
+    questions: 'Questions',
+    results: 'Résultats',
+    export: 'Exporter',
+    video: 'Vidéo',
+  },
   header: {
     steps: 'Étapes du match',
     tabs: 'Écrans du match',
@@ -82,12 +89,30 @@ export default {
     minimap: 'Vidéo vue de dessus',
     cut: 'Découpe d’une vidéo',
   },
-  state: { waiting: 'à faire', running: 'en cours', done: 'fait', failed: 'échec', cancelled: 'arrêtée', notDone: 'pas faite' },
+  state: {
+    waiting: 'à faire',
+    running: 'en cours',
+    done: 'fait',
+    failed: 'échec',
+    cancelled: 'arrêtée',
+    notDone: 'pas faite',
+  },
   stage: { done: 'fait', todo: 'à faire', stale: 'à refaire (une étape d’avant change)', redo: 'à refaire (demandé)' },
   goalkeeper: { rotating: 'Tournant', fixed: 'Toujours le même', none: 'Pas de gardien' },
   colour: {
-    white: 'Blanc', black: 'Noir', grey: 'Gris', red: 'Rouge', blue: 'Bleu', sky_blue: 'Bleu ciel', navy: 'Bleu marine',
-    yellow: 'Jaune', fluo_yellow: 'Jaune fluo', green: 'Vert', orange: 'Orange', purple: 'Violet', pink: 'Rose',
+    white: 'Blanc',
+    black: 'Noir',
+    grey: 'Gris',
+    red: 'Rouge',
+    blue: 'Bleu',
+    sky_blue: 'Bleu ciel',
+    navy: 'Bleu marine',
+    yellow: 'Jaune',
+    fluo_yellow: 'Jaune fluo',
+    green: 'Vert',
+    orange: 'Orange',
+    purple: 'Violet',
+    pink: 'Rose',
   },
   metric: {
     distance_m: 'Distance',
@@ -150,7 +175,8 @@ export default {
     noGpu: 'Pas de carte graphique utilisable : plus lent, mais ça marche',
     matches: 'Tes matchs',
     empty: 'Aucun match pour l’instant. Commence par un nouveau match : il te faut juste ses vidéos.',
-    confirmDelete: 'Supprimer le match « {name} » ? Sa fiche et tout ce que l’analyse a écrit sont supprimés ; les vidéos restent où elles sont.',
+    confirmDelete:
+      'Supprimer le match « {name} » ? Sa fiche et tout ce que l’analyse a écrit sont supprimés ; les vidéos restent où elles sont.',
     how: 'Comment ça marche',
     steps: {
       film: {
@@ -195,7 +221,8 @@ export default {
     cancel: 'Annuler',
     replaceHelp: 'Remplacer met de côté le match qui est ici (data/football/replaced) : rien n’est supprimé.',
     done: '« {name} » est importé.',
-    missing: 'Ses vidéos ne sont pas dans le fichier. Introuvables sur cet ordinateur : {videos}. Mets-les dans un dossier que NitoMatch voit, puis indique à chaque caméra sa vidéo dans l’onglet Analyse.',
+    missing:
+      'Ses vidéos ne sont pas dans le fichier. Introuvables sur cet ordinateur : {videos}. Mets-les dans un dossier que NitoMatch voit, puis indique à chaque caméra sa vidéo dans l’onglet Analyse.',
     open: 'Ouvrir le match',
   },
 
@@ -236,7 +263,8 @@ export default {
     match: {
       title: 'Le match',
       date: 'Date',
-      scoreHelp: 'Le score final passe avant ce que l’analyse devine. Les moments des buts pourront être ajoutés dans l’onglet Analyse.',
+      scoreHelp:
+        'Le score final passe avant ce que l’analyse devine. Les moments des buts pourront être ajoutés dans l’onglet Analyse.',
       pitch: 'Le terrain',
       pitchHelp: 'Sans mesure, la taille est estimée au calibrage (± 5 %).',
       pitchSize: {
@@ -253,7 +281,8 @@ export default {
       score: 'Score connu : {a} – {b}',
       weak: '{videos} : qualité trop faible, l’analyse risque d’être mauvaise. Tu peux quand même essayer.',
       then: 'Ensuite',
-      calibrate: 'Calibrer chaque caméra : cliquer quelques repères du terrain (3 min par caméra, une seule fois par position).',
+      calibrate:
+        'Calibrer chaque caméra : cliquer quelques repères du terrain (3 min par caméra, une seule fois par position).',
       analyse: 'Lancer l’analyse',
       about: '(environ {time} sur ce PC)',
       close: 'Tu peux fermer la page pendant ce temps.',
@@ -265,18 +294,23 @@ export default {
   tips: {
     title: 'Bien placer les caméras',
     setup: 'Installation',
-    one: { label: '1 caméra', text: 'Au milieu d’un grand côté, le plus haut possible (2,5 m ou plus), qui voit les deux buts.' },
+    one: {
+      label: '1 caméra',
+      text: 'Au milieu d’un grand côté, le plus haut possible (2,5 m ou plus), qui voit les deux buts.',
+    },
     two: {
       label: '2 caméras',
       text: 'À deux coins opposés, en diagonale, chacune tournée vers le centre du terrain : chaque ligne de touche a une caméra près d’elle, et un joueur caché pour l’une est vu par l’autre. Si un seul côté est accessible : une à chaque coin de ce côté.',
     },
-    venue: 'Ton complexe filme déjà ? Ses vidéos marchent telles quelles : le chrono et le score incrustés servent à caler les caméras et à compter les buts.',
+    venue:
+      'Ton complexe filme déjà ? Ses vidéos marchent telles quelles : le chrono et le score incrustés servent à caler les caméras et à compter les buts.',
     rules: {
       fixed: 'Fixe : sur un pied, une barrière, un poteau. Elle ne bouge plus de tout le match.',
       high: 'En hauteur et dégagée : plus elle est haute, moins les joueurs se cachent.',
       whole: 'Tout le terrain dans l’image, les deux buts compris, sans zoom pendant le match.',
       light: 'Pas face au soleil ni aux projecteurs ; l’horizon bien droit.',
-      definition: 'Recommandé : 1080p ou plus, à 60 images par seconde (la 4K aide à lire les numéros sur grand terrain). 720p et 25 images par seconde restent analysables.',
+      definition:
+        'Recommandé : 1080p ou plus, à 60 images par seconde (la 4K aide à lire les numéros sur grand terrain). 720p et 25 images par seconde restent analysables.',
       sound: 'Plusieurs caméras avec du son : un clap au début les cale à la seconde près.',
     },
   },
@@ -285,11 +319,13 @@ export default {
     add: 'Ajouter une caméra',
     locate: 'Retrouver la vidéo de {camera}',
     help: 'Une vidéo du PC, ou envoyée d’ici. Ensuite, découpe-la pour ne garder que le moment à analyser.',
-    locateHelp: 'Ce match vient d’un autre ordinateur : indique où est sa vidéo « {file} » sur celui-ci. Les résultats sont gardés.',
+    locateHelp:
+      'Ce match vient d’un autre ordinateur : indique où est sa vidéo « {file} » sur celui-ci. Les résultats sont gardés.',
     fromPc: 'Vidéo du PC',
     send: 'Ou envoyer une vidéo',
     sending: 'Envoi de {name}… {pct} %',
-    aside: 'Les résultats déjà calculés pour {camera} seront mis de côté ; la calibration est gardée si l’image a la même taille (caméra au même endroit).',
+    aside:
+      'Les résultats déjà calculés pour {camera} seront mis de côté ; la calibration est gardée si l’image a la même taille (caméra au même endroit).',
     use: 'Utiliser cette vidéo',
   },
   cut: {
@@ -312,11 +348,13 @@ export default {
   game: {
     title: 'Le format du match',
     players: 'Joueurs sur le terrain, par équipe',
-    playersHelp: 'De {min} à {max}, gardien compris : foot à 5, à 6 en indoor, à 7, à 8… jusqu’à 11. Les remplaçants ne comptent pas ici.',
+    playersHelp:
+      'De {min} à {max}, gardien compris : foot à 5, à 6 en indoor, à 7, à 8… jusqu’à 11. Les remplaçants ne comptent pas ici.',
     playersWrong: 'Un nombre entier de {min} à {max}.',
     onPitch: {
       small: 'Joué sur un petit terrain (murs ou filets autour, buts d’environ 3 m).',
-      reduced: 'Joué sur un terrain réduit (souvent un demi-terrain à 11, buts d’environ 6 m) : le calibrage propose ses surfaces de 13 m et son rond central.',
+      reduced:
+        'Joué sur un terrain réduit (souvent un demi-terrain à 11, buts d’environ 6 m) : le calibrage propose ses surfaces de 13 m et son rond central.',
       full: 'Joué sur un grand terrain : le calibrage propose ses surfaces, ses points de penalty et son rond central.',
     },
     aSide: 'Foot à {n}',
@@ -339,10 +377,12 @@ export default {
     colour: 'Couleur des maillots ou chasubles',
     mixed: 'Dépareillés',
     mixedHelp: 'Pas de couleur commune : tous ceux qui ne portent pas la couleur de l’autre équipe.',
-    colourHelp: 'La caméra peut voir une couleur autrement (un jaune fluo presque gris) : si les équipes sont mal séparées, dis-le sur les couleurs vues (onglet Joueurs).',
+    colourHelp:
+      'La caméra peut voir une couleur autrement (un jaune fluo presque gris) : si les équipes sont mal séparées, dis-le sur les couleurs vues (onglet Joueurs).',
     goalkeeper: 'Gardien',
     size: 'Nombre de joueurs',
-    sizeHelp: 'Remplaçants compris : tous ceux qui ont joué pour l’équipe pendant le match. Vide : les prénoms listés, et au moins les joueurs sur le terrain.',
+    sizeHelp:
+      'Remplaçants compris : tous ceux qui ont joué pour l’équipe pendant le match. Vide : les prénoms listés, et au moins les joueurs sur le terrain.',
     playersOf: 'Joueurs ({n} / {total})',
     firstName: 'Prénom',
     number: 'Numéro de chasuble',
@@ -352,7 +392,8 @@ export default {
     remove: 'Retirer {name}',
     addHelp: 'Prénom (ou plusieurs, séparés par des virgules)',
     twice: 'Deux joueurs ont le même prénom : {names} (ajoute une initiale).',
-    saved: 'Enregistré dans la fiche. « Reprendre l’analyse » refait les équipes et les identités (quelques secondes si la vidéo a déjà été lue).',
+    saved:
+      'Enregistré dans la fiche. « Reprendre l’analyse » refait les équipes et les identités (quelques secondes si la vidéo a déjà été lue).',
   },
   known: {
     title: 'Ce que tu sais déjà',
@@ -360,12 +401,14 @@ export default {
     fill: 'Renseigner',
     goalsOf: 'Buts {team}',
     play: 'Le jeu',
-    playHelp: 'Avant le coup d’envoi et après la fin (ballon qui traîne, échauffement…), rien n’est compté : ni positions, ni actions, ni stats. Temps de la vidéo analysée (onglet Vidéo). Vide = toute la vidéo.',
+    playHelp:
+      'Avant le coup d’envoi et après la fin (ballon qui traîne, échauffement…), rien n’est compté : ni positions, ni actions, ni stats. Temps de la vidéo analysée (onglet Vidéo). Vide = toute la vidéo.',
     startsAt: 'Commence à',
     endsAt: 'Finit à',
     end: 'fin',
     goals: 'Buts',
-    goalsHelp: 'Temps de la vidéo analysée (celui de l’onglet Vidéo), à 30 s près. L’équipe et le buteur sont facultatifs.',
+    goalsHelp:
+      'Temps de la vidéo analysée (celui de l’onglet Vidéo), à 30 s près. L’équipe et le buteur sont facultatifs.',
     goalTime: 'Temps du but',
     whichTeam: 'équipe ?',
     scorer: 'Buteur',
@@ -397,29 +440,41 @@ export default {
       stoppedBody: 'Le calcul s’est arrêté.',
     },
     kept: 'Les étapes finies sont gardées : « Reprendre l’analyse » repart de là où elle s’est arrêtée (liste des étapes plus bas).',
-    afterCut: 'Vidéo découpée. Lance l’analyse : elle repart de la détection pour cette caméra (et recale les caméras si besoin).',
+    afterCut:
+      'Vidéo découpée. Lance l’analyse : elle repart de la détection pour cette caméra (et recale les caméras si besoin).',
     afterMotion: 'Mouvement de la caméra mesuré. Clique maintenant les repères du terrain : « Calibrer ».',
     tagOnVideo: 'Nommer sur la vidéo',
     showLog: 'Voir le détail',
     hideLog: 'Cacher le détail',
     cameras: 'Caméras',
     col: {
-      camera: 'Caméra', video: 'Vidéo', offset: 'Décalage', calibrated: 'Calibrée', detected: 'Détectée', players: 'Joueurs',
-      state: 'État', redo: 'Refaire',
+      camera: 'Caméra',
+      video: 'Vidéo',
+      offset: 'Décalage',
+      calibrated: 'Calibrée',
+      detected: 'Détectée',
+      players: 'Joueurs',
+      state: 'État',
+      redo: 'Refaire',
     },
     notFound: 'introuvable',
     locate: 'Retrouver la vidéo',
     offsetAuto: 'calé sur le chrono',
     moved: 'a bougé de {px} px · corrigé',
-    movedHelp: 'La caméra a tourné {turns} fois pendant le match ({deg}° en tout) et tremblé {shakes} fois : les positions suivent. Mieux la fixer la prochaine fois, loin des filets.',
+    movedHelp:
+      'La caméra a tourné {turns} fois pendant le match ({deg}° en tout) et tremblé {shakes} fois : les positions suivent. Mieux la fixer la prochaine fois, loin des filets.',
     follows: 'suit le jeu',
-    followsHelp: 'Cette caméra tourne et zoome pour suivre le jeu : son mouvement est mesuré sur toute la vidéo, et ses repères se cliquent sur plusieurs images.',
+    followsHelp:
+      'Cette caméra tourne et zoome pour suivre le jeu : son mouvement est mesuré sur toute la vidéo, et ses repères se cliquent sur plusieurs images.',
     calibrate: 'Calibrer',
     recalibrate: 'Recalibrer',
-    calibrateHelp: 'À faire une fois par position de caméra : « Calibrer » ouvre une page où tu relies quelques repères du terrain entre le plan et l’image (sur ce PC ou au téléphone), puis tu lances l’analyse.',
-    cutHelp: '« Découper » : ne garder qu’une partie de la vidéo (sans la pub du début, l’échauffement…), avant de lancer l’analyse.',
+    calibrateHelp:
+      'À faire une fois par position de caméra : « Calibrer » ouvre une page où tu relies quelques repères du terrain entre le plan et l’image (sur ce PC ou au téléphone), puis tu lances l’analyse.',
+    cutHelp:
+      '« Découper » : ne garder qu’une partie de la vidéo (sans la pub du début, l’échauffement…), avant de lancer l’analyse.',
     steps: 'Étapes',
-    stepsHelp: 'Seules les étapes pas faites (ou dont une étape d’avant change) sont lancées. Coche « refaire » pour en relancer une : celles qui en dépendent suivent.',
+    stepsHelp:
+      'Seules les étapes pas faites (ou dont une étape d’avant change) sont lancées. Coche « refaire » pour en relancer une : celles qui en dépendent suivent.',
     redo: 'Refaire : {step}',
     minimap: 'Écrire aussi les vidéos avec la vue de dessus (environ 2 min par caméra et par heure de vidéo)',
   },
@@ -435,7 +490,8 @@ export default {
     recompute: 'Recalcul après des prénoms ou des réponses',
     minimaps: 'Vidéos vue de dessus ({cameras})',
     missing: 'pas encore mesuré : {steps}',
-    noDetect: 'La détection n’a pas encore été mesurée ici : coche « refaire » sur la détection au prochain lancement pour l’avoir.',
+    noDetect:
+      'La détection n’a pas encore été mesurée ici : coche « refaire » sur la détection au prochain lancement pour l’avoir.',
     perStep: 'Par étape',
     step: 'Étape',
     perMinute: 'Calcul par minute de vidéo',
@@ -469,38 +525,51 @@ export default {
     down: 'Vers le bas',
     right: 'Vers la droite',
     step: 'pas {px} px',
-    adjustHelp: 'Touche un point placé pour l’ajuster au pixel près : flèches du clavier (Maj + flèche : 10 px) ou boutons.',
+    adjustHelp:
+      'Touche un point placé pour l’ajuster au pixel près : flèches du clavier (Maj + flèche : 10 px) ou boutons.',
     linePoint: '{line}, point {n}',
     pickFirst: 'Choisis un repère ou une ligne sur le plan.',
-    tapMark: 'Touche « {what} » sur l’image (glisse un point pour l’ajuster). Hors champ ? Place-le dans la marge sombre, là où il serait.',
+    tapMark:
+      'Touche « {what} » sur l’image (glisse un point pour l’ajuster). Hors champ ? Place-le dans la marge sombre, là où il serait.',
     tapLine: 'Touche plusieurs points le long de « {what} » sur l’image, surtout près des bords.',
-    otherMoment: 'Autre moment de la vidéo (si des joueurs cachent un repère) : la caméra ne bouge pas, les points restent',
+    otherMoment:
+      'Autre moment de la vidéo (si des joueurs cachent un repère) : la caméra ne bouge pas, les points restent',
     step1: 'Choisis sur le plan',
     plan: 'Le terrain vu de dessus',
-    planHelp: 'Vu de dessus. Décide une fois quel but est « à gauche » (par exemple celui côté entrée) et garde-le pour toutes les caméras : celles déjà calibrées sont en gris.',
+    planHelp:
+      'Vu de dessus. Décide une fois quel but est « à gauche » (par exemple celui côté entrée) et garde-le pour toutes les caméras : celles déjà calibrées sont en gris.',
     step2: 'Place-le sur l’image',
     marks: 'aucun repère | 1 repère | {n} repères',
     points: 'aucun point | 1 point | {n} points',
-    placed: '{marks} · {points} de lignes. Il faut au moins 4 repères bien répartis (6 c’est mieux), puis 3 ou 4 points sur chaque ligne visible : l’objectif est corrigé avec.',
+    placed:
+      '{marks} · {points} de lignes. Il faut au moins 4 repères bien répartis (6 c’est mieux), puis 3 ou 4 points sur chaque ligne visible : l’objectif est corrigé avec.',
     removeMark: 'Retirer {what}',
     clearLine: 'Vider {what}',
     step3: 'Vérifie et enregistre',
     fromFour: 'Le calage se calcule dès 4 repères.',
     computing: 'Calcul…',
     result: 'Les points sont à {px} px du calage en moyenne :',
-    verdict: { good: 'bon', fair: 'moyen : vérifie les points en rouge', poor: 'mauvais : un repère est sans doute mal placé' },
+    verdict: {
+      good: 'bon',
+      fair: 'moyen : vérifie les points en rouge',
+      poor: 'mauvais : un repère est sans doute mal placé',
+    },
     pinkLines: 'Les lignes roses doivent tomber sur les vraies lignes du terrain, partout.',
     height: 'La caméra serait à {m} m de haut.',
-    mirrored: 'Cette caméra tombe au même endroit qu’une autre déjà calibrée : le plan est sans doute à l’envers (but gauche et droit inversés). Vérifie les repères.',
+    mirrored:
+      'Cette caméra tombe au même endroit qu’une autre déjà calibrée : le plan est sans doute à l’envers (but gauche et droit inversés). Vérifie les repères.',
     save: 'Enregistrer la calibration',
     saved: 'Calibration enregistrée.',
-    savingHelp: 'Calcul sur le PC (la taille du terrain est mesurée sur les joueurs si elle n’est pas dans la fiche : jusqu’à une minute).',
+    savingHelp:
+      'Calcul sur le PC (la taille du terrain est mesurée sur les joueurs si elle n’est pas dans la fiche : jusqu’à une minute).',
     // a camera that follows play: its marks are clicked on several frames
-    helpFollows: 'Cette caméra suit le jeu : va sur plusieurs images de la vidéo (un but, le rond central, l’autre but) et relie sur chacune les repères qu’elle montre. Une seule fois par match.',
+    helpFollows:
+      'Cette caméra suit le jeu : va sur plusieurs images de la vidéo (un but, le rond central, l’autre but) et relie sur chacune les repères qu’elle montre. Une seule fois par match.',
     followsToggle: 'Cette caméra suit le jeu (elle tourne et zoome depuis un point fixe)',
     followsSeen: 'vu sur la vidéo',
     motionTitle: 'Mesurer le mouvement de la caméra',
-    motionHelp: 'Avant de cliquer les repères, le PC lit toute la vidéo pour savoir où la caméra regarde à chaque instant (détection des joueurs, puis mouvement de la caméra). À faire une seule fois : c’est l’étape la plus longue.',
+    motionHelp:
+      'Avant de cliquer les repères, le PC lit toute la vidéo pour savoir où la caméra regarde à chaque instant (détection des joueurs, puis mouvement de la caméra). À faire une seule fois : c’est l’étape la plus longue.',
     motionStart: 'Mesurer le mouvement',
     motionRunning: 'Mesure du mouvement… {pct} %',
     motionClose: 'tu peux fermer la page, le PC continue',
@@ -508,21 +577,26 @@ export default {
     framesClicked: 'Images cliquées :',
     noFrame: 'aucune pour l’instant',
     clearFrame: 'Retirer les points de l’image à {time}',
-    pickOnFrame: 'Va sur une image qui montre bien un but ou le rond central, puis choisis un repère ou une ligne sur le plan.',
+    pickOnFrame:
+      'Va sur une image qui montre bien un but ou le rond central, puis choisis un repère ou une ligne sur le plan.',
     tapMarkAgain: 'Touche « {what} » sur cette image : il quittera l’image à {time}, où il est déjà placé.',
     toClick: 'Ce qu’il reste à cliquer',
-    toClickHelp: 'Chaque bout du terrain sur une image qui le montre bien. Les lignes comptent beaucoup : quelques points le long de chacune.',
+    toClickHelp:
+      'Chaque bout du terrain sur une image qui le montre bien. Les lignes comptent beaucoup : quelques points le long de chacune.',
     zone: { left: 'But de gauche', centre: 'Milieu du terrain', right: 'But de droite' },
     zoneMarks: '{marks} ({need} au moins)',
     zoneLines: '{points} de lignes',
-    planHelpFrames: 'Vu de dessus. Décide une fois quel but est « à gauche ». En vert clair : placé sur cette image ; en vert foncé : placé sur une autre image.',
+    planHelpFrames:
+      'Vu de dessus. Décide une fois quel but est « à gauche ». En vert clair : placé sur cette image ; en vert foncé : placé sur une autre image.',
     frameCount: 'aucune image | 1 image | {n} images',
     placedFrames: '{marks} · {points} de lignes, sur {frames}. Ci-dessous, ceux de l’image à {time}.',
     pitchFound: 'Terrain trouvé : {length} × {width} m.',
-    pinkLinesFrames: 'Les lignes roses doivent tomber sur les vraies lignes du terrain, sur chaque image cliquée : passe de l’une à l’autre pour vérifier.',
+    pinkLinesFrames:
+      'Les lignes roses doivent tomber sur les vraies lignes du terrain, sur chaque image cliquée : passe de l’une à l’autre pour vérifier.',
     savingHelpFrames: 'Calcul sur le PC : les images de contrôle s’affichent ensuite en bas de la page.',
     checks: 'Images de contrôle',
-    checksHelp: 'Ce que donne la calibration enregistrée : le modèle du terrain dessiné sur les images cliquées, et le terrain vu de dessus. Ses lignes doivent tomber sur celles du terrain.',
+    checksHelp:
+      'Ce que donne la calibration enregistrée : le modèle du terrain dessiné sur les images cliquées, et le terrain vu de dessus. Ses lignes doivent tomber sur celles du terrain.',
     checkFrame: 'Image à {time}',
     checkTop: 'Vue de dessus',
   },
@@ -537,8 +611,10 @@ export default {
     namedShort: '{n} / {total} nommés',
     todo: 'À nommer ({n})',
     doubt: 'Un doute sur quelqu’un ? Laisse vide, les questions aideront :',
-    mixed: 'Des personnes différentes sur une même fiche ? Touche chaque vignette et dis qui c’est : elles seront séparées au recalcul.',
-    duplicates: 'Même prénom sur plusieurs joueurs trouvés : {names}. C’est la façon de dire « c’est la même personne » : ils seront réunis au recalcul.',
+    mixed:
+      'Des personnes différentes sur une même fiche ? Touche chaque vignette et dis qui c’est : elles seront séparées au recalcul.',
+    duplicates:
+      'Même prénom sur plusieurs joueurs trouvés : {names}. C’est la façon de dire « c’est la même personne » : ils seront réunis au recalcul.',
     recomputing: 'Recalcul des identités, de la fusion et des stats…',
     recomputingShort: 'Recalcul…',
     recompute: 'Recalculer',
@@ -577,7 +653,8 @@ export default {
     previousFrame: 'Image précédente',
     nextFrame: 'Image suivante',
     moment: 'Moment de la vidéo',
-    legend: 'Trait plein ✓ : ce que tu as dit. Pointillés : ce que l’analyse pense. Espace : pause ; ← → : image par image (Maj : 5 s).',
+    legend:
+      'Trait plein ✓ : ce que tu as dit. Pointillés : ce que l’analyse pense. Espace : pause ; ← → : image par image (Maj : 5 s).',
     who: 'Qui est-ce ?',
     thinks: 'À {time}. L’analyse pense :',
     nobodyNamed: 'personne de nommé',
@@ -589,10 +666,12 @@ export default {
     eraseMine: 'Effacer ce que j’ai dit',
     addNames: 'Ajoute les prénoms dans la composition du match (onglet Analyse) : ils apparaîtront ici.',
     shown: 'Joueurs montrés',
-    shownHelp: 'Montre chaque joueur au moins une fois, si possible à deux moments différents (un côté du terrain puis l’autre, début et fin). Une erreur vue dans la vidéo se corrige pareil : touche le joueur, choisis le bon prénom.',
+    shownHelp:
+      'Montre chaque joueur au moins une fois, si possible à deux moments différents (un côté du terrain puis l’autre, début et fin). Une erreur vue dans la vidéo se corrige pareil : touche le joueur, choisis le bon prénom.',
     allShown: 'Tout le monde a été montré au moins une fois.',
     recomputed: 'C’est recalculé : les noms sur la vidéo sont à jour.',
-    saidHere: 'aucune indication sur cette page | 1 indication sur cette page, pas encore prise en compte | {n} indications sur cette page, pas encore prises en compte',
+    saidHere:
+      'aucune indication sur cette page | 1 indication sur cette page, pas encore prise en compte | {n} indications sur cette page, pas encore prises en compte',
   },
   questions: {
     title: 'Questions',
@@ -637,7 +716,8 @@ export default {
     json: 'Données (JSON)',
     keepers: 'gardiens',
     noKeepers: 'sans les gardiens',
-    noBall: 'Passes, tirs, buts, interceptions et arrêts : pas encore calculés pour ce match. Relance l’analyse (quelques secondes si la détection est déjà faite), dans l’onglet',
+    noBall:
+      'Passes, tirs, buts, interceptions et arrêts : pas encore calculés pour ce match. Relance l’analyse (quelques secondes si la détection est déjà faite), dans l’onglet',
     match: 'Le match',
     unplaced:
       '1 but de {team} du score de la fiche pas retrouvé dans la vidéo (ballon pas vu entrer) : compté dans le score, absent du film. Si tu sais quand, donne le moment dans « Ce que tu sais déjà », dans l’onglet | {n} buts de {team} du score de la fiche pas retrouvés dans la vidéo (ballon pas vu entrer) : comptés dans le score, absents du film. Si tu sais quand, donne les moments dans « Ce que tu sais déjà », dans l’onglet',
@@ -697,12 +777,21 @@ export default {
     much: 'beaucoup de temps',
     none: 'Pas de carte pour ce joueur.',
   },
-  chart: { perPlayer: '{metric} par joueur', overTime: 'Distance au fil du match', zones: 'Temps passé par zone de vitesse' },
+  chart: {
+    perPlayer: '{metric} par joueur',
+    overTime: 'Distance au fil du match',
+    zones: 'Temps passé par zone de vitesse',
+  },
   actions: {
     everyone: 'Tous les joueurs',
     kind: 'Type d’action',
     kinds: {
-      key: 'Buts et tirs', goal: 'Buts', pass: 'Passes', interception: 'Interceptions', save: 'Arrêts', all: 'Tout',
+      key: 'Buts et tirs',
+      goal: 'Buts',
+      pass: 'Passes',
+      interception: 'Interceptions',
+      save: 'Arrêts',
+      all: 'Tout',
       reviewed: 'Corrigées',
     },
     none: 'Rien de ce type.',
@@ -815,13 +904,17 @@ export default {
       label: 'La préparation',
       text: 'Vidéos choisies, calibrations, composition et ce que tu sais : tout ce qui se règle avant l’analyse. À analyser sur l’autre ordinateur.',
     },
-    results: { label: 'Les résultats', text: 'Ce que l’analyse a trouvé, pour le regarder et l’exporter là-bas. Quelques mégaoctets.' },
+    results: {
+      label: 'Les résultats',
+      text: 'Ce que l’analyse a trouvé, pour le regarder et l’exporter là-bas. Quelques mégaoctets.',
+    },
     analysis: {
       label: 'Toute l’analyse',
       text: 'Tout ce que l’analyse a écrit, pour continuer à travailler là-bas : prénoms, questions, recalculs. Plusieurs centaines de mégaoctets.',
     },
     notAnalysed: 'ce match n’est pas encore analysé',
-    videos: 'Les vidéos ne sont jamais dans le fichier : copie-les toi-même (clé USB, dossier partagé). Sur l’autre ordinateur, mets-les dans un dossier que NitoMatch voit : elles sont retrouvées par leur nom.',
+    videos:
+      'Les vidéos ne sont jamais dans le fichier : copie-les toi-même (clé USB, dossier partagé). Sur l’autre ordinateur, mets-les dans un dossier que NitoMatch voit : elles sont retrouvées par leur nom.',
     wait: 'Le téléchargement commence quand le fichier est prêt : jusqu’à une minute pour toute une analyse.',
   },
   exporter: {
@@ -877,11 +970,14 @@ export default {
     assistBy: 'passe de {who}',
     footer: 'Fait avec NitoMatch · les stats de ton match, gratuitement, chez toi',
     method: {
-      source: 'Chiffres calculés sur un ordinateur à partir de la vidéo du match ({cameras}), sans rien envoyer sur internet.',
+      source:
+        'Chiffres calculés sur un ordinateur à partir de la vidéo du match ({cameras}), sans rien envoyer sur internet.',
       pitch: 'Terrain {length} × {width} m',
       estimated: '(estimé sur la vidéo)',
-      speed: 'Distance et vitesses : positions lissées sur 0,4 s ; un sprint = plus de {kmh} km/h pendant au moins {s} s.',
-      actions: 'Actions : le joueur le plus proche du ballon l’a (à moins de {m} m) ; passes, tirs, interceptions et arrêts s’en déduisent. Le ballon n’est pas vu tout le temps : ce sont des estimations.',
+      speed:
+        'Distance et vitesses : positions lissées sur 0,4 s ; un sprint = plus de {kmh} km/h pendant au moins {s} s.',
+      actions:
+        'Actions : le joueur le plus proche du ballon l’a (à moins de {m} m) ; passes, tirs, interceptions et arrêts s’en déduisent. Le ballon n’est pas vu tout le temps : ce sont des estimations.',
       goals: 'Buts : {from}.',
     },
     section: {
@@ -906,10 +1002,26 @@ export default {
       json: { label: 'JSON', text: 'Les données, pour une autre appli' },
       csv: { label: 'Tableur', text: 'Joueurs et actions en .csv pour Excel (.zip)' },
     },
-    template: { full: 'Rapport complet', share: 'Résumé à partager', players: 'Fiches joueurs', coach: 'Analyse coach', data: 'Données' },
+    template: {
+      full: 'Rapport complet',
+      share: 'Résumé à partager',
+      players: 'Fiches joueurs',
+      coach: 'Analyse coach',
+      data: 'Données',
+    },
     csv: {
-      yes: 'oui', no: 'non', player: 'Joueur', team: 'Équipe', goalkeeper: 'Gardien', time: 'Temps', seconds: 'Secondes',
-      action: 'Action', to: 'Vers', success: 'Réussie', onTarget: 'Cadré', ownGoal: 'Contre son camp',
+      yes: 'oui',
+      no: 'non',
+      player: 'Joueur',
+      team: 'Équipe',
+      goalkeeper: 'Gardien',
+      time: 'Temps',
+      seconds: 'Secondes',
+      action: 'Action',
+      to: 'Vers',
+      success: 'Réussie',
+      onTarget: 'Cadré',
+      ownGoal: 'Contre son camp',
     },
     file: { card: 'carte', players: 'joueurs', actions: 'actions' },
   },

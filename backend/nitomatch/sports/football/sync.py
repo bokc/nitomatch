@@ -1,5 +1,6 @@
 """Lines up the cameras: with their soundtracks (a clap at the start makes it easy and precise), or, for complex
 cameras without sound, with the clock shown on the video (`clock_offset`)."""
+
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,23 +23,23 @@ def find_offset(a: np.ndarray, b: np.ndarray, rate: int, max_offset: float = 60.
     corr = np.fft.irfft(np.fft.rfft(ea, n) * np.conj(np.fft.rfft(eb, n)), n)
     # Lags: corr[k] for k >= 0 means A is ahead by k windows; negative lags are wrapped at the end
     lags = np.concatenate([np.arange(0, len(ea)), np.arange(-len(eb) + 1, 0)])
-    values = np.concatenate([corr[:len(ea)], corr[n - len(eb) + 1:]])
+    values = np.concatenate([corr[: len(ea)], corr[n - len(eb) + 1 :]])
     allowed = np.abs(lags) * hop <= max_offset
     best = lags[allowed][np.argmax(values[allowed])]
     return float(best * hop)
 
 
-PIECE_S = 300.0      # the sound compared piece by piece, each this long...
-PIECE_REACH_S = 30.0   # ...looked for this far around where the whole recordings put it
-AGREE_S = 0.2        # a piece agrees with the whole when it finds the same offset to this
+PIECE_S = 300.0  # the sound compared piece by piece, each this long...
+PIECE_REACH_S = 30.0  # ...looked for this far around where the whole recordings put it
+AGREE_S = 0.2  # a piece agrees with the whole when it finds the same offset to this
 
 
 @dataclass
 class SoundSync:
-    offset_s: float      # time in video B + offset = time in video A
-    pieces: int          # pieces of B compared one by one with A
-    agreeing: int        # ...that give the same offset as the whole (AGREE_S)
-    spread_s: float      # how far apart those are (their standard deviation)
+    offset_s: float  # time in video B + offset = time in video A
+    pieces: int  # pieces of B compared one by one with A
+    agreeing: int  # ...that give the same offset as the whole (AGREE_S)
+    spread_s: float  # how far apart those are (their standard deviation)
 
     @property
     def sure(self) -> bool:
@@ -58,11 +59,11 @@ def sound_offset(a: np.ndarray, b: np.ndarray, rate: int) -> SoundSync | None:
     piece, reach = int(PIECE_S * rate), int(PIECE_REACH_S * rate)
     found = []
     for start in range(0, max(len(b) - piece // 2, 1), piece):
-        part = b[start:start + piece]
-        at = start + int(round(whole * rate))   # where this piece of B is in A
+        part = b[start : start + piece]
+        at = start + int(round(whole * rate))  # where this piece of B is in A
         lo, hi = max(0, at - reach), min(len(a), at + len(part) + reach)
         if hi - lo < len(part) // 2 or len(part) < rate:
-            continue   # A was not recording then
+            continue  # A was not recording then
         local = find_offset(a[lo:hi], part, rate, max_offset=2 * PIECE_REACH_S + PIECE_S)
         found.append(lo / rate + local - start / rate)
     close = [f for f in found if abs(f - whole) <= AGREE_S]
@@ -75,6 +76,7 @@ def sound_offset(a: np.ndarray, b: np.ndarray, rate: int) -> SoundSync | None:
 def sound_offset_of(video_a: Path, video_b: Path, rate: int = 8000) -> SoundSync | None:
     """`sound_offset` of two videos (None when one of them has no sound)."""
     from .video import audio, probe
+
     for video in (video_a, video_b):
         if not probe(Path(video))["has_audio"]:
             return None
@@ -88,23 +90,25 @@ def sound_offset_of(video_a: Path, video_b: Path, rate: int = 8000) -> SoundSync
 # minutes and tens digits are the cells next to it that change only at those same moments. Then the pictures of
 # the clock, second after second, are compared between two videos: the offset is where they match.
 
-CELL = 8             # image cells of CELL x CELL pixels
-CHANGE = 10.0        # a cell changes when its mean grey level moves by more than this between two frames
-IN_PHASE = 0.8       # share of a cell's changes at the same moment of the second, for a clock cell
-MIN_MATCHES = 10     # seconds of clock to compare, at least
+CELL = 8  # image cells of CELL x CELL pixels
+CHANGE = 10.0  # a cell changes when its mean grey level moves by more than this between two frames
+IN_PHASE = 0.8  # share of a cell's changes at the same moment of the second, for a clock cell
+MIN_MATCHES = 10  # seconds of clock to compare, at least
 
 
 @dataclass
 class Clock:
     """Where the clock is in the video, and when its seconds tick (video time)."""
-    box: tuple[int, int, int, int]   # x1, y1, x2, y2 in pixels
-    ticks: np.ndarray                # video times of the ticks, seconds
+
+    box: tuple[int, int, int, int]  # x1, y1, x2, y2 in pixels
+    ticks: np.ndarray  # video times of the ticks, seconds
     fps: float
 
 
 def _frames(video: Path, start_s: float, window_s: float):
     """Grey frames from start_s for window_s seconds, with their video time."""
     import cv2
+
     capture = cv2.VideoCapture(str(video))
     fps = capture.get(cv2.CAP_PROP_FPS) or 25.0
     capture.set(cv2.CAP_PROP_POS_FRAMES, int(round(start_s * fps)))
@@ -123,30 +127,31 @@ def _frames(video: Path, start_s: float, window_s: float):
 def find_clock(video: Path, start_s: float = 0.0, window_s: float = 90.0) -> Clock | None:
     """Finds the clock overlay and its ticks; None when the video shows no clock."""
     import cv2
+
     times, small, fps = [], [], 25.0
     for t, grey, fps in _frames(video, start_s, window_s):
         h, w = grey.shape[0] // CELL, grey.shape[1] // CELL
-        small.append(cv2.resize(grey[:h * CELL, :w * CELL], (w, h), interpolation=cv2.INTER_AREA))
+        small.append(cv2.resize(grey[: h * CELL, : w * CELL], (w, h), interpolation=cv2.INTER_AREA))
         times.append(t)
     if len(small) < 10 * fps:
         return None
     small = np.array(small, np.uint8)
     times = np.array(times)
-    changes = np.abs(np.diff(small.astype(np.int16), axis=0)) > CHANGE   # (T-1, h, w): changed from frame k to k+1
+    changes = np.abs(np.diff(small.astype(np.int16), axis=0)) > CHANGE  # (T-1, h, w): changed from frame k to k+1
     when = times[1:]
     seconds = len(times) / fps
     count = changes.sum(axis=0)
     # seconds digit: about one change per second, nearly all at the same moment of the second
     bins = int(round(fps))
-    phase = np.floor((when % 1.0) * bins).astype(int) % bins   # (T-1,)
-    hist = np.stack([changes[phase == b].sum(axis=0) for b in range(bins)])   # (bins, h, w)
-    near = hist + np.roll(hist, 1, axis=0) + np.roll(hist, -1, axis=0)                            # +- one frame
+    phase = np.floor((when % 1.0) * bins).astype(int) % bins  # (T-1,)
+    hist = np.stack([changes[phase == b].sum(axis=0) for b in range(bins)])  # (bins, h, w)
+    near = hist + np.roll(hist, 1, axis=0) + np.roll(hist, -1, axis=0)  # +- one frame
     concentration = near.max(axis=0) / np.maximum(count, 1)
     clock = (count >= 0.4 * seconds) & (count <= 1.3 * seconds) & (concentration >= IN_PHASE)
     if clock.sum() < 2:
         return None
     tick_bin = int(np.argmax(near[:, clock].sum(axis=1)))
-    on_tick = np.abs(((phase - tick_bin + bins // 2) % bins) - bins // 2) <= 1   # (T-1,) frames at the tick
+    on_tick = np.abs(((phase - tick_bin + bins // 2) % bins) - bins // 2) <= 1  # (T-1,) frames at the tick
     # the clock's other digits: cells next to it that change only at the ticks
     quiet = (changes & ~on_tick[:, None, None]).sum(axis=0) == 0
     ys, xs = np.nonzero(clock)
@@ -189,6 +194,7 @@ def clock_pictures(video: Path, clock: Clock, delay_frames: int = 2) -> list[np.
 def _alike(a: np.ndarray, b: np.ndarray) -> float:
     """Normalised correlation of two pictures (b resized to a)."""
     import cv2
+
     if a is None or b is None:
         return np.nan
     if a.shape != b.shape:
@@ -199,14 +205,15 @@ def _alike(a: np.ndarray, b: np.ndarray) -> float:
 
 @dataclass
 class ClockSync:
-    offset_s: float      # time in video B + offset = time in video A
-    score: float         # how alike the two clocks are at that offset (1 = identical pictures)
-    margin: float        # how much better than the next best whole-second offset
-    seconds: int         # seconds of clock compared
+    offset_s: float  # time in video B + offset = time in video A
+    score: float  # how alike the two clocks are at that offset (1 = identical pictures)
+    margin: float  # how much better than the next best whole-second offset
+    seconds: int  # seconds of clock compared
 
 
-def clock_offset(video_a: Path, video_b: Path, window_s: float = 90.0, start_a: float = 0.0,
-                 start_b: float = 0.0) -> ClockSync | None:
+def clock_offset(
+    video_a: Path, video_b: Path, window_s: float = 90.0, start_a: float = 0.0, start_b: float = 0.0
+) -> ClockSync | None:
     """Offset between two videos showing the same clock overlay (the same complex system). Looks at window_s
     seconds of each, from start_a / start_b; the clocks must show common values in those windows."""
     clock_a, clock_b = find_clock(video_a, start_a, window_s), find_clock(video_b, start_b, window_s)
@@ -215,7 +222,7 @@ def clock_offset(video_a: Path, video_b: Path, window_s: float = 90.0, start_a: 
     pa, pb = clock_pictures(video_a, clock_a), clock_pictures(video_b, clock_b)
     na, nb = len(pa), len(pb)
     scores = {}
-    for shift in range(-(na - MIN_MATCHES), nb - MIN_MATCHES + 1):   # tick i of A shows the clock of tick i+shift of B
+    for shift in range(-(na - MIN_MATCHES), nb - MIN_MATCHES + 1):  # tick i of A shows the clock of tick i+shift of B
         pairs = [(i, i + shift) for i in range(na) if 0 <= i + shift < nb]
         values = [_alike(pa[i], pb[j]) for i, j in pairs]
         values = [v for v in values if not np.isnan(v)]
@@ -230,13 +237,14 @@ def clock_offset(video_a: Path, video_b: Path, window_s: float = 90.0, start_a: 
     return ClockSync(round(offset, 3), round(score, 3), round(margin, 3), len(pairs))
 
 
-SURE_MARGIN = 0.05   # a clock offset this much better than the next one is taken
+SURE_MARGIN = 0.05  # a clock offset this much better than the next one is taken
 
 
 def clock_offset_anywhere(video_a: Path, video_b: Path, window_s: float = 90.0, log=None) -> ClockSync | None:
     """clock_offset, looking further into the videos when their start shows no clock (an advert, a title, the
     camera starting): windows from 0 s, 30 s, 1 min, 2 min, 4 min and the middle, until one is sure."""
     import cv2
+
     capture = cv2.VideoCapture(str(video_a))
     frames, fps = capture.get(cv2.CAP_PROP_FRAME_COUNT), capture.get(cv2.CAP_PROP_FPS) or 25.0
     capture.release()
@@ -246,8 +254,10 @@ def clock_offset_anywhere(video_a: Path, video_b: Path, window_s: float = 90.0, 
     for start in dict.fromkeys(round(s, 1) for s in starts):
         found = clock_offset(video_a, video_b, window_s, start, start)
         if log:
-            log(f"clock from {start:.0f} s: " + ("not found" if found is None else
-                                                  f"offset {found.offset_s:+.2f} s, margin {found.margin:.2f}"))
+            log(
+                f"clock from {start:.0f} s: "
+                + ("not found" if found is None else f"offset {found.offset_s:+.2f} s, margin {found.margin:.2f}")
+            )
         if found is not None and (best is None or found.margin > best.margin):
             best = found
         if best is not None and best.margin >= SURE_MARGIN:

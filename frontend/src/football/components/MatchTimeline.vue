@@ -43,7 +43,8 @@ const counts = computed(() => {
   const out = props.teams.slice(0, 2).map(() => Array<number>(n.value).fill(0))
   for (const e of props.events) {
     const k = side(e.team)
-    if (e.type === 'pass' && e.success && k >= 0 && k < 2) out[k][Math.min(n.value - 1, Math.floor(e.t / bucket.value))]++
+    if (e.type === 'pass' && e.success && k >= 0 && k < 2)
+      out[k][Math.min(n.value - 1, Math.floor(e.t / bucket.value))]++
   }
   return out
 })
@@ -136,7 +137,15 @@ const passesTip = (k: number, i: number, v: number) =>
             stroke-width="2"
           />
         </template>
-        <circle v-else :cx="x(e.t)" :cy="markY(e.k)" r="5" :fill="e.on_target ? c.series[e.k] : c.surface" :stroke="c.series[e.k]" stroke-width="2" />
+        <circle
+          v-else
+          :cx="x(e.t)"
+          :cy="markY(e.k)"
+          r="5"
+          :fill="e.on_target ? c.series[e.k] : c.surface"
+          :stroke="c.series[e.k]"
+          stroke-width="2"
+        />
       </g>
       <g font-size="11" :fill="c.ink2">
         <text
@@ -159,7 +168,9 @@ const passesTip = (k: number, i: number, v: number) =>
         <text :x="L + 241" :y="H - 4">{{ t('football.timeline.goal') }}</text>
       </g>
     </svg>
-    <div v-if="tip" class="tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px', whiteSpace: 'pre-line' }">{{ tip.text }}</div>
+    <div v-if="tip" class="tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px', whiteSpace: 'pre-line' }">
+      {{ tip.text }}
+    </div>
   </div>
 </template>
 

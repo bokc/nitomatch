@@ -47,7 +47,14 @@ export interface TopView {
   drawPlayers: (ctx: Ctx, players: Dot[], ball?: XY | null, trail?: XY[], labels?: boolean) => void
   drawOverlay: (
     ctx: Ctx,
-    scene: { players: Dot[]; ball?: XY | null; trail?: XY[]; labels?: boolean; actions?: ShownAction[]; opacity?: number },
+    scene: {
+      players: Dot[]
+      ball?: XY | null
+      trail?: XY[]
+      labels?: boolean
+      actions?: ShownAction[]
+      opacity?: number
+    },
   ) => void
 }
 
@@ -79,7 +86,10 @@ export function topView({
     return [margin + x * scale, margin + y * scale]
   }
 
-  function drawPitch(ctx: Ctx, { grass = '#2e7834', lines = 'rgba(255,255,255,0.9)', camera = true, fill = true }: PitchStyle = {}) {
+  function drawPitch(
+    ctx: Ctx,
+    { grass = '#2e7834', lines = 'rgba(255,255,255,0.9)', camera = true, fill = true }: PitchStyle = {},
+  ) {
     if (fill) {
       ctx.fillStyle = grass
       ctx.fillRect(0, 0, widthPx, heightPx)
@@ -94,7 +104,10 @@ export function topView({
     ctx.beginPath()
     ctx.arc(cx, cy, 3 * scale, 0, 2 * Math.PI)
     ctx.stroke()
-    for (const [x, out] of [[0, -0.8], [length, length + 0.8]]) {
+    for (const [x, out] of [
+      [0, -0.8],
+      [length, length + 0.8],
+    ]) {
       const [ax, ay] = px(x, width / 2 - goal / 2)
       const [bx, by] = px(out, width / 2 + goal / 2)
       ctx.strokeRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay))
@@ -204,7 +217,10 @@ export function topView({
     ctx.fillStyle = 'rgba(255,255,255,0.7)'
     disc(ctx, cx, cy, Math.max(1.5, 0.15 * scale))
     ctx.fill()
-    for (const [x, out] of [[0, -0.8], [length, length + 0.8]]) {
+    for (const [x, out] of [
+      [0, -0.8],
+      [length, length + 0.8],
+    ]) {
       // goals: a light net behind the line
       const [gx, gy] = px(x, width / 2 - goal / 2)
       const [hx, hy] = px(out, width / 2 + goal / 2)
@@ -286,7 +302,14 @@ export function topView({
       ctx.font = `800 ${Math.max(12, Math.round(widthPx / 26))}px ${FONT}`
       const fill = a.kind === 'goal' ? a.colour : 'rgba(18,18,18,0.8)'
       const text = i18n.global.t(a.kind === 'goal' ? 'football.overlay.goal' : 'football.overlay.save')
-      pill(ctx, text, widthPx / 2, margin + 10, fill, a.kind === 'goal' && luminance(a.colour) > 0.6 ? '#141414' : '#ffffff')
+      pill(
+        ctx,
+        text,
+        widthPx / 2,
+        margin + 10,
+        fill,
+        a.kind === 'goal' && luminance(a.colour) > 0.6 ? '#141414' : '#ffffff',
+      )
     }
     ctx.globalAlpha = 1
     ctx.textBaseline = 'alphabetic'
@@ -346,7 +369,11 @@ function arrow(ctx: Ctx, [ax, ay]: XY, [bx, by]: XY, colour: string, lineWidth: 
 const SHOWN_S: Record<string, number> = { pass: 1.2, shot: 1.2, goal: 4, save: 2 }
 
 /** The actions to show at match time t, for drawOverlay. */
-export function actionsAt(events: MatchEvent[] | null | undefined, t: number, colourOf: (team: string | null | undefined) => string): ShownAction[] {
+export function actionsAt(
+  events: MatchEvent[] | null | undefined,
+  t: number,
+  colourOf: (team: string | null | undefined) => string,
+): ShownAction[] {
   const out: ShownAction[] = []
   for (const e of events || []) {
     const age = t - e.t
@@ -425,7 +452,11 @@ export function placeAt(
     const far = Math.hypot(after[1] - before[1], after[2] - before[2])
     if (gap <= 2 * hold || (gap <= bridge && far <= 2 + 8 * gap)) {
       const e = gap <= 2 * hold ? w : w * w * (3 - 2 * w) // eased across a hole: no jerk at its ends
-      return { x: before[1] + e * (after[1] - before[1]), y: before[2] + e * (after[2] - before[2]), lost: gap > 2 * hold }
+      return {
+        x: before[1] + e * (after[1] - before[1]),
+        y: before[2] + e * (after[2] - before[2]),
+        lost: gap > 2 * hold,
+      }
     }
   }
   if (before && t - before[0] <= keep) return { x: before[1], y: before[2], lost: t - before[0] > hold }
@@ -442,7 +473,9 @@ export function shortLabels(
   const count: Record<string, number> = {}
   const order = Object.entries(players).sort(
     ([a, p], [b, q]) =>
-      (p.team || '~').localeCompare(q.team || '~') || Number(a.includes('-')) - Number(b.includes('-')) || a.localeCompare(b),
+      (p.team || '~').localeCompare(q.team || '~') ||
+      Number(a.includes('-')) - Number(b.includes('-')) ||
+      a.localeCompare(b),
   )
   for (const [id, p] of order) {
     if (p.name) out[id] = p.name.slice(0, 7)

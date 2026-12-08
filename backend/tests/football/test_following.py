@@ -2,6 +2,7 @@
 from marks clicked on several frames, the tracks carried along with its movement, the marks of a full-size pitch,
 and two teams in colours of about the same hue. Synthetic cameras at one place, turned and zoomed by known
 amounts."""
+
 import json
 from types import SimpleNamespace
 
@@ -13,12 +14,11 @@ from nitomatch.sports.football.calibrate import level
 from nitomatch.sports.football.drift import FILE, Drift, apply, follow, measure_following, normalised
 from nitomatch.sports.football.lens import CameraModel, KnownPoint, LinePoints, fit_sights, look_at
 from nitomatch.sports.football.pitch import Calibration
-from nitomatch.sports.football.teams import (HIST_SIZE, Shown, close_hues, lab_of, on_sideline, palette,
-                                             same_hue)
+from nitomatch.sports.football.teams import HIST_SIZE, Shown, close_hues, lab_of, on_sideline, palette, same_hue
 from nitomatch.sports.football.track import carry
 
 LENGTH, WIDTH, GOAL = 105.0, 68.0, 7.32
-PLACE = [50.0, 72.0, 5.0]   # on a stand at the halfway line, 4 m behind the near touchline
+PLACE = [50.0, 72.0, 5.0]  # on a stand at the halfway line, 4 m behind the near touchline
 
 
 def looking(target, focal: float) -> CameraModel:
@@ -28,8 +28,13 @@ def looking(target, focal: float) -> CameraModel:
 
 
 def lens(model: CameraModel) -> np.ndarray:
-    return np.array([[model.focal * model.scale, 0.0, model.width / 2],
-                     [0.0, model.focal * model.scale, model.height / 2], [0.0, 0.0, 1.0]])
+    return np.array(
+        [
+            [model.focal * model.scale, 0.0, model.width / 2],
+            [0.0, model.focal * model.scale, model.height / 2],
+            [0.0, 0.0, 1.0],
+        ]
+    )
 
 
 def onto(model: CameraModel, first: CameraModel) -> np.ndarray:
@@ -39,11 +44,15 @@ def onto(model: CameraModel, first: CameraModel) -> np.ndarray:
 
 def in_picture(pixels: np.ndarray, margin: float = 20.0) -> np.ndarray:
     with np.errstate(invalid="ignore"):
-        return ((pixels[:, 0] > margin) & (pixels[:, 0] < 1920 - margin) & (pixels[:, 1] > margin)
-                & (pixels[:, 1] < 1080 - margin))
+        return (
+            (pixels[:, 0] > margin)
+            & (pixels[:, 0] < 1920 - margin)
+            & (pixels[:, 1] > margin)
+            & (pixels[:, 1] < 1080 - margin)
+        )
 
 
-VIEWS = [looking((52.0, 30.0), 2.0), looking((95.0, 38.0), 1.2), looking((12.0, 30.0), 2.4)]   # frames 0, 1, 2
+VIEWS = [looking((52.0, 30.0), 2.0), looking((95.0, 38.0), 1.2), looking((12.0, 30.0), 2.4)]  # frames 0, 1, 2
 
 
 def test_the_marks_of_a_full_size_pitch_follow_the_laws_of_the_game():
@@ -52,10 +61,12 @@ def test_the_marks_of_a_full_size_pitch_follow_the_laws_of_the_game():
     assert found["right penalty area, top corner"] == pytest.approx((105.0 - 16.5, 34.0 - 3.66 - 16.5))
     assert found["left goal area, bottom end"] == pytest.approx((0.0, 34.0 + 3.66 + 5.5))
     assert found["centre circle, left"] == pytest.approx((52.5 - 9.15, 34.0))
-    assert np.hypot(found["right penalty arc, top end"][0] - found["right penalty spot"][0],
-                    found["right penalty arc, top end"][1] - 34.0) == pytest.approx(9.15)
+    assert np.hypot(
+        found["right penalty arc, top end"][0] - found["right penalty spot"][0],
+        found["right penalty arc, top end"][1] - 34.0,
+    ) == pytest.approx(9.15)
     assert marks.lines(LENGTH, WIDTH, GOAL, full=True)["right goal area line"] == ("x", pytest.approx(99.5))
-    assert "left penalty spot" not in marks.landmarks(30.0, 18.0, 3.0)   # a small pitch has none of them
+    assert "left penalty spot" not in marks.landmarks(30.0, 18.0, 3.0)  # a small pitch has none of them
     assert marks.full_size(7.32) and not marks.full_size(6.0) and not marks.full_size(None)
 
 
@@ -77,15 +88,22 @@ def test_the_level_camera_shows_what_stands_upright(tmp_path):
     feet = np.array([[20.0, 25.0], [40.0, 50.0], [80.0, 20.0]])
     assert np.allclose(apply(reference, VIEWS[0].to_image(feet[1:2])), flat.to_image(feet[1:2]), atol=1e-6)
     low, high = flat.to_image(np.c_[feet, np.zeros(3)]), flat.to_image(np.c_[feet, np.full(3, 1.8)])
-    assert np.allclose(low[:, 0], high[:, 0], atol=1e-6)   # upright wherever he stands
+    assert np.allclose(low[:, 0], high[:, 0], atol=1e-6)  # upright wherever he stands
 
     later = looking((25.0, 30.0), 1.6)
-    found = Drift(np.array([0.0, 20.0]), np.zeros((2, 3)), kept=[0, 0], left_px=[0.0, 0.0],
-                  maps=normalised([np.eye(3), onto(later, VIEWS[0])]), size=(1920, 1080))
+    found = Drift(
+        np.array([0.0, 20.0]),
+        np.zeros((2, 3)),
+        kept=[0, 0],
+        left_px=[0.0, 0.0],
+        maps=normalised([np.eye(3), onto(later, VIEWS[0])]),
+        size=(1920, 1080),
+    )
     found.save(tmp_path / FILE)
     assert json.loads((tmp_path / FILE).read_text(encoding="utf-8"))["follows"] is True
-    calibration = follow(Calibration("cam1", LENGTH, WIDTH, flat, goal_width_m=GOAL, reference=reference.tolist()),
-                         tmp_path)
+    calibration = follow(
+        Calibration("cam1", LENGTH, WIDTH, flat, goal_width_m=GOAL, reference=reference.tolist()), tmp_path
+    )
     player = np.array([[20.0, 25.0]])
     foot, head = later.to_image(np.c_[player, [[0.0]]])[0], later.to_image(np.c_[player, [[1.8]]])[0]
     half = abs(head[1] - foot[1]) / 6
@@ -118,8 +136,14 @@ def test_the_camera_is_found_from_marks_clicked_on_several_frames():
     assert len(points) >= 12 and "left penalty spot" in where and "right penalty spot" in where
     line = VIEWS[0].to_image(np.array([[52.5, y] for y in (10.0, 25.0, 45.0, 60.0)]))
     halfway = LinePoints("halfway line", "x", 52.5, [tuple(p) for p in line])
-    result = fit_sights(points, [halfway], np.array(sights),
-                        [np.c_[(line - [960.0, 540.0]) / VIEWS[0].scale, np.ones(len(line))]], 1920, 1080)
+    result = fit_sights(
+        points,
+        [halfway],
+        np.array(sights),
+        [np.c_[(line - [960.0, 540.0]) / VIEWS[0].scale, np.ones(len(line))]],
+        1920,
+        1080,
+    )
     assert np.allclose(np.abs(result.model.position()), PLACE, atol=0.4)
     assert result.model.focal == pytest.approx(2.0, rel=0.03)
     assert result.rms_px < 3.0
@@ -132,7 +156,7 @@ def test_the_tracks_go_where_the_camera_moves_the_picture():
     mean = np.array([400.0, 300.0, 0.4, 100.0, 5.0, -2.0, 0.0, 1.0])
     held = SimpleNamespace(mean=mean.copy(), covariance=np.diag([4.0, 4.0, 0.01, 9.0, 1.0, 1.0, 0.001, 1.0]))
     waiting = SimpleNamespace(mean=mean + [500.0, 0, 0, 0, 0, 0, 0, 0], covariance=np.eye(8))
-    new = SimpleNamespace(mean=None, covariance=None)   # not started yet: left alone
+    new = SimpleNamespace(mean=None, covariance=None)  # not started yet: left alone
     tracker = SimpleNamespace(tracked_stracks=[held, new], lost_stracks=[waiting])
     carry(tracker, np.array([[1.1, 0.0, 30.0], [0.0, 1.1, -12.0], [0.0, 0.0, 1.0]]))
     assert np.allclose(held.mean, [470.0, 318.0, 0.4, 110.0, 5.5, -2.2, 0.0, 1.1])
@@ -153,7 +177,7 @@ def panning_video(path, frames: int = 24, fps: float = 12.0):
         cv2.rectangle(wall, (x - 7, y - 5), (x + 7, y + 5), tuple(int(c) for c in rng.integers(0, 255, 3)), -1)
     wall = cv2.GaussianBlur(wall, (3, 3), 0)
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), fps, (width, height))
-    shown = []   # wall -> frame
+    shown = []  # wall -> frame
     for n in range(frames):
         zoom, dx, dy = 1.0 + 0.012 * n, 150.0 + 14.0 * n, 120.0 + 3.0 * n
         to_frame = np.array([[zoom, 0.0, -zoom * dx], [0.0, zoom, -zoom * dy], [0.0, 0.0, 1.0]])
@@ -168,7 +192,7 @@ def test_the_map_of_each_frame_is_measured_on_the_video(tmp_path):
     found = measure_following(tmp_path / "follows.avi")
     assert found.follows and len(found.times) == len(truth) and found.size == (960, 540)
     grid = np.array([[x, y] for x in (100.0, 480.0, 860.0) for y in (80.0, 270.0, 460.0)])
-    for n in (5, 12, 23):   # by the last frame the picture moved by a third of its width and grew by a quarter
+    for n in (5, 12, 23):  # by the last frame the picture moved by a third of its width and grew by a quarter
         assert np.abs(apply(found.maps[n], grid) - apply(truth[n], grid)).max() < 2.5
 
 
@@ -185,7 +209,7 @@ def test_two_teams_in_colours_of_the_same_hue_are_told_apart_by_their_hue():
     close to each other; their hues still fall in two groups."""
     blue, blue_hist = crops([18.0, 8.0, -28.0], 300, 7, 1)
     purple, purple_hist = crops([19.0, 14.0, -19.0], 300, 8, 2)
-    public, public_hist = crops([20.0, 3.0, 6.0], 200, 1, 3)   # dark clothes in front of bare ground
+    public, public_hist = crops([20.0, 3.0, 6.0], 200, 1, 3)  # dark clothes in front of bare ground
     samples, hists = np.vstack([blue, purple, public]), np.vstack([blue_hist, purple_hist, public_hist])
     found = close_hues(samples, hists, [("A", lab_of("blue")), ("B", lab_of("purple"))])
     assert set(found) == {"A", "B"}
@@ -205,7 +229,7 @@ def test_two_teams_in_colours_of_the_same_hue_are_told_apart_by_their_hue():
 
 def test_one_group_of_hues_or_colours_that_differ_otherwise_are_left_to_the_palette():
     blue, blue_hist = crops([18.0, 8.0, -28.0], 400, 7, 1)
-    assert close_hues(blue, blue_hist, [("A", lab_of("blue")), ("B", lab_of("purple"))]) == {}   # one team seen
+    assert close_hues(blue, blue_hist, [("A", lab_of("blue")), ("B", lab_of("purple"))]) == {}  # one team seen
     purple, purple_hist = crops([19.0, 14.0, -19.0], 400, 8, 2)
     both, hists = np.vstack([blue, purple]), np.vstack([blue_hist, purple_hist])
     assert close_hues(both, hists, [("A", lab_of("blue")), ("B", lab_of("white"))]) == {}
@@ -215,9 +239,9 @@ def test_one_group_of_hues_or_colours_that_differ_otherwise_are_left_to_the_pale
 
 def test_the_public_behind_a_goal_line_is_not_a_player():
     times = np.arange(0.0, 6.0, 0.5)
-    sitting = np.c_[np.full(len(times), 0.3), np.full(len(times), 61.0)]   # near a corner, on the goal line
+    sitting = np.c_[np.full(len(times), 0.3), np.full(len(times), 61.0)]  # near a corner, on the goal line
     assert on_sideline(sitting, times, WIDTH, LENGTH, GOAL)
-    assert not on_sideline(sitting, times, WIDTH)   # a small pitch has walls there, and its players
+    assert not on_sideline(sitting, times, WIDTH)  # a small pitch has walls there, and its players
     keeper = np.c_[np.full(len(times), 0.5), np.full(len(times), 35.0)]
     assert not on_sideline(keeper, times, WIDTH, LENGTH, GOAL)
     winger = np.c_[np.linspace(0.5, 30.0, len(times)), np.full(len(times), 61.0)]
@@ -231,10 +255,18 @@ def test_a_colour_of_the_match_file_keeps_its_hue():
 
     def cloud(centre, count):
         return np.asarray(centre, float) + rng.normal(scale=2.0, size=(count, 3))
-    samples = np.vstack([cloud([14.0, 18.0, -35.0], 300), cloud([10.0, 0.0, 0.0], 300), cloud([60.0, 5.0, 60.0], 200),
-                         cloud([25.0, 16.0, 16.0], 60)])
-    found = palette(samples, [("A", lab_of("navy")), ("B", lab_of("black"))],
-                    [("A", "goalkeeper", "A-goalkeeper", lab_of("red"))])
+
+    samples = np.vstack(
+        [
+            cloud([14.0, 18.0, -35.0], 300),
+            cloud([10.0, 0.0, 0.0], 300),
+            cloud([60.0, 5.0, 60.0], 200),
+            cloud([25.0, 16.0, 16.0], 60),
+        ]
+    )
+    found = palette(
+        samples, [("A", lab_of("navy")), ("B", lab_of("black"))], [("A", "goalkeeper", "A-goalkeeper", lab_of("red"))]
+    )
     groups = [group for *_, group in found.names]
     keeper = found.centres[groups.index("A-goalkeeper")]
     assert same_hue(keeper, lab_of("red")) and np.linalg.norm(keeper - [25.0, 16.0, 16.0]) < 4

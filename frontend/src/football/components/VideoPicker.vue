@@ -23,7 +23,8 @@ onMounted(async () => {
   try {
     videos.value = await api.videos()
     // the video to find: the one of the same name, when this computer has it
-    if (props.locate) chosen.value = videos.value.find((v) => v.name.toLowerCase() === fileName.toLowerCase())?.path || ''
+    if (props.locate)
+      chosen.value = videos.value.find((v) => v.name.toLowerCase() === fileName.toLowerCase())?.path || ''
   } catch (e) {
     error.value = (e as Error).message
   }
@@ -70,7 +71,11 @@ async function use() {
     <header>
       <div class="stack">
         <h2>
-          {{ camera ? t(locate ? 'football.picker.locate' : 'football.picker.other', { camera: camera.id }) : t('football.picker.add') }}
+          {{
+            camera
+              ? t(locate ? 'football.picker.locate' : 'football.picker.other', { camera: camera.id })
+              : t('football.picker.add')
+          }}
         </h2>
         <small>{{ t(locate ? 'football.picker.locateHelp' : 'football.picker.help', { file: fileName }) }}</small>
       </div>
@@ -96,7 +101,9 @@ async function use() {
     <p v-if="camera?.detected && !locate" class="notice">{{ t('football.picker.aside', { camera: camera.id }) }}</p>
     <p v-if="error" class="error-box">{{ error }}</p>
     <div class="row">
-      <button class="btn primary" :disabled="!chosen || busy || !!sending" @click="use">{{ t('football.picker.use') }}</button>
+      <button class="btn primary" :disabled="!chosen || busy || !!sending" @click="use">
+        {{ t('football.picker.use') }}
+      </button>
     </div>
   </section>
 </template>

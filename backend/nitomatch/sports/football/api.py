@@ -5,6 +5,7 @@ server. What the application refuses becomes an HTTP error here: 404 for what do
 400 for what cannot be done (`ValueError`, `RuntimeError`), with the reason in `detail`, in the language of the
 interface (`Accept-Language`).
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -42,7 +43,7 @@ class FootballRoute(APIRoute):
                 return await handle(request)
             except HTTPException:
                 raise
-            except FileExistsError as error:   # an import that would take the place of a match: the page asks
+            except FileExistsError as error:  # an import that would take the place of a match: the page asks
                 raise HTTPException(409, str(error)) from None
             except LookupError as error:
                 raise HTTPException(404, missing(error)) from None
@@ -69,6 +70,7 @@ def build_router(app: App) -> APIRouter:
         """The games NitoMatch analyses: how many players a team can have on the pitch (`min` to `max`), and the
         kind and usual size of the pitch of each."""
         from .formats import table
+
         return table()
 
     @router.get("/matches")
@@ -125,8 +127,12 @@ def build_router(app: App) -> APIRouter:
                     await run_in_threadpool(out.write, chunk)
                     left -= len(chunk)
             if left > 0:
-                raise ValueError(tr("the upload stopped before the end: nothing was kept",
-                                    "envoi interrompu avant la fin : rien n'a été gardé"))
+                raise ValueError(
+                    tr(
+                        "the upload stopped before the end: nothing was kept",
+                        "envoi interrompu avant la fin : rien n'a été gardé",
+                    )
+                )
             part.replace(target)
         finally:
             part.unlink(missing_ok=True)
@@ -195,8 +201,9 @@ def build_router(app: App) -> APIRouter:
 
     @router.post("/matches/{match}/analyse", status_code=202)
     def analyse(match: str, data: Json = Body(default_factory=dict)) -> Json:
-        return app.analyse(match, data.get("redo") or [], bool(data.get("minimap")),
-                           video_lang(data.get("video_lang"))).to_json()
+        return app.analyse(
+            match, data.get("redo") or [], bool(data.get("minimap")), video_lang(data.get("video_lang"))
+        ).to_json()
 
     @router.post("/matches/{match}/recompute", status_code=202)
     def recompute(match: str) -> Json:
@@ -254,8 +261,9 @@ def build_router(app: App) -> APIRouter:
     @router.post("/matches/{match}/tag")
     def tag(match: str, data: Json = Body(default_factory=dict)) -> Json:
         """Who a box is ({camera, track, at, who}), saved in names.yaml; recomputed when the owner asks."""
-        return app.tag_and_pending(match, str(data.get("camera") or ""), int(data["track"]), float(data["at"]),
-                                   data.get("who"))
+        return app.tag_and_pending(
+            match, str(data.get("camera") or ""), int(data["track"]), float(data["at"]), data.get("who")
+        )
 
     @router.get("/matches/{match}/crop")
     def crop(match: str, camera: str, track: int, frame: int, height: int = 200):
@@ -309,8 +317,13 @@ def build_router(app: App) -> APIRouter:
     @router.post("/matches/{match}/minimap", status_code=202)
     def minimap(match: str, data: Json = Body(default_factory=dict)) -> Json:
         duration = data.get("duration")
-        return app.minimap(match, data.get("camera"), float(data.get("start") or 0),
-                           float(duration) if duration else None, video_lang(data.get("video_lang"))).to_json()
+        return app.minimap(
+            match,
+            data.get("camera"),
+            float(data.get("start") or 0),
+            float(duration) if duration else None,
+            video_lang(data.get("video_lang")),
+        ).to_json()
 
     @router.get("/matches/{match}/files/{relative:path}")
     def file(match: str, relative: str, download: int = 0):
@@ -324,8 +337,12 @@ def build_router(app: App) -> APIRouter:
         or `analysis` (everything it wrote). Never the videos."""
         exchange.clean_exports(app)
         path = exchange.export_match(app, match, kind)
-        return FileResponse(path, filename=f"nitomatch-football-{match}-{kind}.zip", media_type="application/zip",
-                            background=BackgroundTask(path.unlink, missing_ok=True))
+        return FileResponse(
+            path,
+            filename=f"nitomatch-football-{match}-{kind}.zip",
+            media_type="application/zip",
+            background=BackgroundTask(path.unlink, missing_ok=True),
+        )
 
     @router.put("/import")
     async def import_bundle(request: Request, mode: str = "new") -> Json:

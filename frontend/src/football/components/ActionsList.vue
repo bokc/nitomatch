@@ -49,7 +49,9 @@ const KINDS = [
   // what the owner corrected: only where actions can be corrected
   { id: 'reviewed', types: ALL, reviewed: true },
 ]
-const kinds = computed(() => KINDS.filter((k) => !k.reviewed || (props.editable && props.events.some((e) => e.reviewed))))
+const kinds = computed(() =>
+  KINDS.filter((k) => !k.reviewed || (props.editable && props.events.some((e) => e.reviewed))),
+)
 const kind = ref(props.initial)
 /** a team id, or 'all' */
 const team = ref('all')
@@ -57,20 +59,23 @@ const team = ref('all')
 const player = ref('')
 const chosen = computed(() => kinds.value.find((k) => k.id === kind.value) ?? KINDS[0])
 const people = computed(() =>
-  [...new Set(props.events.flatMap((e) => [e.player, e.to, e.assist]).filter((id): id is string => !!id))].sort((a, b) =>
-    props.label(a).localeCompare(props.label(b)),
+  [...new Set(props.events.flatMap((e) => [e.player, e.to, e.assist]).filter((id): id is string => !!id))].sort(
+    (a, b) => props.label(a).localeCompare(props.label(b)),
   ),
 )
 const mine = computed(() =>
   props.events.filter(
-    (e) => (team.value === 'all' || e.team === team.value) && (!player.value || [e.player, e.to, e.assist].includes(player.value)),
+    (e) =>
+      (team.value === 'all' || e.team === team.value) &&
+      (!player.value || [e.player, e.to, e.assist].includes(player.value)),
   ),
 )
 const fits = (k: (typeof KINDS)[number], e: MatchEvent) => k.types.includes(e.type) && (!k.reviewed || !!e.reviewed)
 // the action being corrected stays in the list, whatever the filter
 const shown = computed(() => mine.value.filter((e) => fits(chosen.value, e) || e === props.open))
 const count = (k: (typeof KINDS)[number]) => mine.value.filter((e) => fits(k, e)).length
-const colour = (id: string | null | undefined) => theme.value.series[props.teams.findIndex((x) => x.id === id)] || theme.value.muted
+const colour = (id: string | null | undefined) =>
+  theme.value.series[props.teams.findIndex((x) => x.id === id)] || theme.value.muted
 const who = (id: string | undefined) => (id ? props.label(id) : t('football.actionText.someone'))
 function text(e: MatchEvent): string {
   switch (e.type) {
@@ -91,7 +96,8 @@ function text(e: MatchEvent): string {
         : t('football.actionText.passMissed', { who: who(e.player) })
   }
 }
-const markOf = (e: MatchEvent): ReviewMark | null => props.mark?.(e) ?? (props.editable && e.reviewed ? 'reviewed' : null)
+const markOf = (e: MatchEvent): ReviewMark | null =>
+  props.mark?.(e) ?? (props.editable && e.reviewed ? 'reviewed' : null)
 // the last action started at or before the video's time
 const current = computed(() => {
   if (props.now == null) return -1

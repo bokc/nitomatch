@@ -22,6 +22,7 @@ checked two matches action by action: the 23 Nov match on the side near its came
 each end) all over. What he found wrong is behind most of the rules on touches, shots, saves, scorers, assists
 and kick-offs below (decided on the matches of 23 and 30 Nov 2026).
 """
+
 import json
 import warnings
 from dataclasses import dataclass
@@ -29,101 +30,102 @@ from pathlib import Path
 
 import numpy as np
 
-RATE = 10.0   # instants per second, as in positions.csv
+RATE = 10.0  # instants per second, as in positions.csv
 DEFINITIONS = {
-    "possession_m": 1.2,      # the nearest player this close to the ball has it (1 m was planned: fused positions
-                              # are about 1 m off, as measured on the test clips)
-    "touch_min_s": 0.2,       # ...for at least this long
-    "pass_min_m": 2.0,        # a pass: the ball goes at least this far from a player to another
-    "pass_max_s": 4.0,        # ...in at most this long (longer: the ball was out of sight, no action)
-    "shot_min_kmh": 40.0,     # a shot: the ball leaves the player at least this fast towards a goal...
-    "shot_max_m": 20.0,       # ...from at most this far from that goal line
-    "shot_wide_m": 2.0,       # ...its line crossing the goal line at most this far outside a post
-    "shot_close_m": 8.0,      # ...or, from this close to the goal line, at shot_close_kmh at least with its line
-    "shot_close_kmh": 20.0,   # between the posts (a finish from close range is not hit hard)
-    "shot_end_m": 7.0,        # ...and it gets this close to that goal line (a fast ball forward that stops in midfield
-                              # is a pass somebody cut)
-    "goal_margin_m": 0.2,     # on target: crossing between the posts, with this margin (0.5 until the 23 Nov match:
-                              # two shots that came back off the boards beside a post were "on target, saved")
-    "goal_mouth_m": 0.8,      # a goal: the released ball gets this close to the goal line, between the posts
-    "assist_max_s": 10.0,     # an assist: the scorer got the ball from a team-mate's pass at most this long before
-    "save_reach_m": 2.5,      # a save: a shot on target turned back in front of the goal, the goalkeeper the
-                              # nearest player within this (a dive, and his position near the goal is ~1 m off)
-    "save_zone_m": 5.0,       # ...at most this far from the goal line, at most 2 m outside a post
-    "save_off_line_m": 1.2,   # with a camera at each end, a shot is on target when it goes in or the goalkeeper
-                              # stops it: he turns it away this far in front of his line at least (the boards, a
-    "save_wide_m": 1.0,       # post, the net beside the goal send it back from the line itself), the line from the
-                              # kick to there meeting the goal line at most this far outside a post, the nearest
-    "save_far_m": 3.0,        # player to it and at most this far (save_reach_m is too short for a goalkeeper half
-                              # out of the picture of the camera next to his goal: his feet are not seen)...
-    "save_hold_s": 0.5,       # ...or he then has the ball for this long (caught)
-    "side_kickoff_weight": 10.0,   # which goal a team defends: where its outfield players stand, the instants with
-                                   # the ball on the centre spot (kick-offs) counting this many times more
+    "possession_m": 1.2,  # the nearest player this close to the ball has it (1 m was planned: fused positions
+    # are about 1 m off, as measured on the test clips)
+    "touch_min_s": 0.2,  # ...for at least this long
+    "pass_min_m": 2.0,  # a pass: the ball goes at least this far from a player to another
+    "pass_max_s": 4.0,  # ...in at most this long (longer: the ball was out of sight, no action)
+    "shot_min_kmh": 40.0,  # a shot: the ball leaves the player at least this fast towards a goal...
+    "shot_max_m": 20.0,  # ...from at most this far from that goal line
+    "shot_wide_m": 2.0,  # ...its line crossing the goal line at most this far outside a post
+    "shot_close_m": 8.0,  # ...or, from this close to the goal line, at shot_close_kmh at least with its line
+    "shot_close_kmh": 20.0,  # between the posts (a finish from close range is not hit hard)
+    "shot_end_m": 7.0,  # ...and it gets this close to that goal line (a fast ball forward that stops in midfield
+    # is a pass somebody cut)
+    "goal_margin_m": 0.2,  # on target: crossing between the posts, with this margin (0.5 until the 23 Nov match:
+    # two shots that came back off the boards beside a post were "on target, saved")
+    "goal_mouth_m": 0.8,  # a goal: the released ball gets this close to the goal line, between the posts
+    "assist_max_s": 10.0,  # an assist: the scorer got the ball from a team-mate's pass at most this long before
+    "save_reach_m": 2.5,  # a save: a shot on target turned back in front of the goal, the goalkeeper the
+    # nearest player within this (a dive, and his position near the goal is ~1 m off)
+    "save_zone_m": 5.0,  # ...at most this far from the goal line, at most 2 m outside a post
+    "save_off_line_m": 1.2,  # with a camera at each end, a shot is on target when it goes in or the goalkeeper
+    # stops it: he turns it away this far in front of his line at least (the boards, a
+    "save_wide_m": 1.0,  # post, the net beside the goal send it back from the line itself), the line from the
+    # kick to there meeting the goal line at most this far outside a post, the nearest
+    "save_far_m": 3.0,  # player to it and at most this far (save_reach_m is too short for a goalkeeper half
+    # out of the picture of the camera next to his goal: his feet are not seen)...
+    "save_hold_s": 0.5,  # ...or he then has the ball for this long (caught)
+    "side_kickoff_weight": 10.0,  # which goal a team defends: where its outfield players stand, the instants with
+    # the ball on the centre spot (kick-offs) counting this many times more
     # without a score shown on the video nor goal times in the match file, a ball entering a goal mouth is a goal
     # when 3 of these 4 follow (measured on 80 entries of a 53-minute match, 16 of them goals: 9 found, 9 wrong;
     # the old rule "followed by a kick-off" found 6 for 9 wrong):
-    "goal_stay_s": 2.5,       # the ball stays this long near that goal line in the next 10 s (in the net)
-    "goal_slow": 0.9,         # the players run slower than this share of their usual pace 3 to 20 s after
-    "goal_lineup": 0.92,      # within 50 s, for 2 s, this share of the players stand in their own half (kick-off)
-    "goal_pause": 0.6,        # within 40 s, for 5 s, the players run slower than this share of their usual pace
+    "goal_stay_s": 2.5,  # the ball stays this long near that goal line in the next 10 s (in the net)
+    "goal_slow": 0.9,  # the players run slower than this share of their usual pace 3 to 20 s after
+    "goal_lineup": 0.92,  # within 50 s, for 2 s, this share of the players stand in their own half (kick-off)
+    "goal_pause": 0.6,  # within 40 s, for 5 s, the players run slower than this share of their usual pace
     # play stopped and started again (a free kick after a foul, a kick-off after a goal): the ball lies still
-    "still_s": 1.0,           # the ball lying still: for this long...
-    "still_m": 0.8,           # ...within this distance
-    "kickoff_m": 4.5,         # a kick-off: the ball lying still this close to the centre spot...
-    "kickoff_seen": 6,        # ...and every player seen (this many at least) in their own half; one may be out of it
-                              # when 8 or more are seen (a piece of track given to the wrong team)
+    "still_s": 1.0,  # the ball lying still: for this long...
+    "still_m": 0.8,  # ...within this distance
+    "kickoff_m": 4.5,  # a kick-off: the ball lying still this close to the centre spot...
+    "kickoff_seen": 6,  # ...and every player seen (this many at least) in their own half; one may be out of it
+    # when 8 or more are seen (a piece of track given to the wrong team)
     "kickoff_after_s": 60.0,  # the goal it follows was scored at most this long before
-    "dead_pace": 0.7,         # before a ball lying still, play was already stopped as far back as the players moved
-    "dead_back_s": 20.0,      # slower than this share of their usual pace (this long at most): nothing counts then
-    "pass_by_s": 0.5,         # an opponent near the ball for less than this, the ball keeping its way: it went past
-                              # him, he did not touch it
-    "steal_s": 0.5,           # the ball taken from an opponent's feet (no pass in between): an interception when he
-                              # had it this long and the one who took it keeps it this long
-    "ball_high_m": 2.2,       # a ball this high above the ground is nobody's: it flies over their heads
-    "kickoff_wait_s": 3.0,    # a kick-off is taken at least this long after its goal (the ball is fetched from the net)
-    "goal_area_m": 3.0,       # the ball "at a goal": this close to its goal line or behind it, at most
+    "dead_pace": 0.7,  # before a ball lying still, play was already stopped as far back as the players moved
+    "dead_back_s": 20.0,  # slower than this share of their usual pace (this long at most): nothing counts then
+    "pass_by_s": 0.5,  # an opponent near the ball for less than this, the ball keeping its way: it went past
+    # him, he did not touch it
+    "steal_s": 0.5,  # the ball taken from an opponent's feet (no pass in between): an interception when he
+    # had it this long and the one who took it keeps it this long
+    "ball_high_m": 2.2,  # a ball this high above the ground is nobody's: it flies over their heads
+    "kickoff_wait_s": 3.0,  # a kick-off is taken at least this long after its goal (the ball is fetched from the net)
+    "goal_area_m": 3.0,  # the ball "at a goal": this close to its goal line or behind it, at most
     "goal_area_side_m": 3.0,  # goal_area_side_m outside a post
-    "goal_sure": 2.0,         # with a known score and more ball entries than goals missing, a missing goal is put on
-                              # an entry only with this many signs of a goal after it (goal_likeness), or the ball
-                              # found in the net: else it stays not found
+    "goal_sure": 2.0,  # with a known score and more ball entries than goals missing, a missing goal is put on
+    # an entry only with this many signs of a goal after it (goal_likeness), or the ball
+    # found in the net: else it stays not found
     # the ball in a net, with a camera at each end (see `netted`)
-    "net_m": 0.5,             # "on the goal line": seen this close to it, or behind it, between the posts
-    "net_rest_s": 1.2,        # "in the net": lying there this long without moving (net_still_m: a goalkeeper who
-    "net_still_m": 0.3,       # controls a back-pass on his line keeps it moving)...
-    "net_gone_s": 4.0,        # ...or out of sight this long after it was last seen in front of that goal, and next
-    "net_back_m": 1.0,        # seen this close to its line, between the posts: taken out of the net
-    "net_blip_s": 2.0,        # (something taken for the ball far from that goal for less than this, meanwhile, is
-                              # not the ball: the ball of the pitch next door seen through the fence)
-    "kickoff_quick_s": 0.6,   # with a camera at each end, a kick-off taken at once: the ball stopped this long, this
-    "kickoff_quick_m": 2.0,   # close to the centre spot, by the team that had the ball seen in its goal
+    "net_m": 0.5,  # "on the goal line": seen this close to it, or behind it, between the posts
+    "net_rest_s": 1.2,  # "in the net": lying there this long without moving (net_still_m: a goalkeeper who
+    "net_still_m": 0.3,  # controls a back-pass on his line keeps it moving)...
+    "net_gone_s": 4.0,  # ...or out of sight this long after it was last seen in front of that goal, and next
+    "net_back_m": 1.0,  # seen this close to its line, between the posts: taken out of the net
+    "net_blip_s": 2.0,  # (something taken for the ball far from that goal for less than this, meanwhile, is
+    # not the ball: the ball of the pitch next door seen through the fence)
+    "kickoff_quick_s": 0.6,  # with a camera at each end, a kick-off taken at once: the ball stopped this long, this
+    "kickoff_quick_m": 2.0,  # close to the centre spot, by the team that had the ball seen in its goal
 }
 
 
 @dataclass
 class Possession:
-    player: int     # index in Match.ids
-    start: int      # first instant (index)
-    end: int        # last instant (index, included)
+    player: int  # index in Match.ids
+    start: int  # first instant (index)
+    end: int  # last instant (index, included)
     touches: int = 1
 
 
 @dataclass
 class Match:
     """Everything on one time grid: ball (T, 2), players (P, T, 2), NaN where unknown."""
+
     times: np.ndarray
     ball: np.ndarray
     players: np.ndarray
     ids: list[str]
     teams: list[str | None]
     names: list[str | None]
-    keepers: set[int]          # players marked goalkeeper by fuse (fixed goalkeepers)
+    keepers: set[int]  # players marked goalkeeper by fuse (fixed goalkeepers)
     length_m: float
     width_m: float
     goal_width_m: float
-    ball_seen: np.ndarray | None = None   # (T,) True where a camera saw the ball (False: worked out by `fuse` from
+    ball_seen: np.ndarray | None = None  # (T,) True where a camera saw the ball (False: worked out by `fuse` from
     #                                       the instants around: a straight line, the player who kept it); None: all
-    ball_z: np.ndarray | None = None      # (T,) how high the ball is, in metres (NaN or None: not told)
-    ball_sure: np.ndarray | None = None   # (T,) True where several cameras placed the ball together: its height is
+    ball_z: np.ndarray | None = None  # (T,) how high the ball is, in metres (NaN or None: not told)
+    ball_sure: np.ndarray | None = None  # (T,) True where several cameras placed the ball together: its height is
     #                                       then known to a few tens of centimetres (one camera alone tells it from
     #                                       the width of the ball in pixels, to a metre or two)
 
@@ -135,6 +137,7 @@ class Match:
 
 def load(run_dir: Path, length_m: float, width_m: float, goal_width_m: float | None = None) -> Match:
     from .fuse import BALL, read_positions
+
     found = read_positions(run_dir / "positions.csv", ball=True)
     ball_entry = found.pop(BALL, {"rows": np.zeros((0, 3)), "seen": np.zeros(0, bool)})
     ball = ball_entry["rows"]
@@ -152,11 +155,14 @@ def load(run_dir: Path, length_m: float, width_m: float, goal_width_m: float | N
             ok = (k >= 0) & (k < len(times))
             out[k[ok]] = rows[ok, 1:3]
         return out
+
     ids = sorted(found, key=lambda pid: (found[pid]["team"] or "~", pid))
     roles = {}
     if (run_dir / "players.json").exists():
-        roles = {p["id"]: p.get("role") for p in
-                 json.loads((run_dir / "players.json").read_text(encoding="utf-8")).get("players", [])}
+        roles = {
+            p["id"]: p.get("role")
+            for p in json.loads((run_dir / "players.json").read_text(encoding="utf-8")).get("players", [])
+        }
     ball_seen = np.zeros(len(times), bool)
     ball_z = np.full(len(times), np.nan)
     ball_sure = np.zeros(len(times), bool)
@@ -166,20 +172,31 @@ def load(run_dir: Path, length_m: float, width_m: float, goal_width_m: float | N
         ball_seen[k[ok]] = ball_entry.get("seen", np.ones(len(ball), bool))[ok]
         ball_z[k[ok]] = ball_entry.get("z", np.full(len(ball), np.nan))[ok]
         ball_sure[k[ok]] = ball_entry.get("several", np.zeros(len(ball), bool))[ok]
-    return Match(times, grid(ball), np.stack([grid(found[pid]["rows"]) for pid in ids]) if ids else
-                 np.zeros((0, len(times), 2)), ids, [found[pid]["team"] for pid in ids],
-                 [found[pid]["name"] for pid in ids], {k for k, pid in enumerate(ids) if roles.get(pid) == "goalkeeper"},
-                 length_m, width_m, goal_width_m or 3.0, ball_seen, ball_z, ball_sure)
+    return Match(
+        times,
+        grid(ball),
+        np.stack([grid(found[pid]["rows"]) for pid in ids]) if ids else np.zeros((0, len(times), 2)),
+        ids,
+        [found[pid]["team"] for pid in ids],
+        [found[pid]["name"] for pid in ids],
+        {k for k, pid in enumerate(ids) if roles.get(pid) == "goalkeeper"},
+        length_m,
+        width_m,
+        goal_width_m or 3.0,
+        ball_seen,
+        ball_z,
+        ball_sure,
+    )
 
 
 # ---- who has the ball --------------------------------------------------------------------------------------------
+
 
 def sighted(m: Match) -> np.ndarray:
     """(T,) True where a camera saw the ball, and saw it at another instant within 0.5 s: a sighting all alone is
     often something else (a white shoe, a bald head: 30 Nov match), and nobody is said to touch the ball there."""
     seen = m.seen(slice(None)).astype(int)
     return (seen > 0) & (np.convolve(seen, np.ones(11, int), "same") >= 2)
-
 
 
 def owners(m: Match, d: dict = DEFINITIONS) -> np.ndarray:
@@ -190,7 +207,7 @@ def owners(m: Match, d: dict = DEFINITIONS) -> np.ndarray:
     gap = np.where(np.isnan(gap), np.inf, gap)
     if m.ball_z is not None:
         with np.errstate(invalid="ignore"):
-            gap[:, m.ball_z >= d["ball_high_m"]] = np.inf   # over their heads
+            gap[:, m.ball_z >= d["ball_high_m"]] = np.inf  # over their heads
     nearest = np.argmin(gap, axis=0)
     close = gap[nearest, np.arange(len(m.times))] <= d["possession_m"]
     return np.where(close, nearest, -1)
@@ -210,7 +227,7 @@ def possessions(m: Match, d: dict = DEFINITIONS, kicks=()) -> list[Possession]:
     edges = np.flatnonzero(np.diff(who)) + 1
     there = sighted(m)
     for a, b in zip(np.r_[0, edges], np.r_[edges, len(who)]):
-        if who[a] < 0 or b - a < least or not there[max(0, int(a) - 3):int(b)].any():
+        if who[a] < 0 or b - a < least or not there[max(0, int(a) - 3) : int(b)].any():
             continue
         since = touches[-1].end if touches and touches[-1].player != who[a] else None
         if b - a < d["pass_by_s"] * RATE and went_past(m, int(a), int(b - 1), since=since):
@@ -219,7 +236,7 @@ def possessions(m: Match, d: dict = DEFINITIONS, kicks=()) -> list[Possession]:
     for k, i in kicks:
         if any(t.player == k and t.start - 3 <= i <= t.end + 3 for t in touches):
             continue
-        for t in touches:   # somebody else "had" the ball at that instant: he had it before, or after
+        for t in touches:  # somebody else "had" the ball at that instant: he had it before, or after
             if t.start <= i <= t.end:
                 if i - t.start >= t.end - i:
                     t.end = i - 1
@@ -264,6 +281,7 @@ def goal_zone(d: dict | None = None) -> tuple[float, float]:
     """The goalkeeper's place: depth from a goal line, width around the goal (m). That of the game played when the
     definitions give one (a bigger pitch: formats.py), else the five-a-side one (stats goal_zone_m)."""
     from .stats import DEFINITIONS as STATS
+
     depth_m, wide_m = (d or {}).get("goal_zone_m") or STATS["goal_zone_m"]
     return depth_m, wide_m
 
@@ -276,8 +294,9 @@ def in_goal_zone(players: np.ndarray, length_m: float, width_m: float, d: dict |
         return ((x <= depth_m) | (x >= length_m - depth_m)) & (np.abs(y - width_m / 2) <= wide_m / 2)
 
 
-def team_sides(players: np.ndarray, teams: list, ball: np.ndarray | None, length_m: float, width_m: float,
-               d: dict = DEFINITIONS) -> dict[str, np.ndarray]:
+def team_sides(
+    players: np.ndarray, teams: list, ball: np.ndarray | None, length_m: float, width_m: float, d: dict = DEFINITIONS
+) -> dict[str, np.ndarray]:
     """For each team and each instant, the x of the goal line it defends (0 or length_m). players (P, T, 2), NaN when
     unseen. The team whose outfield players stand nearer x = 0 defends that goal: the time spent in a goal zone is
     left out (a goalkeeper often wears no bib and lands in the wrong team), and the instants with the ball on the
@@ -289,9 +308,9 @@ def team_sides(players: np.ndarray, teams: list, ball: np.ndarray | None, length
         return {t: np.zeros(T) for t in names}
     outfield = np.where(in_goal_zone(players, length_m, width_m, d)[..., None], np.nan, players)
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)   # instants where nobody of a team is seen
+        warnings.simplefilter("ignore", RuntimeWarning)  # instants where nobody of a team is seen
         mean_x = [np.nanmean(outfield[[k for k, t in enumerate(teams) if t == team], :, 0], axis=0) for team in names]
-    diff = mean_x[0] - mean_x[1]   # < 0: the first team stands nearer x = 0
+    diff = mean_x[0] - mean_x[1]  # < 0: the first team stands nearer x = 0
     weight = np.ones(T)
     if ball is not None:
         with np.errstate(invalid="ignore"):
@@ -309,7 +328,7 @@ def team_sides(players: np.ndarray, teams: list, ball: np.ndarray | None, length
         if before * after < 0 and min(abs(before), abs(after)) >= 1.0 and gain > best:
             best, best_k = gain, k
     if best_k is not None:
-        first_low[:best_k + 1], first_low[best_k + 1:] = total[best_k] <= 0, total[best_k] > 0
+        first_low[: best_k + 1], first_low[best_k + 1 :] = total[best_k] <= 0, total[best_k] > 0
     return {names[0]: np.where(first_low, 0.0, length_m), names[1]: np.where(first_low, length_m, 0.0)}
 
 
@@ -335,6 +354,7 @@ def keeper_at(m: Match, team: str, goal_x: float, i: int, d: dict = DEFINITIONS)
 
 
 # ---- the ball once released ----------------------------------------------------------------------------------------
+
 
 def _known(m: Match, a: int, b: int) -> np.ndarray:
     """Indices with a known ball in [a, b)."""
@@ -378,7 +398,7 @@ def aim(m: Match, release: int, until: int, goal_x: float) -> float | None:
         if way and depth(m, m.ball[i, 0], goal_x) > depth(m, m.ball[way[-1], 0], goal_x) - 0.05:
             if len(way) >= 3:
                 break
-            way = []   # not on its way yet (the player still has it)
+            way = []  # not on its way yet (the player still has it)
         way.append(int(i))
     if len(way) < 3 or abs(m.ball[way[-1], 0] - m.ball[way[0], 0]) < 2.0:
         return None
@@ -410,29 +430,37 @@ def shot_after(m: Match, release: int, until: int, goal_x: float, d: dict = DEFI
     if not len(seen) or depth(m, m.ball[seen[0], 0], goal_x) > d["shot_max_m"]:
         return None
     if min(depth(m, m.ball[i, 0], goal_x) for i in seen) > d["shot_end_m"]:
-        return None   # it never got near that goal
+        return None  # it never got near that goal
     moving = flight(m, release)
     if moving is not None:
         start, velocity = moving
         y = towards_goal(m, start, velocity, goal_x)
         speed = float(np.linalg.norm(velocity)) * 3.6
         near = depth(m, start[0], goal_x) <= d["shot_close_m"] and speed >= d["shot_close_kmh"]
-        if y is not None and (speed >= d["shot_min_kmh"] and abs(y - centre) <= wide + d["shot_wide_m"]
-                              or near and abs(y - centre) <= wide + d["goal_margin_m"]):
+        if y is not None and (
+            speed >= d["shot_min_kmh"]
+            and abs(y - centre) <= wide + d["shot_wide_m"]
+            or near
+            and abs(y - centre) <= wide + d["goal_margin_m"]
+        ):
             line = aim(m, release, until, goal_x)
             if line is not None and abs(line - centre) <= wide + 2 * d["shot_wide_m"]:
                 y = line
-            return bool(under and abs(y - centre) <= wide + d["goal_margin_m"]), [round(float(goal_x), 2),
-                                                                                  round(y, 2)]
+            return bool(under and abs(y - centre) <= wide + d["goal_margin_m"]), [round(float(goal_x), 2), round(y, 2)]
     first = depth(m, m.ball[seen[0], 0], goal_x)
     for i in seen[1:4]:
         if i - seen[0] > 1.5 * RATE:
             break
         x, y = m.ball[i]
-        if depth(m, x, goal_x) <= 2.5 and first - depth(m, x, goal_x) >= 4.0 and abs(y - centre) <= wide + \
-                d["shot_wide_m"]:
-            return bool(under and abs(y - centre) <= wide + d["goal_margin_m"]), [round(float(goal_x), 2),
-                                                                                  round(float(y), 2)]
+        if (
+            depth(m, x, goal_x) <= 2.5
+            and first - depth(m, x, goal_x) >= 4.0
+            and abs(y - centre) <= wide + d["shot_wide_m"]
+        ):
+            return bool(under and abs(y - centre) <= wide + d["goal_margin_m"]), [
+                round(float(goal_x), 2),
+                round(float(y), 2),
+            ]
     return None
 
 
@@ -468,8 +496,10 @@ def turns(m: Match, release: int, until: int) -> list[int]:
         v_in = (m.ball[b] - m.ball[a]) / ((b - a) / RATE)
         v_out = (m.ball[c] - m.ball[b]) / ((c - b) / RATE)
         fast = float(np.linalg.norm(v_in))
-        if fast >= 3.0 and (float(np.dot(v_in, v_out)) < 0.5 * fast * float(np.linalg.norm(v_out))
-                            or float(np.linalg.norm(v_out)) < fast / 3):
+        if fast >= 3.0 and (
+            float(np.dot(v_in, v_out)) < 0.5 * fast * float(np.linalg.norm(v_out))
+            or float(np.linalg.norm(v_out)) < fast / 3
+        ):
             out.append(int(b))
     return out
 
@@ -489,13 +519,17 @@ def sent_back(m: Match, release: int, until: int, goal_x: float) -> int | None:
             best = int(b)
     if best is None:
         return None
-    back = [i for i in seen if best < i <= best + RATE
-            and depth(m, m.ball[i, 0], goal_x) >= depth(m, m.ball[best, 0], goal_x) + 0.5]
+    back = [
+        i
+        for i in seen
+        if best < i <= best + RATE and depth(m, m.ball[i, 0], goal_x) >= depth(m, m.ball[best, 0], goal_x) + 0.5
+    ]
     return best if back else None
 
 
-def saved_by(m: Match, at_i: int, defending: str, goal_x: float, d: dict = DEFINITIONS,
-             reach: float | None = None) -> int | None:
+def saved_by(
+    m: Match, at_i: int, defending: str, goal_x: float, d: dict = DEFINITIONS, reach: float | None = None
+) -> int | None:
     """The goalkeeper of `defending` if he is the player of his team nearest to the ball, within `reach`
     (save_reach_m), around that instant (the dive: a few tenths of a second before or after). The other team does
     not count: from close range, the shooter is still nearer to the ball than the goalkeeper who stops it."""
@@ -526,6 +560,7 @@ def aimed(m: Match, release: int, stopped: int, goal_x: float, d: dict = DEFINIT
 
 # ---- goals: the ball in a goal mouth, then a kick-off ------------------------------------------------------------
 
+
 def goal_entries(m: Match, d: dict = DEFINITIONS) -> list[tuple[int, float]]:
     """(instant, goal x) each time the ball gets into a goal mouth (within goal_mouth_m of the line or beyond,
     between the posts) coming from outside it (outside at the sighting before, at most 4 s before, and at least
@@ -533,21 +568,24 @@ def goal_entries(m: Match, d: dict = DEFINITIONS) -> list[tuple[int, float]]:
     it). A ball that starts in the goal mouth (the goalkeeper's clearance) never gets into it; nor one that was
     behind that goal line in the 5 s before (taken out of the net and kicked about: the goal is already scored)."""
     half = m.goal_width_m / 2 + 0.3
-    seen = np.flatnonzero(m.seen(slice(None)))   # not where `fuse` worked the ball out: a goalkeeper walking back
-    out = []                                      # into his goal with the ball in his hands scores nothing
+    seen = np.flatnonzero(m.seen(slice(None)))  # not where `fuse` worked the ball out: a goalkeeper walking back
+    out = []  # into his goal with the ball in his hands scores nothing
 
     def inside(i, goal_x):
         return depth(m, m.ball[i, 0], goal_x) <= d["goal_mouth_m"] and abs(m.ball[i, 1] - m.width_m / 2) <= half
+
     for n, (a, b) in enumerate(zip(seen[:-1], seen[1:])):
         if b - a > 4 * RATE:
             continue
         for goal_x in (0.0, m.length_m):
-            recent = seen[max(0, np.searchsorted(seen, a - 1.5 * RATE)):n + 1]
+            recent = seen[max(0, np.searchsorted(seen, a - 1.5 * RATE)) : n + 1]
             came = max(depth(m, m.ball[i, 0], goal_x) for i in recent) >= d["goal_mouth_m"] + 0.7
-            earlier = seen[max(0, np.searchsorted(seen, b - 5 * RATE)):n + 1]
-            netted = any(depth(m, m.ball[i, 0], goal_x) < -0.5 and abs(m.ball[i, 1] - m.width_m / 2) <= half + 0.7
-                         for i in earlier)
-            over = m.ball_z is not None and bool(m.ball_z[b] >= d["ball_high_m"])   # over the bar
+            earlier = seen[max(0, np.searchsorted(seen, b - 5 * RATE)) : n + 1]
+            netted = any(
+                depth(m, m.ball[i, 0], goal_x) < -0.5 and abs(m.ball[i, 1] - m.width_m / 2) <= half + 0.7
+                for i in earlier
+            )
+            over = m.ball_z is not None and bool(m.ball_z[b] >= d["ball_high_m"])  # over the bar
             if inside(b, goal_x) and not inside(a, goal_x) and came and not netted and not over:
                 out.append((int(b), goal_x))
             elif b - a >= RATE and depth(m, m.ball[a, 0], goal_x) <= 2.5 and abs(m.ball[a, 1] - m.width_m / 2) <= half:
@@ -568,9 +606,9 @@ def net_rests(m: Match, d: dict = DEFINITIONS) -> list[tuple[int, float]]:
         with np.errstate(invalid="ignore"):
             deep = seen & (depth(m, m.ball[:, 0], goal_x) < -0.5) & (np.abs(m.ball[:, 1] - m.width_m / 2) <= half)
         window = int(1.5 * RATE)
-        last = -10 ** 9
+        last = -(10**9)
         for i in np.flatnonzero(deep):
-            if i - last > 20 * RATE and deep[i:i + window].sum() >= 5:
+            if i - last > 20 * RATE and deep[i : i + window].sum() >= 5:
                 out.append((int(i), goal_x))
                 last = i
     return sorted(out)
@@ -585,8 +623,10 @@ def cameras_agree(m: Match) -> bool:
 def on_goal_line(m: Match, goal_x: float, a: int, b: int, d: dict = DEFINITIONS) -> bool:
     """The ball seen on that goal line or behind it (net_m), between the posts, at some instant of [a, b)."""
     half = m.goal_width_m / 2 + 0.3
-    return any(depth(m, m.ball[i, 0], goal_x) <= d["net_m"] and abs(m.ball[i, 1] - m.width_m / 2) <= half
-               for i in a + np.flatnonzero(m.seen(slice(a, b))))
+    return any(
+        depth(m, m.ball[i, 0], goal_x) <= d["net_m"] and abs(m.ball[i, 1] - m.width_m / 2) <= half
+        for i in a + np.flatnonzero(m.seen(slice(a, b)))
+    )
 
 
 def netted(m: Match, d: dict = DEFINITIONS) -> list[tuple[int, float, int]]:
@@ -619,11 +659,11 @@ def netted(m: Match, d: dict = DEFINITIONS) -> list[tuple[int, float, int]]:
             j = k
             while j + 1 < len(seen) and inside[j + 1] and seen[j + 1] - seen[j] <= 3:
                 j += 1
-            run = seen[k:j + 1]
+            run = seen[k : j + 1]
             first = k
-            while first <= j:   # a stretch of the run where the ball does not move
+            while first <= j:  # a stretch of the run where the ball does not move
                 last = first
-                while last + 1 <= j and np.ptp(m.ball[seen[first:last + 2]], axis=0).max() <= d["net_still_m"]:
+                while last + 1 <= j and np.ptp(m.ball[seen[first : last + 2]], axis=0).max() <= d["net_still_m"]:
                     last += 1
                 if (seen[last] - seen[first]) / RATE >= d["net_rest_s"]:
                     found.append((int(seen[first]), int(seen[j])))
@@ -634,12 +674,16 @@ def netted(m: Match, d: dict = DEFINITIONS) -> list[tuple[int, float, int]]:
         # out of sight in front of the goal, then seen on its line. What is seen far from that goal meanwhile, for
         # less than net_blip_s in all, is not the ball (30 Nov match: the keeper lay beaten for 7 s, and the
         # camera at the other end saw "a ball" 14 m from there for a second)
-        front = (deep <= 2.5) & (side <= half + 1.0)   # in front of the goal mouth
+        front = (deep <= 2.5) & (side <= half + 1.0)  # in front of the goal mouth
         close = np.flatnonzero(deep <= near_goal(d, "goal_away_m"))
         for n, after in zip(close[:-1], close[1:]):
             a, b = seen[n], seen[after]
-            if ((b - a) / RATE >= d["net_gone_s"] and after - n - 1 < d["net_blip_s"] * RATE
-                    and deep[after] <= d["net_back_m"] and side[after] <= half + 0.5):
+            if (
+                (b - a) / RATE >= d["net_gone_s"]
+                and after - n - 1 < d["net_blip_s"] * RATE
+                and deep[after] <= d["net_back_m"]
+                and side[after] <= half + 0.5
+            ):
                 # nor is what was seen just before, away from the goal mouth, for less than net_blip_s between
                 # two such absences: the ball was already in when it first went out of sight (30 Nov match: a
                 # head held in two hands taken for the ball, 6 s after the shot; the goal was dated from there
@@ -648,9 +692,12 @@ def netted(m: Match, d: dict = DEFINITIONS) -> list[tuple[int, float, int]]:
                     g = int(n)
                     while g > 0 and seen[g] - seen[g - 1] < d["net_gone_s"] * RATE:
                         g -= 1
-                    if (g == 0 or seen[n] - seen[g] >= d["net_blip_s"] * RATE
-                            or deep[g - 1] > near_goal(d, "goal_away_m")
-                            or front[g:n + 1].any()):
+                    if (
+                        g == 0
+                        or seen[n] - seen[g] >= d["net_blip_s"] * RATE
+                        or deep[g - 1] > near_goal(d, "goal_away_m")
+                        or front[g : n + 1].any()
+                    ):
                         break
                     n = g - 1
                 a = seen[n]
@@ -658,7 +705,7 @@ def netted(m: Match, d: dict = DEFINITIONS) -> list[tuple[int, float, int]]:
                 # sighting after that, further out, is a shoe the detector liked for an instant)
                 recent = [k for k in range(max(0, n - int(5 * RATE)), n + 1) if a - seen[k] <= 5 * RATE and front[k]]
                 found.append((int(seen[recent[-1]]) if recent else int(a), int(b)))
-        last = -10 ** 9
+        last = -(10**9)
         for i, back in sorted(found):
             if i - last > 20 * RATE:
                 out.append((i, goal_x, back))
@@ -670,22 +717,23 @@ def stills(m: Match, d: dict = DEFINITIONS) -> list[tuple[int, int]]:
     """The periods (first and last instant) the ball lies still: put down for a free kick or a kick-off, held by
     a goalkeeper, waiting."""
     from numpy.lib.stride_tricks import sliding_window_view
+
     w = max(2, int(round(d["still_s"] * RATE)))
     if len(m.times) <= w:
         return []
     flags = np.zeros(len(m.times), bool)
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)   # windows with no ball at all
+        warnings.simplefilter("ignore", RuntimeWarning)  # windows with no ball at all
         x, y = sliding_window_view(m.ball[:, 0], w + 1), sliding_window_view(m.ball[:, 1], w + 1)
         known = (~np.isnan(x)).sum(axis=1) >= 0.8 * (w + 1)
         spread = np.maximum(np.nanmax(x, axis=1) - np.nanmin(x, axis=1), np.nanmax(y, axis=1) - np.nanmin(y, axis=1))
     for i in np.flatnonzero(known & (spread <= d["still_m"])):
-        flags[i:i + w + 1] = True
+        flags[i : i + w + 1] = True
     edges = np.flatnonzero(np.diff(np.r_[0, flags.astype(int), 0]))
     return [(int(a), int(b) - 1) for a, b in zip(edges[::2], edges[1::2])]
 
 
-QUICK_STILL_M = 0.5   # "stopped" on the centre spot for a kick-off taken at once: within this
+QUICK_STILL_M = 0.5  # "stopped" on the centre spot for a kick-off taken at once: within this
 
 
 def strays(seen: int, d: dict = DEFINITIONS) -> int:
@@ -708,7 +756,7 @@ def _kickoff_stills(m: Match, defends: dict, d: dict = DEFINITIONS) -> list[tupl
         for k, team in enumerate(m.teams):
             if team not in defends:
                 continue
-            xy = m.players[k, a:b + 1]
+            xy = m.players[k, a : b + 1]
             xy = xy[~np.isnan(xy[:, 0])]
             if not len(xy):
                 continue
@@ -717,20 +765,24 @@ def _kickoff_stills(m: Match, defends: dict, d: dict = DEFINITIONS) -> list[tupl
             x = xy[:, 0]
             own += taking or float(np.mean(x <= half + 1.5 if defends[team][b] == 0 else x >= half - 1.5)) >= 0.5
         return seen >= min(d["kickoff_seen"], len(m.ids)) and own >= seen - strays(seen, d)
-    out, slow, until = [], [], -10 ** 9
+
+    out, slow, until = [], [], -(10**9)
     for a, b in stills(m, d):
-        spot = np.nanmedian(m.ball[a:b + 1], axis=0)
+        spot = np.nanmedian(m.ball[a : b + 1], axis=0)
         if np.linalg.norm(spot - centre) <= d["kickoff_m"] and lined_up(a, b, spot):
             if b - until > 25 * RATE:
                 out.append((a, b, False))
             until = b
             slow.append((a, b))
     if cameras_agree(m):
-        until = -10 ** 9
+        until = -(10**9)
         for a, b in stills(m, {**d, "still_s": d["kickoff_quick_s"], "still_m": QUICK_STILL_M}):
-            spot = np.nanmedian(m.ball[a:b + 1], axis=0)
-            if (np.linalg.norm(spot - centre) > d["kickoff_quick_m"]
-                    or any(a - 25 * RATE <= q and p <= b + 25 * RATE for p, q in slow) or not lined_up(a, b, spot)):
+            spot = np.nanmedian(m.ball[a : b + 1], axis=0)
+            if (
+                np.linalg.norm(spot - centre) > d["kickoff_quick_m"]
+                or any(a - 25 * RATE <= q and p <= b + 25 * RATE for p, q in slow)
+                or not lined_up(a, b, spot)
+            ):
                 continue
             if b - until > 25 * RATE:
                 out.append((a, b, True))
@@ -755,8 +807,12 @@ def centre_stills(m: Match, d: dict = DEFINITIONS) -> list[tuple[int, int]]:
     wherever the players stand: put down for a kick-off, and waiting. Weaker than `kickoff_stills` (a free kick
     can be there too), but it does not need every player found in his half."""
     centre = np.array([m.length_m / 2, m.width_m / 2])
-    return [(a, b) for a, b in stills(m, d) if b - a >= CENTRE_SPOT_S * RATE
-            and np.linalg.norm(np.nanmedian(m.ball[a:b + 1], axis=0) - centre) <= CENTRE_SPOT_M]
+    return [
+        (a, b)
+        for a, b in stills(m, d)
+        if b - a >= CENTRE_SPOT_S * RATE
+        and np.linalg.norm(np.nanmedian(m.ball[a : b + 1], axis=0) - centre) <= CENTRE_SPOT_M
+    ]
 
 
 def kickoffs(m: Match, defends: dict, d: dict = DEFINITIONS) -> list[int]:
@@ -775,32 +831,39 @@ def play_stopped(m: Match, d: dict = DEFINITIONS) -> np.ndarray:
         return out
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        step = int(RATE)   # how far each player goes in a second
+        step = int(RATE)  # how far each player goes in a second
         moved = np.linalg.norm(m.players[:, step:] - m.players[:, :-step], axis=2)
         pace = np.nanmean(np.where(moved > 12.0, np.nan, moved), axis=0)
     pace = np.r_[pace, np.full(len(m.times) - len(pace), np.nan)]
     usual = float(np.nanmedian(pace)) if np.isfinite(pace).any() else 0.0
     slow = np.nan_to_num(pace, nan=usual) < d["dead_pace"] * usual
     for a, b in stills(m, d):
-        if slow[a:b + 1].mean() < 0.5:
+        if slow[a : b + 1].mean() < 0.5:
             continue
         first = a
         while first > 0 and a - first < d["dead_back_s"] * RATE and slow[first - 1]:
             first -= 1
-        out[first:max(first, b - 2)] = True
+        out[first : max(first, b - 2)] = True
     return out
 
 
 LATE_KICK_S = 2.0  # the ball played by an attacker after the instant first taken for the goal: at most this long
 #                    after it. Later, the ball has been in the net for a while, and what is seen at an attacker's
 #                    feet is something else (30 Nov match: the bald head of a player lying on the ground, 3 s after)
-OWN_GOAL_S = 2.0   # an own goal: the ball seen going from a defender into his own goal in at most this long
+OWN_GOAL_S = 2.0  # an own goal: the ball seen going from a defender into his own goal in at most this long
 #                    (the 23 Nov match had 4 own goals for 20 goals, none real: the defender had last been seen
 #                    with the ball 1 to 6 s before, the ball lost in between, or he was the goalkeeper of the moment)
 
 
-def scorer(m: Match, entry: int, team: str, d: dict = DEFINITIONS, keeper: int | None = None,
-           own_goal_x: float | None = None, until: int | None = None) -> tuple[int | None, bool, int]:
+def scorer(
+    m: Match,
+    entry: int,
+    team: str,
+    d: dict = DEFINITIONS,
+    keeper: int | None = None,
+    own_goal_x: float | None = None,
+    until: int | None = None,
+) -> tuple[int | None, bool, int]:
     """Who sent the ball in: the last player near it (1.5 x possession_m) in the 8 s before it entered the goal
     mouth, of the scoring team if any; not one the ball only went past (went_past: a shot from behind him is not
     his), and only where a camera saw the ball (`sighted`: where `fuse` worked out its way, nobody is known to be
@@ -825,32 +888,41 @@ def scorer(m: Match, entry: int, team: str, d: dict = DEFINITIONS, keeper: int |
         x, y = m.players[k, i]
         return goal_x is not None and abs(x - goal_x) <= depth_m and abs(y - m.width_m / 2) <= wide_m / 2
 
-    beaten_x = None if own_goal_x is None else m.length_m - own_goal_x   # the goal the ball went into
+    beaten_x = None if own_goal_x is None else m.length_m - own_goal_x  # the goal the ball went into
     first = max(0, entry - int(8 * RATE))
     last = min(len(m.times) - 1, entry if until is None else max(entry, int(until)))
     if not len(m.ids):
         return None, False, entry
-    near = np.where(np.isnan(gap[:, first:last + 1]), np.inf, gap[:, first:last + 1])
-    near[:, ~sighted(m)[first:last + 1]] = np.inf
+    near = np.where(np.isnan(gap[:, first : last + 1]), np.inf, gap[:, first : last + 1])
+    near[:, ~sighted(m)[first : last + 1]] = np.inf
     who = np.where(near.min(axis=0) <= reach, near.argmin(axis=0), -1)
     edges = np.flatnonzero(np.diff(who)) + 1
-    for a, b in zip(np.r_[0, edges], np.r_[edges, len(who)]):   # the ball only went past him: he sent nothing
+    for a, b in zip(np.r_[0, edges], np.r_[edges, len(who)]):  # the ball only went past him: he sent nothing
         if who[a] >= 0 and b - a < d["pass_by_s"] * RATE and went_past(m, first + int(a), first + int(b) - 1):
             who[a:b] = -1
     for i in range(last, first - 1, -1):
         k = int(who[i - first])
         if k < 0:
             continue
-        if i > entry and (m.teams[k] != team or beaten_x is None or i - entry > LATE_KICK_S * RATE
-                          or depth(m, m.ball[i, 0], beaten_x) <= d["goal_mouth_m"] + 0.7):
-            continue   # after the ball was in: whoever fetches it from the net sent nothing
+        if i > entry and (
+            m.teams[k] != team
+            or beaten_x is None
+            or i - entry > LATE_KICK_S * RATE
+            or depth(m, m.ball[i, 0], beaten_x) <= d["goal_mouth_m"] + 0.7
+        ):
+            continue  # after the ball was in: whoever fetches it from the net sent nothing
         if m.teams[k] == team:
-            if k in m.keepers or in_zone(k, i, own_goal_x):   # not him: the last outfield team-mate near the ball
+            if k in m.keepers or in_zone(k, i, own_goal_x):  # not him: the last outfield team-mate near the ball
                 own_keeper = True
                 continue
             return k, False, i
-        if last_other is None and k != keeper and not in_zone(k, i, beaten_x) and entry - i <= OWN_GOAL_S * RATE \
-                and m.seen(slice(i, entry + 1)).all():
+        if (
+            last_other is None
+            and k != keeper
+            and not in_zone(k, i, beaten_x)
+            and entry - i <= OWN_GOAL_S * RATE
+            and m.seen(slice(i, entry + 1)).all()
+        ):
             last_other = (k, i)
     if last_other is not None and not own_keeper:
         return last_other[0], True, last_other[1]
@@ -875,8 +947,15 @@ def last_on_line(m: Match, entry: int, goal_x: float, restart: int, d: dict = DE
 
 # ---- the actions ---------------------------------------------------------------------------------------------------
 
-def find(m: Match, known_score: dict[str, int] | None = None, d: dict = DEFINITIONS,
-         board: dict | None = None, known_goals: list | None = None, corrections: list | None = None) -> dict:
+
+def find(
+    m: Match,
+    known_score: dict[str, int] | None = None,
+    d: dict = DEFINITIONS,
+    board: dict | None = None,
+    known_goals: list | None = None,
+    corrections: list | None = None,
+) -> dict:
     """events.json: the actions, the counts per player and per team, and a few numbers to judge them. `board` = the
     score shown on the video (scoreboard.load, times in match time): then each of its changes is a goal.
     `known_goals` = the match file's goals (config.Goal: team, scorer, assist, t): those with a time are goals.
@@ -884,11 +963,12 @@ def find(m: Match, known_score: dict[str, int] | None = None, d: dict = DEFINITI
     (see `correct`)."""
     defends = defended_goal(m, d)
     events = []
-    no_goal = []   # the kick-offs that follow no goal, and why
-    quick_ones = []   # the kick-offs taken at once that follow a goal
-    not_given = []    # the ball seen in a net, no kick-off after it: not counted
-    goals, unconfirmed, how, sides = _goals(m, defends, known_score, d, board, known_goals, no_goal, quick_ones,
-                                            not_given)
+    no_goal = []  # the kick-offs that follow no goal, and why
+    quick_ones = []  # the kick-offs taken at once that follow a goal
+    not_given = []  # the ball seen in a net, no kick-off after it: not counted
+    goals, unconfirmed, how, sides = _goals(
+        m, defends, known_score, d, board, known_goals, no_goal, quick_ones, not_given
+    )
     by_name = {name: k for k, name in enumerate(m.names) if name}
     # who scored each goal, before the touches are read: the kick that scored is one of them
     scored = []
@@ -903,26 +983,32 @@ def find(m: Match, known_score: dict[str, int] | None = None, d: dict = DEFINITI
         open_play = not seen or depth(m, m.ball[entry, 0], goal_x) > d["goal_area_m"]
         until = last_on_line(m, entry, goal_x, restart, d) if open_play else None
         k, own, touched = scorer(m, entry, team, d, beaten, own_goal_x, until)
-        late = k is not None and not own and touched > entry   # played in after the instant first taken for it
-        if not seen and not late:   # the ball was not seen going in: nobody to credit (nor to blame for an own goal)
+        late = k is not None and not own and touched > entry  # played in after the instant first taken for it
+        if not seen and not late:  # the ball was not seen going in: nobody to credit (nor to blame for an own goal)
             k, own = None, False
         kick = (k, touched) if k is not None and not own else None
-        if named in by_name:   # the match file says who scored
+        if named in by_name:  # the match file says who scored
             kick = kick if kick and kick[0] == by_name[named] else None
             k, own = by_name[named], False
-        before = entry - 1   # the goal: halfway through the time the ball was not seen before it was in
+        before = entry - 1  # the goal: halfway through the time the ball was not seen before it was in
         while before > 0 and np.isnan(m.ball[before, 0]) and entry - before < 4 * RATE:
             before -= 1
         when = (entry + before) // 2 if entry - before > 2 else entry
-        if late:   # ...or, played in later, when it is next seen on the line (halfway there if it went out of sight)
-            line = next((int(i) for i in touched + 1 + np.flatnonzero(m.seen(slice(touched + 1, until + 1)))
-                         if depth(m, m.ball[i, 0], goal_x) <= d["net_back_m"]), until)
+        if late:  # ...or, played in later, when it is next seen on the line (halfway there if it went out of sight)
+            line = next(
+                (
+                    int(i)
+                    for i in touched + 1 + np.flatnonzero(m.seen(slice(touched + 1, until + 1)))
+                    if depth(m, m.ball[i, 0], goal_x) <= d["net_back_m"]
+                ),
+                until,
+            )
             when = (touched + line) // 2 if line - touched > 2 else line
         scored.append((entry, goal_x, team, restart, seen or late, assist, k, own, touched, when, kick))
     held = possessions(m, d, [g[-1] for g in scored if g[-1] is not None])
     dead = play_stopped(m, d)
-    for entry, _, _, restart, *_, when, _ in scored:   # from a goal to its kick-off, the ball is fetched: nothing
-        dead[min(max(entry, when) + int(RATE), len(dead) - 1):restart] = True   # counts
+    for entry, _, _, restart, *_, when, _ in scored:  # from a goal to its kick-off, the ball is fetched: nothing
+        dead[min(max(entry, when) + int(RATE), len(dead) - 1) : restart] = True  # counts
     several = cameras_agree(m)
 
     def at(i, k=None):
@@ -945,7 +1031,7 @@ def find(m: Match, known_score: dict[str, int] | None = None, d: dict = DEFINITI
     for n, p in enumerate(held):
         q = held[n + 1] if n + 1 < len(held) else None
         release = p.end
-        if dead[release]:   # play is stopped (a foul, a goal): the ball is fetched and put down, no pass, no shot
+        if dead[release]:  # play is stopped (a foul, a goal): the ball is fetched and put down, no pass, no shot
             continue
         until = q.start if q else min(len(m.times) - 1, release + int(d["pass_max_s"] * RATE))
         a, team = p.player, m.teams[p.player]
@@ -955,18 +1041,17 @@ def find(m: Match, known_score: dict[str, int] | None = None, d: dict = DEFINITI
         attack_x = m.length_m - defends[team][release] if team in defends else None
         # the kick that starts play again (a free kick, a kick-off, a goalkeeper's clearance) is a pass, not a
         # shot, unless it goes in (the goal then brings its shot)
-        restart = bool(dead[p.start:release + 1].any())
+        restart = bool(dead[p.start : release + 1].any())
         shot = shot_after(m, release, until, attack_x, d) if attack_x is not None and not restart else None
         # stopped or turned away in front of the goal (the goalkeeper, a post, the boards)
         stopped = turned_back(m, release, until, attack_x, d) if shot is not None else None
         if shot is not None and mate and (stopped is None or q.start - stopped < 0.3 * RATE):
-            shot = None   # a fast ball to a team-mate in front of the goal is a pass; turned back in front of the
+            shot = None  # a fast ball to a team-mate in front of the goal is a pass; turned back in front of the
             #               goal first, then picked up by a team-mate, it was a shot (and no pass)
         if shot is not None:
             on_target, (x_to, y_to) = shot
             defending = next((t for t, line in defends.items() if line[release] == attack_x), None)
-            theirs = b is not None and not mate and gap_s <= d["pass_max_s"] and bool(m.teams[b]) \
-                and m.teams[b] != team
+            theirs = b is not None and not mate and gap_s <= d["pass_max_s"] and bool(m.teams[b]) and m.teams[b] != team
             # the goalkeeper of the goal the shot went to has the ball next
             catcher = b if theirs and b == keeper_at(m, m.teams[b], attack_x, q.start, d) else None
             if several:
@@ -985,18 +1070,24 @@ def find(m: Match, known_score: dict[str, int] | None = None, d: dict = DEFINITI
                 # positions do not tell them apart, his review does (known.corrections)
                 save = None
                 if defending and not over_the_bar(m, release, until, attack_x, d):
-                    stops = [(i, saved_by(m, i, defending, attack_x, d, 1.5 * d["possession_m"]))
-                             for i in turns(m, release, until)]
+                    stops = [
+                        (i, saved_by(m, i, defending, attack_x, d, 1.5 * d["possession_m"]))
+                        for i in turns(m, release, until)
+                    ]
                     turn = sent_back(m, release, until, attack_x)
                     if turn is not None:
                         stops.append((turn, saved_by(m, turn, defending, attack_x, d, d["save_far_m"])))
-                    if catcher is not None:   # he got to the ball: where he did is where it was stopped
+                    if catcher is not None:  # he got to the ball: where he did is where it was stopped
                         stops.append((q.start, catcher))
                     for at_i, keeper in stops:
                         deep = depth(m, m.ball[at_i, 0], attack_x)
                         held_on = at_i == q.start and q.end - q.start + 1 >= d["save_hold_s"] * RATE
-                        if (keeper is not None and deep <= d["save_zone_m"] and aimed(m, release, at_i, attack_x, d)
-                                and (deep >= d["save_off_line_m"] or held_on)):
+                        if (
+                            keeper is not None
+                            and deep <= d["save_zone_m"]
+                            and aimed(m, release, at_i, attack_x, d)
+                            and (deep >= d["save_off_line_m"] or held_on)
+                        ):
                             save = (at_i, keeper)
                             break
                 event("shot", release, a, on_target=save is not None, x_to_m=x_to, y_to_m=y_to)
@@ -1008,8 +1099,11 @@ def find(m: Match, known_score: dict[str, int] | None = None, d: dict = DEFINITI
             event("shot", release, a, on_target=on_target, x_to_m=x_to, y_to_m=y_to)
             # a shot on target stopped by the goalkeeper: a save, and whoever picks up the rebound intercepted
             # nothing. A shot wide comes back off the boards: the goalkeeper who picks it up saved nothing
-            keeper = saved_by(m, stopped, defending, attack_x, d) if stopped is not None and defending and on_target \
+            keeper = (
+                saved_by(m, stopped, defending, attack_x, d)
+                if stopped is not None and defending and on_target
                 else None
+            )
             if keeper is not None:
                 event("save", stopped, keeper)
                 continue
@@ -1023,10 +1117,16 @@ def find(m: Match, known_score: dict[str, int] | None = None, d: dict = DEFINITI
         if b is None or b == a or gap_s > d["pass_max_s"]:
             continue
         travel = np.linalg.norm(np.array(at(q.start), float) - np.array(at(release), float))
-        if not travel >= d["pass_min_m"]:   # NaN too: no pass without seeing the ball go
+        if not travel >= d["pass_min_m"]:  # NaN too: no pass without seeing the ball go
             # no pass, but the ball taken from his feet by an opponent who keeps it: an interception too
-            if (m.teams[b] and team and m.teams[b] != team and q.start - release <= RATE and not dead[q.start]
-                    and min(p.end - p.start, q.end - q.start) + 1 >= d["steal_s"] * RATE):
+            if (
+                m.teams[b]
+                and team
+                and m.teams[b] != team
+                and q.start - release <= RATE
+                and not dead[q.start]
+                and min(p.end - p.start, q.end - q.start) + 1 >= d["steal_s"] * RATE
+            ):
                 event("interception", q.start, b)
             continue
         x_to, y_to = at(q.start)
@@ -1044,27 +1144,50 @@ def find(m: Match, known_score: dict[str, int] | None = None, d: dict = DEFINITI
             goal["_kick"] = int(touched)
             # the kick that scored is a shot, not a pass that failed
             kicked = float(m.times[touched])
-            events[:] = [e for e in events if not (e["type"] == "pass" and not e.get("success")
-                                                   and e.get("player") == m.ids[k] and -1.5 <= e["t"] - kicked <= 0.5)]
-            shots = [e for e in events if e["type"] == "shot" and e.get("player") == m.ids[k]
-                     and 0 <= goal["t"] - e["t"] <= 8]
+            events[:] = [
+                e
+                for e in events
+                if not (
+                    e["type"] == "pass"
+                    and not e.get("success")
+                    and e.get("player") == m.ids[k]
+                    and -1.5 <= e["t"] - kicked <= 0.5
+                )
+            ]
+            shots = [
+                e
+                for e in events
+                if e["type"] == "shot" and e.get("player") == m.ids[k] and 0 <= goal["t"] - e["t"] <= 8
+            ]
             if shots:
                 shots[-1]["on_target"] = True
             else:
                 event("shot", touched, k, on_target=True, x_to_m=round(float(goal_x), 2), y_to_m=at(entry)[1])
             # between that kick and the goal, the other team passed nothing: the ball brushed past one of its
             # players on its way in
-            events[:] = [e for e in events if not (e["type"] == "pass" and e.get("team") not in (None, team)
-                                                   and kicked < e["t"] <= goal["t"] + 1)]
+            events[:] = [
+                e
+                for e in events
+                if not (e["type"] == "pass" and e.get("team") not in (None, team) and kicked < e["t"] <= goal["t"] + 1)
+            ]
         # until the kick-off, the other team made no save and intercepted nothing (the ball was in the net): from
         # the kick that scored when it is known (a save before it was one: the goal came from the rebound)
         since = float(m.times[touched]) if k is not None and not own else goal["t"] - 1.5
-        events[:] = [e for e in events if not (e["type"] in ("save", "interception") and e.get("team") != team
-                                               and max(since, goal["t"] - 1.5) <= e["t"]
-                                               <= float(m.times[restart]) + 1)]
-    for i, x in not_given:   # in the net, though not given: the shot before it was on target
-        sent = [e for e in events if e["type"] == "shot" and e.get("x_to_m") == round(float(x), 2)
-                and 0 <= float(m.times[i]) - e["t"] <= 8]
+        events[:] = [
+            e
+            for e in events
+            if not (
+                e["type"] in ("save", "interception")
+                and e.get("team") != team
+                and max(since, goal["t"] - 1.5) <= e["t"] <= float(m.times[restart]) + 1
+            )
+        ]
+    for i, x in not_given:  # in the net, though not given: the shot before it was on target
+        sent = [
+            e
+            for e in events
+            if e["type"] == "shot" and e.get("x_to_m") == round(float(x), 2) and 0 <= float(m.times[i]) - e["t"] <= 8
+        ]
         if sent:
             sent[-1]["on_target"] = True
     _assists(events, held, m, d)
@@ -1076,33 +1199,42 @@ def find(m: Match, known_score: dict[str, int] | None = None, d: dict = DEFINITI
     _conceded(events, m, defends, d)
     teams = _per_team(m, events, held)
     missing = {}
-    for team, count in (known_score or {}).items():   # the score of the match file is the score, even when the
-        if team in teams:                               # ball was not seen going in for some of its goals
+    for team, count in (known_score or {}).items():  # the score of the match file is the score, even when the
+        if team in teams:  # ball was not seen going in for some of its goals
             missing[team] = max(0, count - teams[team]["goals"])
             teams[team]["goals"] = count
-    return {"definitions": d, "events": events, "players": _per_player(m, events, held),
-            "teams": teams, "check": {
-                "ball_known": round(float(np.mean(~np.isnan(m.ball[:, 0]))), 3),
-                "ball_held": round(float(np.mean(owners(m, d) >= 0)), 3),
-                "possessions": len(held),
-                "kickoffs": [round(float(m.times[i]), 1) for i in sorted({*kickoffs(m, defends, d), *quick_ones})],
-                "goals_from": how, "scoreboard_sides": sides,
-                "nets_without_kickoff": [[round(float(m.times[i]), 1), _attacker(defends, i, x)]
-                                         for i, x in not_given],
-                "goals_without_kickoff": [round(float(m.times[i]), 1) for i, _ in unconfirmed],
-                "kickoffs_without_goal": [[round(float(m.times[i]), 1), reason] for i, reason in no_goal],
-                "known_score": known_score, "goals_not_found": {t: n for t, n in missing.items() if n},
-                "corrections": len(corrections or []), "corrections_not_applied": unmatched,
-                "corrections_report": report}}
+    return {
+        "definitions": d,
+        "events": events,
+        "players": _per_player(m, events, held),
+        "teams": teams,
+        "check": {
+            "ball_known": round(float(np.mean(~np.isnan(m.ball[:, 0]))), 3),
+            "ball_held": round(float(np.mean(owners(m, d) >= 0)), 3),
+            "possessions": len(held),
+            "kickoffs": [round(float(m.times[i]), 1) for i in sorted({*kickoffs(m, defends, d), *quick_ones})],
+            "goals_from": how,
+            "scoreboard_sides": sides,
+            "nets_without_kickoff": [[round(float(m.times[i]), 1), _attacker(defends, i, x)] for i, x in not_given],
+            "goals_without_kickoff": [round(float(m.times[i]), 1) for i, _ in unconfirmed],
+            "kickoffs_without_goal": [[round(float(m.times[i]), 1), reason] for i, reason in no_goal],
+            "known_score": known_score,
+            "goals_not_found": {t: n for t, n in missing.items() if n},
+            "corrections": len(corrections or []),
+            "corrections_not_applied": unmatched,
+            "corrections_report": report,
+        },
+    }
 
 
-CORRECT_S = 4.0        # a correction of the owner is for the shot or the pass found at most this long from its time
+CORRECT_S = 4.0  # a correction of the owner is for the shot or the pass found at most this long from its time
 CORRECT_GOAL_S = 15.0  # ...for the goal found at most this long from it
-EXACT_S = 0.06         # ...and first for the action found at that very time (the interface gives an action's own time)
+EXACT_S = 0.06  # ...and first for the action found at that very time (the interface gives an action's own time)
 
 
-def correct(events: list[dict], corrections: list, m: Match, defends: dict, d: dict = DEFINITIONS,
-            report: list | None = None) -> list:
+def correct(
+    events: list[dict], corrections: list, m: Match, defends: dict, d: dict = DEFINITIONS, report: list | None = None
+) -> list:
     """Applies the owner's corrections (config.Correction, match file `known.corrections`): what he saw at one
     moment, when he looked at the actions. Each one changes the action of its kind found nearest to its time (the
     one found at that very time first), or adds it; what it touches gets `reviewed: true`.
@@ -1135,7 +1267,9 @@ def correct(events: list[dict], corrections: list, m: Match, defends: dict, d: d
         e = {"t": round(float(t), 1), "type": kind}
         if k is not None:
             e.update({"player": m.ids[k], "team": m.teams[k]})
-        e.update({"x_m": None if np.isnan(x) else round(float(x), 2), "y_m": None if np.isnan(y) else round(float(y), 2)})
+        e.update(
+            {"x_m": None if np.isnan(x) else round(float(x), 2), "y_m": None if np.isnan(y) else round(float(y), 2)}
+        )
         e.update({key: v for key, v in more.items() if v is not None})
         e["reviewed"] = True
         events.append(e)
@@ -1145,8 +1279,11 @@ def correct(events: list[dict], corrections: list, m: Match, defends: dict, d: d
         e.update({"player": m.ids[k], "team": m.teams[k]})
 
     def saves_of(shot):
-        return [e for e in events if e["type"] == "save" and e.get("team") != shot.get("team")
-                and -0.5 <= e["t"] - shot["t"] <= 3]
+        return [
+            e
+            for e in events
+            if e["type"] == "save" and e.get("team") != shot.get("team") and -0.5 <= e["t"] - shot["t"] <= 3
+        ]
 
     def drop(gone):
         events[:] = [e for e in events if not any(e is g for g in gone)]
@@ -1178,11 +1315,16 @@ def correct(events: list[dict], corrections: list, m: Match, defends: dict, d: d
                     return None
                 before = goal.get("player")
             if who is not None and before != m.ids[who]:
+
                 def shots_of(pid):
-                    return [e for e in events if e["type"] == "shot" and e.get("player") == pid
-                            and -1.0 <= goal["t"] - e["t"] <= 8]
+                    return [
+                        e
+                        for e in events
+                        if e["type"] == "shot" and e.get("player") == pid and -1.0 <= goal["t"] - e["t"] <= 8
+                    ]
+
                 his, old = shots_of(m.ids[who]), shots_of(before) if before else []
-                if his:   # he had a shot there: that one scored, the other one's did not
+                if his:  # he had a shot there: that one scored, the other one's did not
                     his[-1].update({"on_target": True, "reviewed": True})
                     for e in old[-1:]:
                         e["on_target"] = any(s["type"] == "save" and 0 <= s["t"] - e["t"] <= 3 for s in events)
@@ -1210,8 +1352,14 @@ def correct(events: list[dict], corrections: list, m: Match, defends: dict, d: d
                     return None
                 i = _index(m, c.t)
                 goal_x = _attacked(defends, m.teams[who], i)
-                shot = new("shot", c.t, who, on_target=bool(c.on_target),
-                           x_to_m=None if goal_x is None else round(goal_x, 2), y_to_m=round(m.width_m / 2, 2))
+                shot = new(
+                    "shot",
+                    c.t,
+                    who,
+                    on_target=bool(c.on_target),
+                    x_to_m=None if goal_x is None else round(goal_x, 2),
+                    y_to_m=round(m.width_m / 2, 2),
+                )
             if who is not None:
                 give(shot, who)
             if c.on_target is not None:
@@ -1239,9 +1387,15 @@ def correct(events: list[dict], corrections: list, m: Match, defends: dict, d: d
                     new("save", shot["t"] + 0.5, keeper)
                     # the ball of a shot nobody stopped, picked up by the defending team, was an interception:
                     # after a save it is not, as in the rules
-                    after = min((e for e in events if e["type"] != "save" and found
-                                 and shot["t"] < e["t"] <= shot["t"] + d["pass_max_s"]),
-                                key=lambda e: e["t"], default=None)
+                    after = min(
+                        (
+                            e
+                            for e in events
+                            if e["type"] != "save" and found and shot["t"] < e["t"] <= shot["t"] + d["pass_max_s"]
+                        ),
+                        key=lambda e: e["t"],
+                        default=None,
+                    )
                     if after is not None and after["type"] == "interception" and after.get("team") != shot.get("team"):
                         drop([after])
             return shot
@@ -1263,19 +1417,28 @@ def correct(events: list[dict], corrections: list, m: Match, defends: dict, d: d
             return new("pass", c.t, who, **more)
         t, taken, landed = c.t, False, (None, None)
         there = [e for e in events if e["type"] == "pass" and abs(e["t"] - c.t) < EXACT_S]
-        if there and there[0].get("player") != m.ids[who]:   # the pass found at that very time was his
+        if there and there[0].get("player") != m.ids[who]:  # the pass found at that very time was his
             give(there[0], who)
         for shot in [e for e in events if e["type"] == "shot" and abs(e["t"] - c.t) <= CORRECT_S / 2]:
             t = shot["t"]
             taken = taken or shot.get("team") != m.teams[who]
             saves = saves_of(shot)
-            if saves:   # where the "save" was made is where the pass was received
+            if saves:  # where the "save" was made is where the pass was received
                 landed = (saves[0].get("x_m"), saves[0].get("y_m"))
             # ...and the touch that made it a shot (an "interception" just before, by the one who "shot")
-            drop([shot] + saves + [e for e in events if e["type"] == "interception"
-                                   and e.get("player") == shot.get("player") and 0 <= shot["t"] - e["t"] <= 1.0])
+            drop(
+                [shot]
+                + saves
+                + [
+                    e
+                    for e in events
+                    if e["type"] == "interception"
+                    and e.get("player") == shot.get("player")
+                    and 0 <= shot["t"] - e["t"] <= 1.0
+                ]
+            )
         his = nearest("pass", t, CORRECT_S / 2, who)
-        if his is not None and his.get("player") == m.ids[who]:   # found as his pass already: to whom, then
+        if his is not None and his.get("player") == m.ids[who]:  # found as his pass already: to whom, then
             his.pop("to", None)
             his.update({key: v for key, v in more.items() if v is not None}, reviewed=True)
             return his
@@ -1287,14 +1450,19 @@ def correct(events: list[dict], corrections: list, m: Match, defends: dict, d: d
         failed = len(unmatched)
         landed = apply(c)
         if report is not None:
-            report.append({"applied": len(unmatched) == failed, "type": landed["type"] if landed else None,
-                           "t": landed["t"] if landed else None,
-                           "why": unmatched[-1][1] if len(unmatched) > failed else None})
+            report.append(
+                {
+                    "applied": len(unmatched) == failed,
+                    "type": landed["type"] if landed else None,
+                    "t": landed["t"] if landed else None,
+                    "why": unmatched[-1][1] if len(unmatched) > failed else None,
+                }
+            )
     return unmatched
 
 
-KNOWN_GOAL_S = 30.0     # a goal of the match file (known.goals, time approximate): the ball entry this close to it
-BOARD_LATE_S = 60.0     # a change of the score on the video: the ball entered a goal mouth at most this long before
+KNOWN_GOAL_S = 30.0  # a goal of the match file (known.goals, time approximate): the ball entry this close to it
+BOARD_LATE_S = 60.0  # a change of the score on the video: the ball entered a goal mouth at most this long before
 
 
 def _index(m: Match, t: float) -> int:
@@ -1326,8 +1494,11 @@ def _known_goals(m: Match, defends: dict, entries: list, goals: list, d: dict) -
     out = []
     for g in goals:
         k = _index(m, g.t)
-        near = [(i, x) for i, x in entries if abs(i - k) <= KNOWN_GOAL_S * RATE
-                and (not g.team or x == _attacked(defends, g.team, i))]
+        near = [
+            (i, x)
+            for i, x in entries
+            if abs(i - k) <= KNOWN_GOAL_S * RATE and (not g.team or x == _attacked(defends, g.team, i))
+        ]
         if near:
             i, x = min(near, key=lambda e: abs(e[0] - k))
             team = g.team or _attacker(defends, i, x)
@@ -1375,8 +1546,10 @@ def _board_goals(m: Match, defends: dict, entries: list, board: dict, d: dict) -
                 delays.append(k - mine[-1])
             found.append((k, goal_x, team, mine[-1] if mine else None))
     late = int(np.median(delays)) if delays else int(8 * RATE)
-    out = [(i if i is not None else max(0, k - late), goal_x, team, _restart(m, k, d), i is not None)
-           for k, goal_x, team, i in found]
+    out = [
+        (i if i is not None else max(0, k - late), goal_x, team, _restart(m, k, d), i is not None)
+        for k, goal_x, team, i in found
+    ]
     return sorted(out), owners
 
 
@@ -1389,8 +1562,8 @@ def goal_likeness(m: Match, defends: dict, entries: list, d: dict = DEFINITIONS)
         return []
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        speed = np.linalg.norm(np.diff(m.players, axis=1), axis=2) * RATE      # (P, T - 1)
-        pace = np.nanmean(np.where(speed > 12.0, np.nan, speed), axis=0)       # the players' mean pace
+        speed = np.linalg.norm(np.diff(m.players, axis=1), axis=2) * RATE  # (P, T - 1)
+        pace = np.nanmean(np.where(speed > 12.0, np.nan, speed), axis=0)  # the players' mean pace
         usual = float(np.nanmedian(pace)) or 1.0
         pace = np.nan_to_num(pace, nan=usual)
         half = m.length_m / 2
@@ -1411,13 +1584,17 @@ def goal_likeness(m: Match, defends: dict, entries: list, d: dict = DEFINITIONS)
         if out and out[-1][1] == goal_x and i - out[-1][0] < 5 * RATE:
             continue
         T = len(m.times)
-        near = np.abs(m.ball[i:min(T, i + int(10 * RATE)), 0] - goal_x) < d["goal_area_m"]
+        near = np.abs(m.ball[i : min(T, i + int(10 * RATE)), 0] - goal_x) < d["goal_area_m"]
         stay = float(np.nansum(near)) / RATE
-        slow = float(np.mean(pace[min(T - 2, i + int(3 * RATE)):min(T - 1, i + int(20 * RATE)) + 1])) / usual
-        lined = float(lineup[i + int(5 * RATE):i + int(50 * RATE)].max(initial=0.0))
-        paused = float(pause[i + int(3 * RATE):i + int(40 * RATE)].min(initial=np.inf)) / usual
-        signs = (stay >= d["goal_stay_s"]) + (slow <= d["goal_slow"]) + (lined >= d["goal_lineup"]) + \
-            (paused <= d["goal_pause"])
+        slow = float(np.mean(pace[min(T - 2, i + int(3 * RATE)) : min(T - 1, i + int(20 * RATE)) + 1])) / usual
+        lined = float(lineup[i + int(5 * RATE) : i + int(50 * RATE)].max(initial=0.0))
+        paused = float(pause[i + int(3 * RATE) : i + int(40 * RATE)].min(initial=np.inf)) / usual
+        signs = (
+            (stay >= d["goal_stay_s"])
+            + (slow <= d["goal_slow"])
+            + (lined >= d["goal_lineup"])
+            + (paused <= d["goal_pause"])
+        )
         out.append((int(i), float(goal_x), int(signs) + min(stay, 9.9) / 10))
     return out
 
@@ -1433,17 +1610,17 @@ def _likely_goals(m: Match, defends: dict, entries: list, d: dict) -> list:
     return sorted(out)
 
 
-GOAL_SIDE_M = 8.0   # the ball "near a goal": this close to its goal line
+GOAL_SIDE_M = 8.0  # the ball "near a goal": this close to its goal line
 GOAL_AWAY_M = 12.0  # ...and "gone from it": this far
-GOAL_BACK_M = 4.0   # ...and "back at it": this close again, at a defender's feet for GOAL_BACK_S, seen on its way
-GOAL_BACK_S = 1.0   # there (3 sightings in between over the 3 s before): play went on, nobody fetched it from a net
-CENTRE_SPOT_M = 2.0    # the ball "on the centre spot": this close to it...
-CENTRE_SPOT_S = 2.0    # ...lying still this long
-SPOT_GOAL = 2.0        # with a known score: the last ball entry before the ball is put on the centre spot is this
+GOAL_BACK_M = 4.0  # ...and "back at it": this close again, at a defender's feet for GOAL_BACK_S, seen on its way
+GOAL_BACK_S = 1.0  # there (3 sightings in between over the 3 s before): play went on, nobody fetched it from a net
+CENTRE_SPOT_M = 2.0  # the ball "on the centre spot": this close to it...
+CENTRE_SPOT_S = 2.0  # ...lying still this long
+SPOT_GOAL = 2.0  # with a known score: the last ball entry before the ball is put on the centre spot is this
 #                        much more likely the goal missing (as much as two signs of goal_likeness). 23 Nov match: the
 #                        last goal was followed by the ball on the spot for 8 s, two players out of their half
-GOALS_APART_S = 12.0   # two goals, one for each team, are at least this far apart (the kick-off in between)
-SURE_GOAL = 4.0        # goal_likeness with its four signs (or the ball seen lying in the net: 5 more)
+GOALS_APART_S = 12.0  # two goals, one for each team, are at least this far apart (the kick-off in between)
+SURE_GOAL = 4.0  # goal_likeness with its four signs (or the ball seen lying in the net: 5 more)
 
 
 def near_goal(d: dict, key: str) -> float:
@@ -1468,16 +1645,26 @@ def arrival(m: Match, goal_x: float, lo: int, hi: int, d: dict = DEFINITIONS, se
     if not len(seen):
         return None
     centre = m.width_m / 2
-    there = [int(i) for i in seen if depth(m, m.ball[i, 0], goal_x) <= d["goal_area_m"]
-             and abs(m.ball[i, 1] - centre) <= m.goal_width_m / 2 + d["goal_area_side_m"]]
+    there = [
+        int(i)
+        for i in seen
+        if depth(m, m.ball[i, 0], goal_x) <= d["goal_area_m"]
+        and abs(m.ball[i, 1] - centre) <= m.goal_width_m / 2 + d["goal_area_side_m"]
+    ]
     if there:
         first = len(there) - 1
         while first > 0 and there[first] - there[first - 1] <= 6 * RATE:
             first -= 1
-        def going(a, b):   # from one sighting to the next, at most 0.3 s later: towards that goal line, fast
+
+        def going(a, b):  # from one sighting to the next, at most 0.3 s later: towards that goal line, fast
             speed = (m.ball[b] - m.ball[a]) / ((b - a) / RATE)
-            return b - a <= 3 and (goal_x - m.ball[a, 0]) * speed[0] > 0 and abs(speed[0]) >= 2.0 \
+            return (
+                b - a <= 3
+                and (goal_x - m.ball[a, 0]) * speed[0] > 0
+                and abs(speed[0]) >= 2.0
                 and float(np.linalg.norm(speed)) >= 4.0
+            )
+
         for n in range(len(seen) - 1, 1, -1):
             a, b = int(seen[n - 1]), int(seen[n])
             if b > there[-1]:
@@ -1485,16 +1672,24 @@ def arrival(m: Match, goal_x: float, lo: int, hi: int, d: dict = DEFINITIONS, se
             if b < there[first] - 3 * RATE:
                 break
             # twice in a row: one step alone can be a shoe taken for the ball, then the ball found again
-            if going(a, b) and going(int(seen[n - 2]), a) and depth(m, m.ball[b, 0], goal_x) <= d["shot_max_m"] \
-                    and (sent is None or sent(b)):
+            if (
+                going(a, b)
+                and going(int(seen[n - 2]), a)
+                and depth(m, m.ball[b, 0], goal_x) <= d["shot_max_m"]
+                and (sent is None or sent(b))
+            ):
                 return b, True
         return there[first], False
     side_m = near_goal(d, "goal_side_m")
 
     def near(i, reach):
         return i < hi and not np.isnan(m.ball[i, 0]) and depth(m, m.ball[i, 0], goal_x) <= reach
-    gone = [int(a) for a, b in zip(seen, np.r_[seen[1:], hi]) if b - a >= 1.5 * RATE
-            and (near(a, side_m) or (near(a, near_goal(d, "goal_away_m")) and near(int(b), side_m)))]
+
+    gone = [
+        int(a)
+        for a, b in zip(seen, np.r_[seen[1:], hi])
+        if b - a >= 1.5 * RATE and (near(a, side_m) or (near(a, near_goal(d, "goal_away_m")) and near(int(b), side_m)))
+    ]
     return (gone[-1], False) if gone else None
 
 
@@ -1520,11 +1715,18 @@ def came_back(m: Match, goal_x: float, scoring: str, span: slice, d: dict) -> bo
             return False
         first = int(np.argmax(back))
         way = seen & (away > near_goal(d, "goal_back_m")) & (away < near_goal(d, "goal_away_m"))
-    return int(way[max(first - int(3 * RATE), 0):first].sum()) >= 3
+    return int(way[max(first - int(3 * RATE), 0) : first].sum()) >= 3
 
 
-def _kickoff_goals(m: Match, defends: dict, entries: list, d: dict, why: list | None = None,
-                   nets: list | None = None, quick_ones: list | None = None) -> list:
+def _kickoff_goals(
+    m: Match,
+    defends: dict,
+    entries: list,
+    d: dict,
+    why: list | None = None,
+    nets: list | None = None,
+    quick_ones: list | None = None,
+) -> list:
     """One goal per kick-off, but the first one (nothing played before) and one after the teams changed ends: by
     the team that does not take it (the nearest player to the ball when it is played), in the goal the team taking
     it defends. The ball must have been near that goal last (GOAL_SIDE_M), not near the other one, and have got
@@ -1549,6 +1751,7 @@ def _kickoff_goals(m: Match, defends: dict, entries: list, d: dict, why: list | 
     def no(k, reason):
         if why is not None and not quick:
             why.append((k, reason))
+
     for start, k, quick in _kickoff_stills(m, defends, d):
         lo = max(before, start - int(d["kickoff_after_s"] * RATE))
         if not quick:
@@ -1558,8 +1761,10 @@ def _kickoff_goals(m: Match, defends: dict, entries: list, d: dict, why: list | 
         if not played or any(defends[t][lo] != defends[t][k] for t in teams):
             no(k, "nothing played before")
             continue
-        near = {x: [i for i in played if depth(m, m.ball[i, 0], x) <= near_goal(d, "goal_side_m")]
-                for x in (0.0, m.length_m)}
+        near = {
+            x: [i for i in played if depth(m, m.ball[i, 0], x) <= near_goal(d, "goal_side_m")]
+            for x in (0.0, m.length_m)
+        }
         last = {x: (found[-1] if found else -1) for x, found in near.items()}
         if max(last.values()) < 0:
             no(k, "the ball was near no goal")
@@ -1569,7 +1774,8 @@ def _kickoff_goals(m: Match, defends: dict, entries: list, d: dict, why: list | 
         # at it on the centre spot, and who touched it on its way back there, no longer tell anything (30 Nov
         # match: the scorer stopped the ball rolled back to the centre and gave it to the other team)
         in_goal = cameras_agree(m) and on_goal_line(
-            m, float(came_from), max(lo, max(v for x, v in last.items() if x != came_from) + 1), start, d)
+            m, float(came_from), max(lo, max(v for x, v in last.items() if x != came_from) + 1), start, d
+        )
         taker = None
         if not np.isnan(m.ball[k, 0]):
             gap = np.linalg.norm(m.players[:, k] - m.ball[k], axis=1)
@@ -1578,18 +1784,19 @@ def _kickoff_goals(m: Match, defends: dict, entries: list, d: dict, why: list | 
                 taker = m.teams[int(np.argmin(gap))]
         if taker is not None and float(defends[taker][k]) != came_from and not in_goal:
             no(k, "taken by the team whose goal the ball was not near")
-            continue   # the team at the ball did not just let one in: not a kick-off after a goal
+            continue  # the team at the ball did not just let one in: not a kick-off after a goal
         if quick and (taker is None or float(defends[taker][k]) != came_from):
-            continue   # the ball stopped there for an instant by somebody else: open play
+            continue  # the ball stopped there for an instant by somebody else: open play
         goal_x = float(came_from)
         scoring = next(t for t in teams if defends[t][k] != goal_x)
         other = next(x for x in last if x != goal_x)
         since = max(lo, last[other] + 1)
         there = since + np.flatnonzero(m.seen(slice(since, start)))
 
-        def sent(i):   # an attacker near the ball in the seconds before
+        def sent(i):  # an attacker near the ball in the seconds before
             who, own, _ = scorer(m, i, scoring, d)
             return who is not None and not own
+
         net = next((i for i, x, _ in reversed(nets or []) if x == goal_x and since <= i < start), None)
         if cameras_agree(m) and not in_goal and net is None:
             # a camera stands next to that goal and never saw the ball on its line: the goalkeeper took it in front
@@ -1603,18 +1810,21 @@ def _kickoff_goals(m: Match, defends: dict, entries: list, d: dict, why: list | 
             continue
         seen = [i for i, x in entries if x == goal_x and since <= i < start]
         while len(seen) > 1 and seen[-1] - seen[-2] < 5 * RATE:
-            seen.pop()   # in, out and in again within 5 s: one goal, when it first went in
+            seen.pop()  # in, out and in again within 5 s: one goal, when it first went in
         entry, sure = got
         if seen and net is None:
             # seen going in. Unless a shot was seen before with nothing played in between: the ball seen "going
             # in" was then found in the net, or brought out of it (or a shoe there was taken for the ball)
-            played = sum(1 for i in there if got[0] + 2 < i < seen[-1]
-                         and depth(m, m.ball[i, 0], goal_x) > d["goal_mouth_m"] + 0.7)
+            played = sum(
+                1
+                for i in there
+                if got[0] + 2 < i < seen[-1] and depth(m, m.ball[i, 0], goal_x) > d["goal_mouth_m"] + 0.7
+            )
             if not (got[1] and got[0] < seen[-1] - 3 and played < RATE):
                 entry, sure = seen[-1], True
         if sure and start - entry < d["kickoff_wait_s"] * RATE:
             no(k, "too soon after the ball was at the goal")
-            continue   # the ball was not fetched from a net
+            continue  # the ball was not fetched from a net
         # after a goal the team that scored waits for the kick-off: one of its players with the ball in midfield
         # since then (GOAL_AWAY_M from that goal line, half a second) played on, there was no goal
         mine = [n for n, t in enumerate(m.teams) if t == scoring]
@@ -1622,8 +1832,11 @@ def _kickoff_goals(m: Match, defends: dict, entries: list, d: dict, why: list | 
         if mine and span.stop > span.start and not in_goal:
             with np.errstate(invalid="ignore"):
                 gap = np.linalg.norm(m.players[mine, span] - m.ball[None, span], axis=2)
-                on = (np.where(np.isnan(gap), np.inf, gap).min(axis=0) <= 1.5 * d["possession_m"]) \
-                    & m.seen(span) & (depth(m, m.ball[span, 0], goal_x) >= near_goal(d, "goal_away_m"))
+                on = (
+                    (np.where(np.isnan(gap), np.inf, gap).min(axis=0) <= 1.5 * d["possession_m"])
+                    & m.seen(span)
+                    & (depth(m, m.ball[span, 0], goal_x) >= near_goal(d, "goal_away_m"))
+                )
             if on.sum() >= 0.5 * RATE:
                 no(k, "the team that would have scored played on in midfield")
                 continue
@@ -1638,9 +1851,17 @@ def _kickoff_goals(m: Match, defends: dict, entries: list, d: dict, why: list | 
     return out
 
 
-def _goals(m: Match, defends: dict, known_score: dict | None, d: dict, board: dict | None = None,
-           known_goals: list | None = None, why: list | None = None, quick_ones: list | None = None,
-           not_given: list | None = None):
+def _goals(
+    m: Match,
+    defends: dict,
+    known_score: dict | None,
+    d: dict,
+    board: dict | None = None,
+    known_goals: list | None = None,
+    why: list | None = None,
+    quick_ones: list | None = None,
+    not_given: list | None = None,
+):
     """The goals, from the surest source there is: the goal times of the match file (known.goals), then the score
     shown on the video (each change not already a known goal), else the kick-offs (each one follows a goal), else
     a ball in a goal mouth with what follows looking like a goal.
@@ -1676,8 +1897,9 @@ def _goals(m: Match, defends: dict, known_score: dict | None, d: dict, board: di
         # their goals, they did not give that one (30 Nov match, 10-6 by the owner's count: a ball in the net after
         # which the other team played on from its goal, and one stuck for 15 s in the netting above a goal, were
         # counted as goals). Unless the match stops there: nothing follows the last goal
-        nets = [(i, x, back) for i, x, back in nets
-                if not any(g[1] == x and g[0] - 20 * RATE <= i <= g[3] for g in found)]
+        nets = [
+            (i, x, back) for i, x, back in nets if not any(g[1] == x and g[0] - 20 * RATE <= i <= g[3] for g in found)
+        ]
         if found:
             last = len(m.times) - 1 - d["kickoff_after_s"] * RATE
             if not_given is not None:
@@ -1696,34 +1918,45 @@ def _goals(m: Match, defends: dict, known_score: dict | None, d: dict, board: di
         # net with no entry seen before it (the goal was scored out of sight: nobody to credit), then the entries
         # after which play looks like a goal, the clearest first
         rests = net_rests(m, d)
-        likely = [(i, x, score + (5.0 if any(g == x and 0 <= r - i <= 3 * RATE for r, g in rests) else 0.0), True)
-                  for i, x, score in goal_likeness(m, defends, entries, d)]
-        likely += [(r, g, 5.0, False) for r, g in rests
-                   if not any(x == g and 0 <= r - i <= 5 * RATE for i, x, *_ in likely)]
-        for a, _ in centre_stills(m, d):   # put on the centre spot: the last entry before it is the likelier goal
-            before = [n for n, e in enumerate(likely)
-                      if d["kickoff_wait_s"] * RATE <= a - e[0] <= d["kickoff_after_s"] * RATE]
+        likely = [
+            (i, x, score + (5.0 if any(g == x and 0 <= r - i <= 3 * RATE for r, g in rests) else 0.0), True)
+            for i, x, score in goal_likeness(m, defends, entries, d)
+        ]
+        likely += [
+            (r, g, 5.0, False) for r, g in rests if not any(x == g and 0 <= r - i <= 5 * RATE for i, x, *_ in likely)
+        ]
+        for a, _ in centre_stills(m, d):  # put on the centre spot: the last entry before it is the likelier goal
+            before = [
+                n for n, e in enumerate(likely) if d["kickoff_wait_s"] * RATE <= a - e[0] <= d["kickoff_after_s"] * RATE
+            ]
             if before:
                 n = max(before, key=lambda n: likely[n][0])
                 likely[n] = (*likely[n][:2], likely[n][2] + SPOT_GOAL, likely[n][3])
         likely.sort(key=lambda e: -e[2])
-        kept = {team: sorted((g for g in found if g[2] == team), key=lambda g: (not g[4], g[0]))[:count]
-                for team, count in known_score.items()}
+        kept = {
+            team: sorted((g for g in found if g[2] == team), key=lambda g: (not g[4], g[0]))[:count]
+            for team, count in known_score.items()
+        }
         # no two goals of a team within 20 s, nor two goals at all within GOALS_APART_S: the ball goes back to the
         # centre in between (a ball behind a goal line 7 s before a goal at the other end was a shot wide; a
         # kick-off run straight into the other goal takes 10 s or more)
         used = [(g[0], g[2]) for mine in kept.values() for g in mine]
+
         def free(i, team):
             return all(abs(i - u) > (20 if t == team else GOALS_APART_S) * RATE for u, t in used)
+
         # more ball entries than goals missing: which ones are the goals is a guess. Such a goal gets a scorer only
         # when it is a goal for sure (the ball in the net after it, or the four signs of a goal): a wrong name is
         # worse than none
-        spare = {team: sum(1 for i, x, *_ in likely if _attacker(defends, i, x) == team and free(i, team))
-                 > known_score[team] - len(kept[team]) for team in kept}
+        spare = {
+            team: sum(1 for i, x, *_ in likely if _attacker(defends, i, x) == team and free(i, team))
+            > known_score[team] - len(kept[team])
+            for team in kept
+        }
         for i, x, score, seen in likely:
             team = _attacker(defends, i, x)
             if score < d["goal_sure"] and spare.get(team):
-                continue   # more entries than goals missing and nothing after this one looks like a goal: a goal
+                continue  # more entries than goals missing and nothing after this one looks like a goal: a goal
                 #            not found is better than a goal made up
             if team in kept and len(kept[team]) < known_score[team] and free(i, team):
                 sure = seen and (score >= SURE_GOAL or not spare[team])
@@ -1733,8 +1966,7 @@ def _goals(m: Match, defends: dict, known_score: dict | None, d: dict, board: di
         found = out
         how.append("known score")
     kept = {g[0] for g in found}
-    return (sorted(found), [e for e in entries if all(abs(e[0] - k) > 5 * RATE for k in kept)], " + ".join(how),
-            owners)
+    return (sorted(found), [e for e in entries if all(abs(e[0] - k) > 5 * RATE for k in kept)], " + ".join(how), owners)
 
 
 def _assists(events: list[dict], held: list[Possession], m: Match, d: dict):
@@ -1743,18 +1975,29 @@ def _assists(events: list[dict], held: list[Possession], m: Match, d: dict):
     between them or not (30 Nov match, four assists corrected by the owner: a lay-off of 1.9 m, too short to be
     a pass; a ball finished first time, that went past a defender on its way in: "pass failed"; the last pass
     "to the scorer" kept for an assist though he had given the ball away and got it back since)."""
-    for goal in [e for e in events if e["type"] == "goal" and e.get("player") and not e.get("own_goal")
-                 and not e.get("assist") and e.get("_kick") is not None]:   # one given by the match file stays
+    for goal in [
+        e
+        for e in events
+        if e["type"] == "goal"
+        and e.get("player")
+        and not e.get("own_goal")
+        and not e.get("assist")
+        and e.get("_kick") is not None
+    ]:  # one given by the match file stays
         k, i = m.ids.index(goal["player"]), goal["_kick"]
         mine = [n for n, p in enumerate(held) if p.player == k and p.start - 3 <= i <= p.end + 3]
         if not mine or mine[-1] == 0:
             continue
         his, before = held[mine[-1]], held[mine[-1] - 1]
         if m.teams[before.player] != goal["team"] or before.player == k:
-            continue   # he took it from the other team
-        if any(e["type"] == "shot" and e.get("player") == m.ids[before.player]
-               and abs(e["t"] - float(m.times[before.end])) <= 0.05 for e in events):
-            continue   # a shot that came back to the scorer is not a pass to him
+            continue  # he took it from the other team
+        if any(
+            e["type"] == "shot"
+            and e.get("player") == m.ids[before.player]
+            and abs(e["t"] - float(m.times[before.end])) <= 0.05
+            for e in events
+        ):
+            continue  # a shot that came back to the scorer is not a pass to him
         if his.start - before.end <= d["pass_max_s"] * RATE and i - before.end <= d["assist_max_s"] * RATE:
             goal["assist"] = m.ids[before.player]
 
@@ -1771,8 +2014,19 @@ def _conceded(events: list[dict], m: Match, defends: dict, d: dict):
             goal["keeper"] = m.ids[keeper]
 
 
-STAT_KEYS = ["passes", "passes_completed", "shots", "shots_on_target", "goals", "assists", "interceptions", "saves",
-             "goals_conceded", "touches", "possession_s"]
+STAT_KEYS = [
+    "passes",
+    "passes_completed",
+    "shots",
+    "shots_on_target",
+    "goals",
+    "assists",
+    "interceptions",
+    "saves",
+    "goals_conceded",
+    "touches",
+    "possession_s",
+]
 
 
 def _per_player(m: Match, events: list[dict], held: list[Possession]) -> dict[str, dict]:
@@ -1782,7 +2036,7 @@ def _per_player(m: Match, events: list[dict], held: list[Possession]) -> dict[st
         s["touches"] += p.touches
         s["possession_s"] += (p.end - p.start + 1) / RATE
     for e in events:
-        if e["type"] == "goal":   # a goal may have no scorer (nobody near the ball before)
+        if e["type"] == "goal":  # a goal may have no scorer (nobody near the ball before)
             if e.get("assist"):
                 out[e["assist"]]["assists"] += 1
             if e.get("keeper"):
@@ -1811,8 +2065,10 @@ def _per_team(m: Match, events: list[dict], held: list[Possession]) -> dict[str,
     """Goals, possession share (a team keeps the ball until the other team has it, holes of more than 5 s left
     out), passes, shots."""
     teams = sorted({t for t in m.teams if t})
-    out = {t: {"goals": 0, "possession_share": None, "passes": 0, "passes_completed": 0, "shots": 0,
-               "shots_on_target": 0} for t in teams}
+    out = {
+        t: {"goals": 0, "possession_share": None, "passes": 0, "passes_completed": 0, "shots": 0, "shots_on_target": 0}
+        for t in teams
+    }
     held_s = {t: 0.0 for t in teams}
     for n, p in enumerate(held):
         team = m.teams[p.player]
@@ -1841,6 +2097,7 @@ def _per_team(m: Match, events: list[dict], held: list[Possession]) -> dict[str,
 def read_board(run_dir: Path, config) -> dict | None:
     """The score shown on the video (scoreboard.json of `football scoreboard`), in match time; None without one."""
     from .scoreboard import load as load_board
+
     path = run_dir / "scoreboard.json"
     if not path.exists():
         return None
@@ -1855,19 +2112,27 @@ def run(run_dir: Path, config) -> dict:
     thresholds are those of the game the match file says (formats.py: five-a-side when it says nothing)."""
     from .formats import of as game_of
     from .pitch import Calibration
+
     camera = config.cameras[0]
     calib = Calibration.load(camera.calibration or Path(config.path).parent / "calib" / f"{camera.id}.json")
     m = load(run_dir, calib.length_m, calib.width_m, calib.goal_width_m)
     game = game_of(config, calib.goal_width_m)
-    found = find(m, config.known.score, game.event_definitions(DEFINITIONS), board=read_board(run_dir, config),
-                 known_goals=config.known.goals, corrections=config.known.corrections)
+    found = find(
+        m,
+        config.known.score,
+        game.event_definitions(DEFINITIONS),
+        board=read_board(run_dir, config),
+        known_goals=config.known.goals,
+        corrections=config.known.corrections,
+    )
     if game.public():
         found["game"] = game.public()
     # what these actions were made with: tells later whether they still match the match file (see app.stages)
     from .config import known_marks
+
     found["check"]["known"] = known_marks(config.known)
     names = dict(zip(m.ids, m.names))
-    for e in found["events"]:   # names, for the people reading the file
+    for e in found["events"]:  # names, for the people reading the file
         if names.get(e.get("player")):
             e["name"] = names[e["player"]]
     path = run_dir / "events.json"

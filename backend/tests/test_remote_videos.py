@@ -1,5 +1,6 @@
 """The app run as the service of another server: its token, and the videos it lends through
 links instead of uploading them (service.py, jobs.new_remote_job)."""
+
 import json
 
 import cv2
@@ -63,7 +64,7 @@ def test_an_uploaded_video_is_still_a_file(tmp_path):
 
 
 def test_the_token_guards_the_service_only():
-    assert service.allowed(None, None)                       # the local app: open as before
+    assert service.allowed(None, None)  # the local app: open as before
     assert service.allowed("Bearer anything", None)
     assert service.allowed("Bearer s3cret", "s3cret")
     assert not service.allowed(None, "s3cret")

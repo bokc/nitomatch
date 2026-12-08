@@ -1,5 +1,6 @@
 """Drawing frames on several processes (nitobad/render_pool.py): every frame comes out once, in
 order, drawn, whatever order the workers finish in; an error in a worker reaches the caller."""
+
 import time
 
 import numpy as np
@@ -40,7 +41,7 @@ class Broken:
 def frames(n):
     for i in range(n):
         f = np.full(SHAPE, 100, np.uint8)
-        f[2, 2, 2] = i % 256   # which frame it was
+        f[2, 2, 2] = i % 256  # which frame it was
         yield f
 
 
@@ -58,8 +59,8 @@ def test_every_frame_comes_out_once_in_order_and_drawn():
     with RenderPool(Stamp, SHAPE, 3) as pool:
         out = drawn(pool, 40)
     assert len(out) == 40
-    assert [int(f[2, 2, 2]) for f in out] == list(range(40))      # the right picture
-    assert [int(f[0, 0, 0]) for f in out] == list(range(40))      # drawn as frame i
+    assert [int(f[2, 2, 2]) for f in out] == list(range(40))  # the right picture
+    assert [int(f[0, 0, 0]) for f in out] == list(range(40))  # drawn as frame i
     assert all(f[0, 0, 1] == 7 for f in out)
 
 
@@ -87,7 +88,7 @@ def test_a_worker_that_cannot_start_fails_the_render_instead_of_hanging():
 
 
 def test_how_many_workers():
-    assert workers_for(5) == 5          # NITOMATCH_RENDER_WORKERS wins
+    assert workers_for(5) == 5  # NITOMATCH_RENDER_WORKERS wins
     assert 1 <= workers_for(0) <= 4
 
 
@@ -96,9 +97,9 @@ def test_no_more_workers_than_their_frames_fit_in_shared_memory():
     docker_default = 64 * 2**20
     # 4 workers hold 12 frames of 1080p, 75 MB: Docker's 64 MB take 2 of them
     assert fit_shared_memory(4, full_hd, docker_default) == 2
-    assert fit_shared_memory(4, 2160 * 3840 * 3, docker_default) == 1    # 4K: no pool
-    assert fit_shared_memory(4, full_hd, 2**30) == 4                     # shm_size: 1gb
-    assert fit_shared_memory(4, full_hd, None) == 4                      # no fixed space
+    assert fit_shared_memory(4, 2160 * 3840 * 3, docker_default) == 1  # 4K: no pool
+    assert fit_shared_memory(4, full_hd, 2**30) == 4  # shm_size: 1gb
+    assert fit_shared_memory(4, full_hd, None) == 4  # no fixed space
     assert fit_shared_memory(1, full_hd, 0) == 1
 
 

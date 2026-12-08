@@ -129,15 +129,24 @@ let stop: (() => void) | null = null
 let stopMotion: (() => void) | null = null
 let timer: number | undefined
 let asked = 0
-let dragging: { target: Target; id: number; before: Px; offset: Px; from: Px; moved: boolean; done: boolean } | null = null
+let dragging: { target: Target; id: number; before: Px; offset: Px; from: Px; moved: boolean; done: boolean } | null =
+  null
 // room shown around the picture, as a share of its size on each side, for the marks out of frame
 const MARGINS = [0, 0.1, 0.25, 0.5, 1]
 const FARTHEST = MARGINS[MARGINS.length - 1]
 const margin = ref(0.1)
 
 const ORDER = [
-  'top-left corner', 'top-right corner', 'bottom-right corner', 'bottom-left corner', 'halfway line, top end',
-  'halfway line, bottom end', 'centre spot', 'left goal, top post', 'left goal, bottom post', 'right goal, top post',
+  'top-left corner',
+  'top-right corner',
+  'bottom-right corner',
+  'bottom-left corner',
+  'halfway line, top end',
+  'halfway line, bottom end',
+  'centre spot',
+  'left goal, top post',
+  'left goal, bottom post',
+  'right goal, top post',
   'right goal, bottom post',
 ]
 
@@ -346,7 +355,9 @@ const onRight = ([u]: Px, text: string) => {
 const focusLabel = computed(() => {
   const f = focus.value
   if (!f) return ''
-  return f.kind === 'mark' ? label('mark', f.name) : t('football.calibrate.linePoint', { line: label('line', f.name), n: (f.k ?? 0) + 1 })
+  return f.kind === 'mark'
+    ? label('mark', f.name)
+    : t('football.calibrate.linePoint', { line: label('line', f.name), n: (f.k ?? 0) + 1 })
 })
 
 // a tap on the picture or its margin: the selected mark goes there, or one more point on the selected line
@@ -363,7 +374,8 @@ function place(event: MouseEvent) {
     points.value = { ...points.value, [name]: px }
     focus.value = { kind, name }
     const next = ORDER.find((n) => !points.value[n])
-    if (several.value) selected.value = null // the next mark is whichever this frame shows: picked on the plan
+    if (several.value)
+      selected.value = null // the next mark is whichever this frame shows: picked on the plan
     else if (next) selected.value = { kind: 'mark', name: next }
   } else {
     history.value.push({ kind, name })
@@ -392,7 +404,11 @@ function undo() {
 function remember(target: Target, nudged: boolean) {
   const last = history.value[history.value.length - 1]
   const same =
-    last?.kind === 'move' && last.nudge && last.target.kind === target.kind && last.target.name === target.name && last.target.k === target.k
+    last?.kind === 'move' &&
+    last.nudge &&
+    last.target.kind === target.kind &&
+    last.target.name === target.name &&
+    last.target.k === target.k
   const before = pxOf(target)
   if (!(nudged && same) && before) history.value.push({ kind: 'move', target: { ...target }, before, nudge: nudged })
 }
@@ -416,7 +432,8 @@ function goTo(seconds: number) {
   if (t === atS.value) return
   const all = { ...others.value }
   const kept = Object.fromEntries(Object.entries(lines.value).filter(([, px]) => px.length))
-  if (Object.keys(points.value).length || Object.keys(kept).length) all[String(atS.value)] = { points: points.value, lines: kept }
+  if (Object.keys(points.value).length || Object.keys(kept).length)
+    all[String(atS.value)] = { points: points.value, lines: kept }
   const next = all[String(t)] || { points: {}, lines: {} }
   delete all[String(t)]
   others.value = all
@@ -453,7 +470,10 @@ const zones = computed(() => {
   const zoneOfMark = Object.fromEntries(s.marks.map((m) => [m.name, zoneOf(m.x)]))
   // a line across the pitch belongs to the end it is at; a side of an area to its area; a touchline to no end
   const zoneOfLine = Object.fromEntries(
-    s.lines.map((l) => [l.name, l.axis === 'x' ? zoneOf(l.value) : l.span ? zoneOf((l.span[0] + l.span[1]) / 2) : null]),
+    s.lines.map((l) => [
+      l.name,
+      l.axis === 'x' ? zoneOf(l.value) : l.span ? zoneOf((l.span[0] + l.span[1]) / 2) : null,
+    ]),
   )
   return (['left', 'centre', 'right'] as Zone[]).map((id) => {
     const offered = s.marks.filter((m) => zoneOfMark[m.name] === id).length
@@ -617,7 +637,11 @@ function onKey(event: KeyboardEvent) {
   const d = ARROWS[event.key]
   const target = event.target
   if (!d || !focusPx.value || event.altKey || event.ctrlKey || event.metaKey) return
-  if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+  )
+    return
   event.preventDefault()
   const n = event.shiftKey ? 10 : 1
   nudge(d[0] * n, d[1] * n)
@@ -649,7 +673,15 @@ const X = (x: number) => P.m + x * plan.value.k
 const Y = (y: number) => P.m + y * plan.value.k
 const lineEnds = (l: PitchLine): [Px, Px] => {
   const [from, to] = l.span || [0, l.axis === 'x' ? plan.value.Wd : plan.value.L]
-  return l.axis === 'x' ? [[l.value, from], [l.value, to]] : [[from, l.value], [to, l.value]]
+  return l.axis === 'x'
+    ? [
+        [l.value, from],
+        [l.value, to],
+      ]
+    : [
+        [from, l.value],
+        [to, l.value],
+      ]
 }
 // a reduced or a full-size pitch has two or three times the marks: smaller on the plan, so that they do not touch
 const full = computed(() => !!state.value?.size.full)
@@ -670,7 +702,9 @@ const instruction = computed(() => {
   return t(selected.value.kind === 'mark' ? 'football.calibrate.tapMark' : 'football.calibrate.tapLine', { what })
 })
 // the lines of the fit are drawn for one frame: not over another one, while the fit for it is on its way
-const overlay = computed(() => (fit.value && showLines.value && (!several.value || fit.value.view_s === atS.value) ? fit.value.overlay : null))
+const overlay = computed(() =>
+  fit.value && showLines.value && (!several.value || fit.value.view_s === atS.value) ? fit.value.overlay : null,
+)
 const mirrored = computed(() => {
   const f = fit.value
   if (!f) return false
@@ -685,7 +719,8 @@ async function save() {
     job.value = await api.saveCalibration(props.match, camera.value, body())
     stop = followJob(job.value.id, async (j) => {
       job.value = j
-      if (!isRunning(j) && j.state === 'done') state.value = (await api.calibration(props.match, camera.value)) as CalibrationState
+      if (!isRunning(j) && j.state === 'done')
+        state.value = (await api.calibration(props.match, camera.value)) as CalibrationState
     })
   } catch (e) {
     error.value = (e as Error).message
@@ -707,7 +742,12 @@ async function save() {
 
     <!-- the kind of camera: one that follows play is clicked on several frames -->
     <label v-if="state" class="check kind">
-      <input type="checkbox" :checked="follows" :disabled="switching || running || measuring" @change="setFollows(($event.target as HTMLInputElement).checked)" />
+      <input
+        type="checkbox"
+        :checked="follows"
+        :disabled="switching || running || measuring"
+        @change="setFollows(($event.target as HTMLInputElement).checked)"
+      />
       <span>
         {{ t('football.calibrate.followsToggle') }}
         <small v-if="follows && state.said === null" class="muted"> · {{ t('football.calibrate.followsSeen') }}</small>
@@ -726,7 +766,10 @@ async function save() {
         <div class="progress"><div :style="{ width: `${jobShare(motionJob) * 100}%` }"></div></div>
         <ul class="motion-steps">
           <li v-for="(step, k) in motionJob.steps" :key="k" :class="step.state">
-            {{ stepName(step) }} · {{ t(`football.state.${step.state}`) }}<template v-if="step.state === 'running' && step.progress != null"> · {{ Math.round(step.progress * 100) }} %</template>
+            {{ stepName(step) }} · {{ t(`football.state.${step.state}`)
+            }}<template v-if="step.state === 'running' && step.progress != null">
+              · {{ Math.round(step.progress * 100) }} %</template
+            >
           </li>
         </ul>
       </template>
@@ -767,23 +810,61 @@ async function save() {
               <button class="link" :aria-current="f.here" @click="goTo(f.at)">
                 {{ clock(f.at) }} · {{ t('football.calibrate.marks', Object.keys(f.points).length) }}
               </button>
-              <button class="x" :aria-label="t('football.calibrate.clearFrame', { time: clock(f.at) })" @click="clearFrame(f.at)">✕</button>
+              <button
+                class="x"
+                :aria-label="t('football.calibrate.clearFrame', { time: clock(f.at) })"
+                @click="clearFrame(f.at)"
+              >
+                ✕
+              </button>
             </span>
           </div>
         </div>
         <div class="spread tools">
           <div class="row">
-            <button class="btn sm" :disabled="zoom === ZOOMS[0]" :aria-label="t('football.calibrate.zoomOut')" @click="zoomBy(-1)">−</button>
+            <button
+              class="btn sm"
+              :disabled="zoom === ZOOMS[0]"
+              :aria-label="t('football.calibrate.zoomOut')"
+              @click="zoomBy(-1)"
+            >
+              −
+            </button>
             <b class="zoom">{{ Math.round(zoom * 100) }} %</b>
-            <button class="btn sm" :disabled="zoom === ZOOMS[ZOOMS.length - 1]" :aria-label="t('football.calibrate.zoomIn')" @click="zoomBy(1)">+</button>
-            <button class="btn ghost sm" :disabled="!history.length" @click="undo">↶ {{ t('football.calibrate.undo') }}</button>
+            <button
+              class="btn sm"
+              :disabled="zoom === ZOOMS[ZOOMS.length - 1]"
+              :aria-label="t('football.calibrate.zoomIn')"
+              @click="zoomBy(1)"
+            >
+              +
+            </button>
+            <button class="btn ghost sm" :disabled="!history.length" @click="undo">
+              ↶ {{ t('football.calibrate.undo') }}
+            </button>
           </div>
           <div class="row" :title="t('football.calibrate.marginHelp')">
-            <button class="btn sm" :disabled="shownMargin <= needed" :aria-label="t('football.calibrate.marginLess')" @click="marginBy(-1)">−</button>
+            <button
+              class="btn sm"
+              :disabled="shownMargin <= needed"
+              :aria-label="t('football.calibrate.marginLess')"
+              @click="marginBy(-1)"
+            >
+              −
+            </button>
             <b class="margin">{{ t('football.calibrate.margin', { pct: Math.round(shownMargin * 100) }) }}</b>
-            <button class="btn sm" :disabled="shownMargin === FARTHEST" :aria-label="t('football.calibrate.marginMore')" @click="marginBy(1)">+</button>
+            <button
+              class="btn sm"
+              :disabled="shownMargin === FARTHEST"
+              :aria-label="t('football.calibrate.marginMore')"
+              @click="marginBy(1)"
+            >
+              +
+            </button>
           </div>
-          <label class="check overlay-toggle"><input v-model="showLines" type="checkbox" /> {{ t('football.calibrate.showLines') }}</label>
+          <label class="check overlay-toggle"
+            ><input v-model="showLines" type="checkbox" /> {{ t('football.calibrate.showLines') }}</label
+          >
         </div>
         <div ref="viewport" class="viewport">
           <div ref="stage" class="stage" :style="{ width: `${zoom * 100}%` }">
@@ -798,10 +879,32 @@ async function save() {
             >
               <rect :x="view.x" :y="view.y" :width="view.w" :height="view.h" class="outside" />
               <image :href="frameUrl" x="0" y="0" :width="W" :height="H" preserveAspectRatio="none" />
-              <rect v-if="shownMargin" x="0" y="0" :width="W" :height="H" class="edge" :stroke-width="r / 4" :stroke-dasharray="`${r} ${r}`" />
+              <rect
+                v-if="shownMargin"
+                x="0"
+                y="0"
+                :width="W"
+                :height="H"
+                class="edge"
+                :stroke-width="r / 4"
+                :stroke-dasharray="`${r} ${r}`"
+              />
               <g v-if="overlay" fill="none" stroke-linejoin="round">
-                <polyline v-for="(run, k) in overlay.grid" :key="`g${k}`" :points="run.join(' ')" stroke="#ff4fd8" stroke-opacity="0.35" :stroke-width="r / 5" />
-                <polyline v-for="(run, k) in overlay.lines" :key="`l${k}`" :points="run.join(' ')" stroke="#ff4fd8" :stroke-width="r / 2.4" />
+                <polyline
+                  v-for="(run, k) in overlay.grid"
+                  :key="`g${k}`"
+                  :points="run.join(' ')"
+                  stroke="#ff4fd8"
+                  stroke-opacity="0.35"
+                  :stroke-width="r / 5"
+                />
+                <polyline
+                  v-for="(run, k) in overlay.lines"
+                  :key="`l${k}`"
+                  :points="run.join(' ')"
+                  stroke="#ff4fd8"
+                  :stroke-width="r / 2.4"
+                />
               </g>
               <g v-for="(pts, name) in lines" :key="name">
                 <circle
@@ -847,7 +950,14 @@ async function save() {
               </g>
               <!-- the point being adjusted: see-through, a cross on its exact pixel -->
               <g v-if="focusPx" class="aim" fill="none">
-                <circle :cx="focusPx[0]" :cy="focusPx[1]" :r="r * 1.8" stroke="#ffffff" :stroke-width="r / 6" :stroke-dasharray="`${r / 2} ${r / 3}`" />
+                <circle
+                  :cx="focusPx[0]"
+                  :cy="focusPx[1]"
+                  :r="r * 1.8"
+                  stroke="#ffffff"
+                  :stroke-width="r / 6"
+                  :stroke-dasharray="`${r / 2} ${r / 3}`"
+                />
                 <path :d="cross" stroke="#000000" stroke-opacity="0.7" :stroke-width="r / 3" />
                 <path :d="cross" stroke="#ffffff" :stroke-width="r / 8" />
               </g>
@@ -858,16 +968,36 @@ async function save() {
         <div class="nudge">
           <template v-if="focusPx">
             <span class="what">
-              {{ t('football.calibrate.adjust') }} <b>{{ focusLabel }}</b><small v-if="outside(focusPx)"> · {{ t('football.calibrate.outOfPicture') }}</small>
+              {{ t('football.calibrate.adjust') }} <b>{{ focusLabel }}</b><small v-if="outside(focusPx)">
+                · {{ t('football.calibrate.outOfPicture') }}</small
+              >
             </span>
-            <label class="coord">x <input type="number" step="any" :value="focusPx[0]" :aria-label="t('football.calibrate.xPixels')" @change="setCoord(0, $event)" /></label>
-            <label class="coord">y <input type="number" step="any" :value="focusPx[1]" :aria-label="t('football.calibrate.yPixels')" @change="setCoord(1, $event)" /></label>
+            <label class="coord"
+              >x
+              <input
+                type="number"
+                step="any"
+                :value="focusPx[0]"
+                :aria-label="t('football.calibrate.xPixels')"
+                @change="setCoord(0, $event)"
+            /></label>
+            <label class="coord"
+              >y
+              <input
+                type="number"
+                step="any"
+                :value="focusPx[1]"
+                :aria-label="t('football.calibrate.yPixels')"
+                @change="setCoord(1, $event)"
+            /></label>
             <div class="row pad" role="group" :aria-label="t('football.calibrate.move')">
               <button class="btn sm" :aria-label="t('football.calibrate.left')" @click="nudge(-step, 0)">←</button>
               <button class="btn sm" :aria-label="t('football.calibrate.up')" @click="nudge(0, -step)">↑</button>
               <button class="btn sm" :aria-label="t('football.calibrate.down')" @click="nudge(0, step)">↓</button>
               <button class="btn sm" :aria-label="t('football.calibrate.right')" @click="nudge(step, 0)">→</button>
-              <button class="btn ghost sm" @click="step = step === 1 ? 10 : 1">{{ t('football.calibrate.step', { px: step }) }}</button>
+              <button class="btn ghost sm" @click="step = step === 1 ? 10 : 1">
+                {{ t('football.calibrate.step', { px: step }) }}
+              </button>
             </div>
           </template>
           <small v-else class="muted">{{ t('football.calibrate.adjustHelp') }}</small>
@@ -875,7 +1005,14 @@ async function save() {
         <p class="instruction">{{ instruction }}</p>
         <label v-if="!several" class="field">
           {{ t('football.calibrate.otherMoment') }}
-          <input :value="atS" type="range" min="0" :max="Math.max(1, Math.floor((state.seconds || 60) - 1))" step="1" @change="atS = Number(($event.target as HTMLInputElement).value)" />
+          <input
+            :value="atS"
+            type="range"
+            min="0"
+            :max="Math.max(1, Math.floor((state.seconds || 60) - 1))"
+            step="1"
+            @change="atS = Number(($event.target as HTMLInputElement).value)"
+          />
         </label>
       </section>
 
@@ -890,11 +1027,16 @@ async function save() {
               <span class="what">
                 <b>{{ t(`football.calibrate.zone.${z.id}`) }}</b>
                 <small>
-                  {{ t('football.calibrate.zoneMarks', { marks: t('football.calibrate.marks', z.marks), need: z.need }) }} · {{ t('football.calibrate.zoneLines', { points: t('football.calibrate.points', z.onLines) }) }}
+                  {{
+                    t('football.calibrate.zoneMarks', { marks: t('football.calibrate.marks', z.marks), need: z.need })
+                  }}
+                  · {{ t('football.calibrate.zoneLines', { points: t('football.calibrate.points', z.onLines) }) }}
                 </small>
               </span>
               <span class="row at">
-                <button v-for="at in z.at" :key="at" class="btn ghost sm" :disabled="at === atS" @click="goTo(at)">{{ clock(at) }}</button>
+                <button v-for="at in z.at" :key="at" class="btn ghost sm" :disabled="at === atS" @click="goTo(at)">
+                  {{ clock(at) }}
+                </button>
               </span>
             </li>
           </ul>
@@ -905,17 +1047,39 @@ async function save() {
           <svg :viewBox="`0 0 ${plan.w} ${plan.h}`" class="plan" role="img" :aria-label="t('football.calibrate.plan')">
             <rect :x="P.m" :y="P.m" :width="P.w" :height="plan.Wd * plan.k" fill="#1d6a3f" rx="3" />
             <g v-for="l in state.lines" :key="l.name" class="pick" @click="pick('line', l.name)">
-              <line :x1="X(lineEnds(l)[0][0])" :y1="Y(lineEnds(l)[0][1])" :x2="X(lineEnds(l)[1][0])" :y2="Y(lineEnds(l)[1][1])" stroke="transparent" :stroke-width="full ? 9 : 16" />
               <line
                 :x1="X(lineEnds(l)[0][0])"
                 :y1="Y(lineEnds(l)[0][1])"
                 :x2="X(lineEnds(l)[1][0])"
                 :y2="Y(lineEnds(l)[1][1])"
-                :stroke="selected?.name === l.name ? '#ffb547' : lines[l.name]?.length ? '#4fd8ff' : lineElsewhere(l.name) ? '#2a93b3' : '#ffffff'"
+                stroke="transparent"
+                :stroke-width="full ? 9 : 16"
+              />
+              <line
+                :x1="X(lineEnds(l)[0][0])"
+                :y1="Y(lineEnds(l)[0][1])"
+                :x2="X(lineEnds(l)[1][0])"
+                :y2="Y(lineEnds(l)[1][1])"
+                :stroke="
+                  selected?.name === l.name
+                    ? '#ffb547'
+                    : lines[l.name]?.length
+                      ? '#4fd8ff'
+                      : lineElsewhere(l.name)
+                        ? '#2a93b3'
+                        : '#ffffff'
+                "
                 :stroke-width="selected?.name === l.name ? 4 : full ? 1.5 : 2"
               />
             </g>
-            <circle :cx="X(plan.L / 2)" :cy="Y(plan.Wd / 2)" :r="(state.size.circle_m ?? (full ? 9.15 : 3)) * plan.k" fill="none" stroke="#ffffff" stroke-opacity="0.6" />
+            <circle
+              :cx="X(plan.L / 2)"
+              :cy="Y(plan.Wd / 2)"
+              :r="(state.size.circle_m ?? (full ? 9.15 : 3)) * plan.k"
+              fill="none"
+              stroke="#ffffff"
+              stroke-opacity="0.6"
+            />
             <g v-for="m in state.marks" :key="m.name" class="pick" @click="pick('mark', m.name)">
               <title v-if="full">{{ m.label }}</title>
               <!-- a full-size pitch: a smaller target, so that the short sides of a goal area can be picked between two marks -->
@@ -938,27 +1102,55 @@ async function save() {
               <text y="-11" text-anchor="middle" class="cam">{{ camera }}</text>
             </g>
           </svg>
-          <small class="muted">{{ t(several ? 'football.calibrate.planHelpFrames' : 'football.calibrate.planHelp') }}</small>
-          <p class="selected"><b>{{ selected ? label(selected.kind, selected.name) : '—' }}</b></p>
+          <small class="muted">{{
+            t(several ? 'football.calibrate.planHelpFrames' : 'football.calibrate.planHelp')
+          }}</small>
+          <p class="selected">
+            <b>{{ selected ? label(selected.kind, selected.name) : '—' }}</b>
+          </p>
         </section>
 
         <section class="panel">
           <h3>2. {{ t('football.calibrate.step2') }}</h3>
           <small v-if="several">
-            {{ t('football.calibrate.placedFrames', { marks: t('football.calibrate.marks', placedMarks), points: t('football.calibrate.points', linePoints), frames: t('football.calibrate.frameCount', frames.length), time: clock(atS) }) }}
+            {{
+              t('football.calibrate.placedFrames', {
+                marks: t('football.calibrate.marks', placedMarks),
+                points: t('football.calibrate.points', linePoints),
+                frames: t('football.calibrate.frameCount', frames.length),
+                time: clock(atS),
+              })
+            }}
           </small>
-          <small v-else>{{ t('football.calibrate.placed', { marks: t('football.calibrate.marks', placedMarks), points: t('football.calibrate.points', linePoints) }) }}</small>
+          <small v-else>{{
+            t('football.calibrate.placed', {
+              marks: t('football.calibrate.marks', placedMarks),
+              points: t('football.calibrate.points', linePoints),
+            })
+          }}</small>
           <ul class="placed">
             <li v-for="(_, name) in points" :key="name" :class="{ bad: off(String(name)) }">
               <button class="link" @click="pick('mark', String(name))">{{ label('mark', String(name)) }}</button>
               <small v-if="errorOf(String(name)) != null">{{ num(errorOf(String(name))) }} px</small>
-              <button class="btn ghost sm x" :aria-label="t('football.calibrate.removeMark', { what: label('mark', String(name)) })" @click="removeMark(String(name))">✕</button>
+              <button
+                class="btn ghost sm x"
+                :aria-label="t('football.calibrate.removeMark', { what: label('mark', String(name)) })"
+                @click="removeMark(String(name))"
+              >
+                ✕
+              </button>
             </li>
             <template v-for="(pts, name) in lines" :key="name">
               <li v-if="pts.length">
                 <button class="link" @click="pick('line', String(name))">{{ label('line', String(name)) }}</button>
                 <small>{{ t('football.calibrate.points', pts.length) }}</small>
-                <button class="btn ghost sm x" :aria-label="t('football.calibrate.clearLine', { what: label('line', String(name)) })" @click="clearLine(String(name))">✕</button>
+                <button
+                  class="btn ghost sm x"
+                  :aria-label="t('football.calibrate.clearLine', { what: label('line', String(name)) })"
+                  @click="clearLine(String(name))"
+                >
+                  ✕
+                </button>
               </li>
             </template>
           </ul>
@@ -970,11 +1162,18 @@ async function save() {
           <p v-else-if="fitting && !fit" class="muted">{{ t('football.calibrate.computing') }}</p>
           <p v-else-if="fitError" class="error-box">{{ fitError }}</p>
           <template v-else-if="fit">
-            <p>{{ t('football.calibrate.result', { px: num(fit.rms_px) }) }} <b>{{ t(`football.calibrate.verdict.${fit.verdict}`) }}</b>.</p>
-            <p v-if="several && fit.size">{{ t('football.calibrate.pitchFound', { length: num(fit.size.length_m), width: num(fit.size.width_m) }) }}</p>
+            <p>
+              {{ t('football.calibrate.result', { px: num(fit.rms_px) }) }}
+              <b>{{ t(`football.calibrate.verdict.${fit.verdict}`) }}</b>.
+            </p>
+            <p v-if="several && fit.size">
+              {{ t('football.calibrate.pitchFound', { length: num(fit.size.length_m), width: num(fit.size.width_m) }) }}
+            </p>
             <p class="muted">
               {{ t(several ? 'football.calibrate.pinkLinesFrames' : 'football.calibrate.pinkLines') }}
-              <template v-if="fit.camera.height_m"> {{ t('football.calibrate.height', { m: num(fit.camera.height_m) }) }}</template>
+              <template v-if="fit.camera.height_m">
+                {{ t('football.calibrate.height', { m: num(fit.camera.height_m) }) }}</template
+              >
             </p>
             <p v-if="mirrored" class="error-box">{{ t('football.calibrate.mirrored') }}</p>
           </template>
@@ -985,7 +1184,9 @@ async function save() {
             {{ t('football.calibrate.saved') }} <RouterLink :to="back">{{ t('football.calibrate.back') }}</RouterLink>
           </p>
           <p v-else-if="job && job.state === 'failed'" class="error-box">{{ job.error }}</p>
-          <small v-if="running" class="muted">{{ t(several ? 'football.calibrate.savingHelpFrames' : 'football.calibrate.savingHelp') }}</small>
+          <small v-if="running" class="muted">{{
+            t(several ? 'football.calibrate.savingHelpFrames' : 'football.calibrate.savingHelp')
+          }}</small>
         </section>
       </aside>
     </div>
@@ -997,11 +1198,21 @@ async function save() {
       <div class="checks">
         <figure v-for="c in state.checks" :key="c.name" :class="c.kind">
           <a :href="c.url" target="_blank" rel="noopener">
-            <img :src="c.url" :alt="c.kind === 'top' ? t('football.calibrate.checkTop') : t('football.calibrate.checkFrame', { time: clock(c.at_s) })" loading="lazy" />
+            <img
+              :src="c.url"
+              :alt="
+                c.kind === 'top'
+                  ? t('football.calibrate.checkTop')
+                  : t('football.calibrate.checkFrame', { time: clock(c.at_s) })
+              "
+              loading="lazy"
+            />
           </a>
           <figcaption>
             <template v-if="c.kind === 'top'">{{ t('football.calibrate.checkTop') }}</template>
-            <button v-else class="link" @click="goTo(c.at_s ?? 0)">{{ t('football.calibrate.checkFrame', { time: clock(c.at_s) }) }}</button>
+            <button v-else class="link" @click="goTo(c.at_s ?? 0)">
+              {{ t('football.calibrate.checkFrame', { time: clock(c.at_s) }) }}
+            </button>
           </figcaption>
         </figure>
       </div>

@@ -204,8 +204,23 @@ export interface PlayerStats {
 
 /** shots shown; `detail` keeps the stroke the rules reason on (a half smash is a smash, a slice a drop...) */
 export type Shot =
-  | 'serve_short' | 'serve_long' | 'serve' | 'smash' | 'half_smash' | 'net_kill' | 'clear' | 'drop' | 'slice'
-  | 'reverse_slice' | 'drive' | 'push' | 'block' | 'lift' | 'net_shot' | 'net_spin' | 'unknown'
+  | 'serve_short'
+  | 'serve_long'
+  | 'serve'
+  | 'smash'
+  | 'half_smash'
+  | 'net_kill'
+  | 'clear'
+  | 'drop'
+  | 'slice'
+  | 'reverse_slice'
+  | 'drive'
+  | 'push'
+  | 'block'
+  | 'lift'
+  | 'net_shot'
+  | 'net_spin'
+  | 'unknown'
 /** how a shot was played; '' when the picture does not tell */
 /** racket hand of a player */
 export type Hand = 'right' | 'left'
@@ -275,19 +290,22 @@ export interface EventStats {
   avg_shots_per_rally: number
   longest_rally_shots: number
   points: [number, number]
-  players: Record<string, {
-    shots: number
-    by_type: Partial<Record<Shot, number>>
-    by_stroke?: Partial<Record<Exclude<Stroke, ''>, number>>
-    /** racket hand, read from the wrist nearest to the shuttle on the player's hits */
-    handed?: Hand
-    smash_max_kmh: number
-    smash_avg_kmh: number
-    points_won: number
-    errors: number
-    net_clear_avg_m: number | null
-    overhead_contact_avg_m: number | null
-  }>
+  players: Record<
+    string,
+    {
+      shots: number
+      by_type: Partial<Record<Shot, number>>
+      by_stroke?: Partial<Record<Exclude<Stroke, ''>, number>>
+      /** racket hand, read from the wrist nearest to the shuttle on the player's hits */
+      handed?: Hand
+      smash_max_kmh: number
+      smash_avg_kmh: number
+      points_won: number
+      errors: number
+      net_clear_avg_m: number | null
+      overhead_contact_avg_m: number | null
+    }
+  >
 }
 
 /** Text in both UI languages (the coaching texts come from knowledge/coaching.yaml). */
@@ -330,7 +348,8 @@ export interface CoachPoint {
   start_t: number
   winner_side: number
   loser_side: number
-  outcome: 'winner' | 'winner_unseen' | 'forced_error' | 'unforced_error' | 'service_fault' | 'serve' | 'unknown' | 'manual'
+  outcome:
+    'winner' | 'winner_unseen' | 'forced_error' | 'unforced_error' | 'service_fault' | 'serve' | 'unknown' | 'manual'
   decider: number
   confidence: Confidence
   headline: Text
@@ -399,12 +418,15 @@ export interface CoachReport {
     won: CoachTally
     lost: CoachTally
   }[]
-  players: Record<string, {
-    metrics: CoachMetrics
-    /** estimated: from this player's measures; otherwise the pair's level */
-    level?: { value: CoachLevel; estimated: boolean; score: number | null }
-    items: CoachItem[]
-  }>
+  players: Record<
+    string,
+    {
+      metrics: CoachMetrics
+      /** estimated: from this player's measures; otherwise the pair's level */
+      level?: { value: CoachLevel; estimated: boolean; score: number | null }
+      items: CoachItem[]
+    }
+  >
 }
 
 export interface Stats {
@@ -484,7 +506,8 @@ export const api = {
   /** the analysis as one file for another computer: its preparation, its results or everything */
   bundleUrl: (id: string, kind: 'setup' | 'results' | 'analysis') => `/api/jobs/${id}/bundle?kind=${kind}`,
   /** a bundle brought into this analysis (the same video, dropped here): answers the job as it is then */
-  importBundle: (id: string, file: File) => fetch(`/api/jobs/${id}/import`, { method: 'PUT', body: file }).then((r) => json<Job>(r)),
+  importBundle: (id: string, file: File) =>
+    fetch(`/api/jobs/${id}/import`, { method: 'PUT', body: file }).then((r) => json<Job>(r)),
   snap: (id: string, corners: Point[], t: number) =>
     post(`/api/jobs/${id}/court/snap`, { corners, t }).then((r) =>
       json<{ corners: Point[]; score: number; score_before: number }>(r),
@@ -497,7 +520,8 @@ export const api = {
     ),
   start: (id: string, settings: JobSettings) => post(`/api/jobs/${id}/start`, settings).then((r) => json<Job>(r)),
   /** the results computed again with what the owner corrects (seconds: the video is not drawn again) */
-  correct: (id: string, changes: Partial<JobSettings>) => post(`/api/jobs/${id}/correct`, changes).then((r) => json<Job>(r)),
+  correct: (id: string, changes: Partial<JobSettings>) =>
+    post(`/api/jobs/${id}/correct`, changes).then((r) => json<Job>(r)),
   /** the HUD video drawn again from the corrected results */
   redraw: (id: string) => post(`/api/jobs/${id}/render`, {}).then((r) => json<Job>(r)),
   /** The real HUD on a frame of the video (JPEG blob), for the live preview. */

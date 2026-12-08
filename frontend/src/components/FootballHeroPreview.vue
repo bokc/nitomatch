@@ -11,8 +11,18 @@ const { t, n } = useI18n()
 const BLUE = '#4fd8ff'
 const ORANGE = '#ffb547'
 // a five-a-side pitch drawn 100 x 60, blue attacking to the right
-const HOME: [number, number, number][] = [[7, 30, 1], [27, 16, 4], [27, 44, 5], [45, 22, 8], [47, 40, 10]]
-const AWAY: [number, number, number][] = HOME.map(([x, y, num], i) => [100 - x - 3, 60 - y + (i ? 2 : 0), [1, 3, 6, 7, 9][i]])
+const HOME: [number, number, number][] = [
+  [7, 30, 1],
+  [27, 16, 4],
+  [27, 44, 5],
+  [45, 22, 8],
+  [47, 40, 10],
+]
+const AWAY: [number, number, number][] = HOME.map(([x, y, num], i) => [
+  100 - x - 3,
+  60 - y + (i ? 2 : 0),
+  [1, 3, 6, 7, 9][i],
+])
 // who has the ball, one after the other (0-4 blue, 5-9 orange)
 const CHAIN = [1, 3, 4, 3, 8, 7, 9, 2, 4, 3]
 const PASS_S = 1.25
@@ -94,7 +104,12 @@ const STATS = computed(() => [
 
 // the player card: number 10, where he went (heat map), what he did
 const HEAT: [number, number, number, number][] = [
-  [62, 36, 16, 0.9], [74, 26, 12, 0.75], [52, 44, 13, 0.6], [82, 34, 9, 0.7], [44, 30, 11, 0.45], [68, 48, 8, 0.5],
+  [62, 36, 16, 0.9],
+  [74, 26, 12, 0.75],
+  [52, 44, 13, 0.6],
+  [82, 34, 9, 0.7],
+  [44, 30, 11, 0.45],
+  [68, 48, 8, 0.5],
 ]
 const CARD = [
   { key: 'distance', v: 4.2, unit: ' km', digits: 1 },
@@ -106,105 +121,117 @@ const CARD = [
 ]
 // his speed over the last minutes: drawn from left to right as the card comes on
 const SPEED = [8, 11, 9, 14, 22, 27, 18, 12, 10, 16, 24, 20, 13, 9, 12, 19, 26, 21, 14, 11]
-const speedPath = computed(() => SPEED.map((v, i) => `${i ? 'L' : 'M'}${(i / (SPEED.length - 1)) * 100},${30 - v}`).join(' '))
+const speedPath = computed(() =>
+  SPEED.map((v, i) => `${i ? 'L' : 'M'}${(i / (SPEED.length - 1)) * 100},${30 - v}`).join(' '),
+)
 const fmt = (v: number, digits = 0) => n(v, { minimumFractionDigits: digits, maximumFractionDigits: digits })
 </script>
 
 <template>
   <div class="fhp" :class="view">
-   <div class="in">
-    <!-- ======================================== the match from above -->
-    <template v-if="view === 'match'">
-      <div class="board">
-        <span class="team"><i :style="{ background: BLUE }" />Les Bleus</span>
-        <b class="score">2 – 1</b>
-        <span class="team right">FC Orange<i :style="{ background: ORANGE }" /></span>
-        <span class="clock">{{ clockText }}</span>
-      </div>
-      <div class="body">
-        <svg class="pitch" viewBox="-3 -3 106 66" aria-hidden="true">
-          <rect x="0" y="0" width="100" height="60" rx="1.5" class="grass" />
-          <g class="lines">
-            <rect x="0" y="0" width="100" height="60" rx="1.5" />
-            <line x1="50" y1="0" x2="50" y2="60" />
-            <circle cx="50" cy="30" r="8" />
-            <path d="M0,18 h10 v24 h-10 M100,18 h-10 v24 h10" />
-            <rect x="-2.5" y="25" width="2.5" height="10" />
-            <rect x="100" y="25" width="2.5" height="10" />
-          </g>
-          <g v-for="(p, i) in scene.players" :key="i" :transform="`translate(${p.x} ${p.y})`">
-            <circle v-if="i === scene.holder" r="4.4" class="halo" :style="{ stroke: p.blue ? BLUE : ORANGE }" />
-            <circle r="2.8" :fill="p.blue ? BLUE : ORANGE" class="dot" />
-            <text y="1.15" class="num">{{ p.num }}</text>
-          </g>
-          <circle :cx="scene.ball.x" :cy="scene.ball.y" r="1.2" class="ball" />
-        </svg>
-        <div class="stats">
-          <div v-for="s in STATS" :key="s.key" class="stat">
-            <div class="row">
-              <b :style="{ color: BLUE }">{{ fmt(up(s.a), s.digits) }}{{ s.unit }}</b>
-              <span>{{ t(`landing.foot.${s.key}`) }}</span>
-              <b :style="{ color: ORANGE }">{{ fmt(up(s.b), s.digits) }}{{ s.unit }}</b>
-            </div>
-            <div class="bar">
-              <i :style="{ width: `${(up(s.a) / (s.a + s.b)) * 100}%`, background: BLUE }" />
-              <i :style="{ width: `${(up(s.b) / (s.a + s.b)) * 100}%`, background: ORANGE }" />
-            </div>
-          </div>
+    <div class="in">
+      <!-- ======================================== the match from above -->
+      <template v-if="view === 'match'">
+        <div class="board">
+          <span class="team"><i :style="{ background: BLUE }" />Les Bleus</span>
+          <b class="score">2 – 1</b>
+          <span class="team right">FC Orange<i :style="{ background: ORANGE }" /></span>
+          <span class="clock">{{ clockText }}</span>
         </div>
-      </div>
-    </template>
-
-    <!-- ======================================== one player's card -->
-    <template v-else>
-      <div class="card-head">
-        <span class="shirt" :style="{ background: BLUE }">10</span>
-        <div>
-          <b class="name">Yanis</b>
-          <span class="sub">Les Bleus · {{ t('landing.foot.role') }}</span>
-        </div>
-        <span class="clock">{{ t('landing.foot.recognised') }}</span>
-      </div>
-      <div class="body">
-        <div class="left">
+        <div class="body">
           <svg class="pitch" viewBox="-3 -3 106 66" aria-hidden="true">
-            <defs>
-              <radialGradient id="fhp-heat">
-                <stop offset="0" stop-color="#ff4d5a" stop-opacity="0.95" />
-                <stop offset="0.45" stop-color="#ffb547" stop-opacity="0.55" />
-                <stop offset="1" stop-color="#ffb547" stop-opacity="0" />
-              </radialGradient>
-            </defs>
             <rect x="0" y="0" width="100" height="60" rx="1.5" class="grass" />
-            <g class="heat" :style="{ opacity: progress }">
-              <circle v-for="(h, i) in HEAT" :key="i" :cx="h[0]" :cy="h[1]" :r="h[2] * (0.6 + 0.4 * progress)" fill="url(#fhp-heat)" :opacity="h[3]" />
-            </g>
             <g class="lines">
               <rect x="0" y="0" width="100" height="60" rx="1.5" />
               <line x1="50" y1="0" x2="50" y2="60" />
               <circle cx="50" cy="30" r="8" />
               <path d="M0,18 h10 v24 h-10 M100,18 h-10 v24 h10" />
+              <rect x="-2.5" y="25" width="2.5" height="10" />
+              <rect x="100" y="25" width="2.5" height="10" />
             </g>
+            <g v-for="(p, i) in scene.players" :key="i" :transform="`translate(${p.x} ${p.y})`">
+              <circle v-if="i === scene.holder" r="4.4" class="halo" :style="{ stroke: p.blue ? BLUE : ORANGE }" />
+              <circle r="2.8" :fill="p.blue ? BLUE : ORANGE" class="dot" />
+              <text y="1.15" class="num">{{ p.num }}</text>
+            </g>
+            <circle :cx="scene.ball.x" :cy="scene.ball.y" r="1.2" class="ball" />
           </svg>
-          <div class="speed">
-            <span class="label">{{ t('landing.foot.speed') }}</span>
-            <svg viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <clipPath id="fhp-speed"><rect x="0" y="0" :width="100 * progress" height="32" /></clipPath>
-              </defs>
-              <path :d="speedPath" class="line" clip-path="url(#fhp-speed)" />
-            </svg>
+          <div class="stats">
+            <div v-for="s in STATS" :key="s.key" class="stat">
+              <div class="row">
+                <b :style="{ color: BLUE }">{{ fmt(up(s.a), s.digits) }}{{ s.unit }}</b>
+                <span>{{ t(`landing.foot.${s.key}`) }}</span>
+                <b :style="{ color: ORANGE }">{{ fmt(up(s.b), s.digits) }}{{ s.unit }}</b>
+              </div>
+              <div class="bar">
+                <i :style="{ width: `${(up(s.a) / (s.a + s.b)) * 100}%`, background: BLUE }" />
+                <i :style="{ width: `${(up(s.b) / (s.a + s.b)) * 100}%`, background: ORANGE }" />
+              </div>
+            </div>
           </div>
         </div>
-        <ul class="card">
-          <li v-for="c in CARD" :key="c.key">
-            <b>{{ fmt(up(c.v), c.digits) }}{{ c.unit }}</b>
-            <span>{{ t(`landing.foot.${c.key}`) }}<template v-if="c.extra"> · {{ c.extra }}</template></span>
-          </li>
-        </ul>
-      </div>
-    </template>
-   </div>
+      </template>
+
+      <!-- ======================================== one player's card -->
+      <template v-else>
+        <div class="card-head">
+          <span class="shirt" :style="{ background: BLUE }">10</span>
+          <div>
+            <b class="name">Yanis</b>
+            <span class="sub">Les Bleus · {{ t('landing.foot.role') }}</span>
+          </div>
+          <span class="clock">{{ t('landing.foot.recognised') }}</span>
+        </div>
+        <div class="body">
+          <div class="left">
+            <svg class="pitch" viewBox="-3 -3 106 66" aria-hidden="true">
+              <defs>
+                <radialGradient id="fhp-heat">
+                  <stop offset="0" stop-color="#ff4d5a" stop-opacity="0.95" />
+                  <stop offset="0.45" stop-color="#ffb547" stop-opacity="0.55" />
+                  <stop offset="1" stop-color="#ffb547" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <rect x="0" y="0" width="100" height="60" rx="1.5" class="grass" />
+              <g class="heat" :style="{ opacity: progress }">
+                <circle
+                  v-for="(h, i) in HEAT"
+                  :key="i"
+                  :cx="h[0]"
+                  :cy="h[1]"
+                  :r="h[2] * (0.6 + 0.4 * progress)"
+                  fill="url(#fhp-heat)"
+                  :opacity="h[3]"
+                />
+              </g>
+              <g class="lines">
+                <rect x="0" y="0" width="100" height="60" rx="1.5" />
+                <line x1="50" y1="0" x2="50" y2="60" />
+                <circle cx="50" cy="30" r="8" />
+                <path d="M0,18 h10 v24 h-10 M100,18 h-10 v24 h10" />
+              </g>
+            </svg>
+            <div class="speed">
+              <span class="label">{{ t('landing.foot.speed') }}</span>
+              <svg viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <clipPath id="fhp-speed"><rect x="0" y="0" :width="100 * progress" height="32" /></clipPath>
+                </defs>
+                <path :d="speedPath" class="line" clip-path="url(#fhp-speed)" />
+              </svg>
+            </div>
+          </div>
+          <ul class="card">
+            <li v-for="c in CARD" :key="c.key">
+              <b>{{ fmt(up(c.v), c.digits) }}{{ c.unit }}</b>
+              <span
+                >{{ t(`landing.foot.${c.key}`) }}<template v-if="c.extra"> · {{ c.extra }}</template></span
+              >
+            </li>
+          </ul>
+        </div>
+      </template>
+    </div>
   </div>
 </template>
 

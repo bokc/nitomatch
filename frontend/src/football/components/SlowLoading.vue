@@ -59,8 +59,7 @@ onBeforeUnmount(() => clearInterval(timer))
     radial-gradient(circle at 20% 30%, #111 0 2px, transparent 2.5px),
     radial-gradient(circle at 80% 30%, #111 0 2px, transparent 2.5px),
     radial-gradient(circle at 30% 85%, #111 0 2px, transparent 2.5px),
-    radial-gradient(circle at 75% 85%, #111 0 2px, transparent 2.5px),
-    #f5f5f5;
+    radial-gradient(circle at 75% 85%, #111 0 2px, transparent 2.5px), #f5f5f5;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
   animation: roll 1.6s ease-in-out infinite alternate;
 }

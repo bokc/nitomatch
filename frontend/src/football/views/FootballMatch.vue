@@ -39,7 +39,9 @@ const tab = computed<Tab>(() => {
   return asked in VIEWS ? asked : 'analysis'
 })
 const arg = computed(() => (route.params.arg ? String(route.params.arg) : undefined))
-const shownTab = computed<Tab>(() => (tab.value === 'calibrate' ? 'analysis' : tab.value === 'tag' ? 'players' : tab.value))
+const shownTab = computed<Tab>(() =>
+  tab.value === 'calibrate' ? 'analysis' : tab.value === 'tag' ? 'players' : tab.value,
+)
 
 const info = ref<MatchInfo | null>(null)
 const missing = ref('')
@@ -84,26 +86,41 @@ watch(state, (s, before) => {
   timer = window.setTimeout(load, s?.running ? 3000 : 10000) // something done in a tab shows here too
   if (!s?.running && before?.running) loadRates() // a job just ended: its times are in the report now
   const name = info.value?.name
-  document.title = s?.running && name ? `${Math.round((s.share ?? 0) * 100)} % · ${name} · NitoMatch` : name ? `${name} · NitoMatch` : 'NitoMatch'
+  document.title =
+    s?.running && name
+      ? `${Math.round((s.share ?? 0) * 100)} % · ${name} · NitoMatch`
+      : name
+        ? `${name} · NitoMatch`
+        : 'NitoMatch'
 })
 const to = (name: Tab) => ({ name: 'football-match', params: { id: match.value, tab: name } })
 const kicker = computed(() => {
   if (!state.value) return ''
   if (state.value.running) return t('football.header.running')
-  return state.value.next ? t('football.header.step', { n: state.value.count + 1, step: t(`football.steps.${state.value.next.id}`) }) : t('football.header.done')
+  return state.value.next
+    ? t('football.header.step', { n: state.value.count + 1, step: t(`football.steps.${state.value.next.id}`) })
+    : t('football.header.done')
 })
 const jobName = computed(() => {
   const kind = info.value?.job?.kind || ''
-  return ['analyse', 'names', 'answers', 'actions', 'minimap', 'cut', 'calibrate', 'motion'].includes(kind) ? t(`football.job.${kind}`) : t('football.job.other')
+  return ['analyse', 'names', 'answers', 'actions', 'minimap', 'cut', 'calibrate', 'motion'].includes(kind)
+    ? t(`football.job.${kind}`)
+    : t('football.job.other')
 })
 </script>
 
 <template>
   <main class="container fb" :class="{ wide: tab === 'video' }">
     <div v-if="missing" class="error-box">{{ missing }}</div>
-    <MatchHead :back="{ name: 'football-home' }" :back-label="t('football.back')" :kicker="kicker" :title="info?.name || match">
+    <MatchHead
+      :back="{ name: 'football-home' }"
+      :back-label="t('football.back')"
+      :kicker="kicker"
+      :title="info?.name || match"
+    >
       <template v-if="info" #sub>
-        {{ longDate(info.date) || t('football.noDate') }} · {{ t('football.nCameras', info.cameras.length) }}<template v-if="info.players"> · {{ t('football.nPlayers', info.players) }}</template>
+        {{ longDate(info.date) || t('football.noDate') }} · {{ t('football.nCameras', info.cameras.length)
+        }}<template v-if="info.players"> · {{ t('football.nPlayers', info.players) }}</template>
       </template>
       <!-- its room is kept when it is not shown: the title does not move when a step ends -->
       <RouterLink
@@ -120,11 +137,17 @@ const jobName = computed(() => {
       <li
         v-for="(s, k) in state.steps"
         :key="s.id"
-        :class="{ done: s.done, next: state.next?.id === s.id, here: s.tab === tab && (state.next?.id === s.id || (!state.next && s.id === 'results')) }"
+        :class="{
+          done: s.done,
+          next: state.next?.id === s.id,
+          here: s.tab === tab && (state.next?.id === s.id || (!state.next && s.id === 'results')),
+        }"
       >
         <RouterLink :to="to(s.tab)">
           <span class="mark" aria-hidden="true">{{ s.done ? '✓' : k + 1 }}</span>
-          <span>{{ t(`football.steps.${s.id}`) }}<small v-if="s.detail">&nbsp;{{ s.detail }}</small></span>
+          <span
+            >{{ t(`football.steps.${s.id}`) }}<small v-if="s.detail">&nbsp;{{ s.detail }}</small></span
+          >
         </RouterLink>
       </li>
     </ol>
@@ -133,14 +156,24 @@ const jobName = computed(() => {
       <div class="spread">
         <b>{{ t('football.header.jobRunning', { job: jobName, pct: Math.round((state.share ?? 0) * 100) }) }}</b>
         <small>
-          {{ left ? t(left.sure ? 'football.analysis.left' : 'football.analysis.leftAtLeast', { time: duration(left.seconds) }) : t('football.analysis.measuring') }}
+          {{
+            left
+              ? t(left.sure ? 'football.analysis.left' : 'football.analysis.leftAtLeast', {
+                  time: duration(left.seconds),
+                })
+              : t('football.analysis.measuring')
+          }}
           · {{ t('football.header.canClose') }}
         </small>
       </div>
       <div class="progress thin"><div :style="{ width: `${Math.round((state.share ?? 0) * 100)}%` }"></div></div>
     </RouterLink>
 
-    <MatchTabs :tabs="TABS.map((name) => ({ id: name, label: t(`football.tabs.${name}`), to: to(name) }))" :active="shownTab" :label="t('football.header.tabs')" />
+    <MatchTabs
+      :tabs="TABS.map((name) => ({ id: name, label: t(`football.tabs.${name}`), to: to(name) }))"
+      :active="shownTab"
+      :label="t('football.header.tabs')"
+    />
 
     <component :is="VIEWS[tab]" :key="match + tab" :match="match" :arg="arg" />
   </main>

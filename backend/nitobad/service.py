@@ -4,6 +4,7 @@ A server that keeps its own accounts and videos can use this app for what it com
 court, the players found on a frame, the HUD... It then speaks to it alone, with the shared
 token, and lends it its videos through links instead of uploading them (jobs.new_remote_job).
 Without the token, the app is the usual local one and none of this applies."""
+
 from __future__ import annotations
 
 import hmac

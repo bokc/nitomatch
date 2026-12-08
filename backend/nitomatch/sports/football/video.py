@@ -1,5 +1,5 @@
-"""Thin wrappers around ffmpeg / ffprobe (on the PATH; for ffmpeg, the copy of the `imageio-ffmpeg` package works too).
-"""
+"""Thin wrappers around ffmpeg / ffprobe (on the PATH; for ffmpeg, the copy of the `imageio-ffmpeg` package works too)."""
+
 import json
 import shutil
 import subprocess
@@ -15,6 +15,7 @@ def ffmpeg_exe() -> str | None:
         return found
     try:
         import imageio_ffmpeg
+
         return imageio_ffmpeg.get_ffmpeg_exe()
     except (ImportError, RuntimeError):
         return None
@@ -33,6 +34,7 @@ class VideoOut:
 
     def __init__(self, path: Path, fps: float, size: tuple[int, int]):
         import cv2
+
         self.path, self.size = Path(path), size
         self.path.parent.mkdir(parents=True, exist_ok=True)
         # written as <name>.part.mp4, renamed by close(): a stopped run leaves no broken video
@@ -42,9 +44,35 @@ class VideoOut:
         if ffmpeg:
             w, h = size
             self.process = subprocess.Popen(
-                [ffmpeg, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps),
-                 "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-                 "-movflags", "+faststart", str(self.part)], stdin=subprocess.PIPE)
+                [
+                    ffmpeg,
+                    "-y",
+                    "-v",
+                    "error",
+                    "-f",
+                    "rawvideo",
+                    "-pix_fmt",
+                    "bgr24",
+                    "-s",
+                    f"{w}x{h}",
+                    "-r",
+                    str(fps),
+                    "-i",
+                    "-",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "23",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-movflags",
+                    "+faststart",
+                    str(self.part),
+                ],
+                stdin=subprocess.PIPE,
+            )
         else:
             self.writer = cv2.VideoWriter(str(self.part), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
 
@@ -99,8 +127,12 @@ def parse_probe(info: dict) -> dict:
 
 def probe(src: Path) -> dict:
     """Duration (s), fps, size, codec, bitrate and audio presence of a video file."""
-    out = subprocess.run([_need("ffprobe"), "-v", "error", "-show_streams", "-show_format", "-of", "json",
-                          str(src)], check=True, capture_output=True, text=True).stdout
+    out = subprocess.run(
+        [_need("ffprobe"), "-v", "error", "-show_streams", "-show_format", "-of", "json", str(src)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
     return parse_probe(json.loads(out))
 
 
@@ -111,6 +143,7 @@ def probe_any(src: Path) -> dict:
         return probe(src)
     except (SystemExit, OSError, subprocess.CalledProcessError, ValueError):
         import cv2
+
         capture = cv2.VideoCapture(str(src))
         if not capture.isOpened():
             raise ValueError(f"cannot read {src.name}") from None
@@ -120,25 +153,35 @@ def probe_any(src: Path) -> dict:
         capture.release()
         duration = frames / fps if fps else 0.0
         size = src.stat().st_size
-        return {"duration": duration, "fps": fps, "avg_fps": fps, "width": width, "height": height, "codec": None,
-                "bitrate": int(size * 8 / duration) if duration else 0, "size_bytes": size, "has_audio": None,
-                "rotation": 0}
+        return {
+            "duration": duration,
+            "fps": fps,
+            "avg_fps": fps,
+            "width": width,
+            "height": height,
+            "codec": None,
+            "bitrate": int(size * 8 / duration) if duration else 0,
+            "size_bytes": size,
+            "has_audio": None,
+            "rotation": 0,
+        }
 
 
 VIDEO_SUFFIXES = (".mp4", ".mov", ".m4v", ".mkv", ".avi", ".mts")
-AUDIO_KBPS = 96       # the sound of a working copy (mono: it only lines the cameras up)
-SIZE_MARGIN = 0.985   # a file asked at a given size is aimed a little under: the container weighs something too
+AUDIO_KBPS = 96  # the sound of a working copy (mono: it only lines the cameras up)
+SIZE_MARGIN = 0.985  # a file asked at a given size is aimed a little under: the container weighs something too
 
 
 def pieces(sources) -> list[Path]:
     """The videos of one recording, in order. An action camera cuts a long recording into chapters of 4 GB
     (GH010005, GH020005... or DJI_0938_001, _002...): a folder stands for the videos in it, sorted by name."""
     out = []
-    for source in ([sources] if isinstance(sources, (str, Path)) else sources):
+    for source in [sources] if isinstance(sources, (str, Path)) else sources:
         source = Path(source)
         if source.is_dir():
-            found = sorted((p for p in source.iterdir() if p.suffix.lower() in VIDEO_SUFFIXES),
-                           key=lambda p: p.name.lower())
+            found = sorted(
+                (p for p in source.iterdir() if p.suffix.lower() in VIDEO_SUFFIXES), key=lambda p: p.name.lower()
+            )
             if not found:
                 raise ValueError(f"no video in {source}")
             out += found
@@ -170,9 +213,23 @@ def video_kbps(size_gb: float, seconds: float, audio_kbps: float = AUDIO_KBPS) -
 def picture_seconds(src: Path) -> float | None:
     """How long the picture of a video lasts (frames / frame rate), None when ffprobe cannot count them."""
     try:
-        out = subprocess.run([_need("ffprobe"), "-v", "error", "-select_streams", "v:0", "-show_entries",
-                              "stream=nb_frames,r_frame_rate", "-of", "json", str(src)],
-                             check=True, capture_output=True, text=True).stdout
+        out = subprocess.run(
+            [
+                _need("ffprobe"),
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=nb_frames,r_frame_rate",
+                "-of",
+                "json",
+                str(src),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
         stream = json.loads(out)["streams"][0]
         frames, rate = int(stream["nb_frames"]), _rate(stream.get("r_frame_rate"))
         return frames / rate if frames and rate else None
@@ -183,16 +240,43 @@ def picture_seconds(src: Path) -> float | None:
 def cut(src: Path, dst: Path, start: float, duration: float) -> Path:
     """Extracts a clip without re-encoding (cuts on the nearest keyframe, good enough for tests)."""
     dst.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([_need("ffmpeg"), "-y", "-v", "error", "-ss", str(start), "-i", str(src),
-                    "-t", str(duration), "-c", "copy", str(dst)], check=True)
+    subprocess.run(
+        [
+            _need("ffmpeg"),
+            "-y",
+            "-v",
+            "error",
+            "-ss",
+            str(start),
+            "-i",
+            str(src),
+            "-t",
+            str(duration),
+            "-c",
+            "copy",
+            str(dst),
+        ],
+        check=True,
+    )
     return dst
 
 
-def prepare_command(src: Path, dst: Path, height: int | None = 1080, fps: float | None = None, crf: int = 20,
-                    audio: bool = True, gpu: bool = False, start: float | None = None,
-                    duration: float | None = None, keyint: int | None = None,
-                    ffmpeg: str = "ffmpeg", joined: bool = False, kbps: int | None = None,
-                    encoder: str | None = None) -> list[str]:
+def prepare_command(
+    src: Path,
+    dst: Path,
+    height: int | None = 1080,
+    fps: float | None = None,
+    crf: int = 20,
+    audio: bool = True,
+    gpu: bool = False,
+    start: float | None = None,
+    duration: float | None = None,
+    keyint: int | None = None,
+    ffmpeg: str = "ffmpeg",
+    joined: bool = False,
+    kbps: int | None = None,
+    encoder: str | None = None,
+) -> list[str]:
     """ffmpeg command for a working copy: H.264, constant frame rate, a keyframe every second (fast seeking),
     never upscaled. The original stays untouched: calibrations are made on the working copy.
     keyint = frames between keyframes (default: one second at the output frame rate).
@@ -225,10 +309,21 @@ def prepare_command(src: Path, dst: Path, height: int | None = 1080, fps: float 
         if hardware:
             cmd += ["-c:v", hardware, "-b:v", f"{kbps}k", "-maxrate", f"{2 * kbps}k", "-bufsize", f"{4 * kbps}k"]
         else:
-            cmd += ["-c:v", "libx264", "-preset", "slow", "-b:v", f"{kbps}k", "-keyint_min", str(gop),
-                    "-sc_threshold", "0"]
+            cmd += [
+                "-c:v",
+                "libx264",
+                "-preset",
+                "slow",
+                "-b:v",
+                f"{kbps}k",
+                "-keyint_min",
+                str(gop),
+                "-sc_threshold",
+                "0",
+            ]
     elif hardware:
-        from nitobad.encoders import quality_args   # the same picture quality as libx264 at this CRF
+        from nitobad.encoders import quality_args  # the same picture quality as libx264 at this CRF
+
         cmd += quality_args(hardware, crf)
     else:
         cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf)]
@@ -243,6 +338,7 @@ def hardware_encoder(ffmpeg: str) -> str:
     of video, see nitobad.encoders), else libx264. NITOMATCH_ENCODER forces one."""
     from nitobad import encoders
     from nitobad.config import settings
+
     try:
         return encoders.pick(ffmpeg, settings.encoder)
     except RuntimeError:
@@ -255,6 +351,7 @@ def frame_rate(src: Path) -> float:
         return probe(src)["fps"] or 30.0
     except (SystemExit, subprocess.CalledProcessError, ValueError):
         import cv2
+
         capture = cv2.VideoCapture(str(src))
         fps = capture.get(cv2.CAP_PROP_FPS)
         capture.release()
@@ -282,8 +379,11 @@ def prepare(src, dst: Path, size_gb: float | None = None, **options) -> Path:
         seconds = sum(probe(p)["duration"] for p in sources) - (options.get("start") or 0.0)
         seconds = min(seconds, options.get("duration") or seconds)
         options["kbps"] = video_kbps(size_gb, seconds, AUDIO_KBPS if options.get("audio", True) else 0)
-        print(f"  {len(sources)} piece(s), {seconds / 60:.1f} min: {options['kbps']} kbit/s of picture for "
-              f"{size_gb:g} GB", flush=True)
+        print(
+            f"  {len(sources)} piece(s), {seconds / 60:.1f} min: {options['kbps']} kbit/s of picture for "
+            f"{size_gb:g} GB",
+            flush=True,
+        )
     try:
         try:
             subprocess.run(prepare_command(source, part, ffmpeg=ffmpeg, **options), check=True)
@@ -291,8 +391,11 @@ def prepare(src, dst: Path, size_gb: float | None = None, **options) -> Path:
             if not options.get("gpu"):
                 raise
             # e.g. "Driver does not support the required API version": a recent ffmpeg wants a recent driver
-            print("  the graphics card's encoder refused (driver older than this ffmpeg wants?): encoding on the "
-                  "processor", flush=True)
+            print(
+                "  the graphics card's encoder refused (driver older than this ffmpeg wants?): encoding on the "
+                "processor",
+                flush=True,
+            )
             subprocess.run(prepare_command(source, part, ffmpeg=ffmpeg, **{**options, "gpu": False}), check=True)
     finally:
         if listing:

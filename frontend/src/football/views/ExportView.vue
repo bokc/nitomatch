@@ -10,7 +10,19 @@ import { api, type PlayerStats, type ReportTemplate, type Results } from '../lib
 import { download, downloadJson } from '../../lib/exporting'
 import { METRICS, derived, longDate, metricLabel } from '../lib/format'
 import { shortLabels } from '../lib/pitch'
-import { FORMATS, SECTIONS, TEMPLATES, printHtml, reportCsv, reportHtml, reportImages, reportJson, slug, templateLabel, type Template } from '../lib/report'
+import {
+  FORMATS,
+  SECTIONS,
+  TEMPLATES,
+  printHtml,
+  reportCsv,
+  reportHtml,
+  reportImages,
+  reportJson,
+  slug,
+  templateLabel,
+  type Template,
+} from '../lib/report'
 
 const props = defineProps<{ match: string }>()
 const { t } = useI18n()
@@ -41,7 +53,12 @@ onMounted(async () => {
     for (const p of found.match.players) p.stats = derived(p.stats)
     data.value = found
     title.value = found.name || props.match
-    subtitle.value = [longDate(found.date || found.match.match.date), t('football.nPlayers', found.match.players.length)].filter(Boolean).join(' · ')
+    subtitle.value = [
+      longDate(found.date || found.match.match.date),
+      t('football.nPlayers', found.match.players.length),
+    ]
+      .filter(Boolean)
+      .join(' · ')
     try {
       // the last choices for this match, on this browser
       const last = JSON.parse(localStorage.getItem(KEY) || 'null') as Record<string, unknown> | null
@@ -76,11 +93,14 @@ watch(
 const teams = computed(() => data.value?.teams || [])
 const all = computed(() => data.value?.match.players || [])
 const short = computed(() => shortLabels(Object.fromEntries(all.value.map((p) => [p.id, p]))))
-const label = (p: { id: string; name?: string | null } | undefined) => p?.name || (p ? short.value[p.id] : '') || p?.id || '?'
+const label = (p: { id: string; name?: string | null } | undefined) =>
+  p?.name || (p ? short.value[p.id] : '') || p?.id || '?'
 const teamName = (id: string | null | undefined) => teams.value.find((x) => x.id === id)?.name || t('football.noTeam')
 const ballDone = computed(() => all.value.some((p) => p.stats.passes != null))
 const players = computed<PlayerStats[]>(() =>
-  all.value.filter((p) => who.value === 'all' || (who.value === 'pick' ? picked.value.includes(p.id) : p.team === who.value)),
+  all.value.filter(
+    (p) => who.value === 'all' || (who.value === 'pick' ? picked.value.includes(p.id) : p.team === who.value),
+  ),
 )
 const ordered = computed(() => SECTIONS.map((s) => s.id).filter((id) => sections.value.includes(id)))
 const models = computed<Template[]>(() => [...TEMPLATES, ...saved.value])
@@ -140,7 +160,10 @@ function startNaming() {
 
 async function run() {
   if (!data.value) return
-  if (!players.value.length && sections.value.some((s) => ['ranking', 'zones', 'heatmaps', 'cards', 'table'].includes(s))) {
+  if (
+    !players.value.length &&
+    sections.value.some((s) => ['ranking', 'zones', 'heatmaps', 'cards', 'table'].includes(s))
+  ) {
     said.value = t('football.exporter.pickPlayer')
     return
   }
@@ -158,7 +181,15 @@ async function run() {
     } else if (format.value === 'images') {
       download(await reportImages(root, preview.value?.cards || []), `${name}-images.zip`)
     } else if (format.value === 'json') {
-      downloadJson(reportJson(data.value.match, { players: players.value, sections: ordered.value, title: title.value, template: template.value }), `${name}.json`)
+      downloadJson(
+        reportJson(data.value.match, {
+          players: players.value,
+          sections: ordered.value,
+          title: title.value,
+          template: template.value,
+        }),
+        `${name}.json`,
+      )
     } else if (format.value === 'csv') {
       download(
         await reportCsv({
@@ -178,7 +209,9 @@ async function run() {
     busy.value = false
   }
 }
-const formatLabel = computed(() => (FORMATS.includes(format.value as never) ? t(`football.report.format.${format.value}.label`) : ''))
+const formatLabel = computed(() =>
+  FORMATS.includes(format.value as never) ? t(`football.report.format.${format.value}.label`) : '',
+)
 </script>
 
 <template>
@@ -196,11 +229,22 @@ const formatLabel = computed(() => (FORMATS.includes(format.value as never) ? t(
           <h3>1. {{ t('football.exporter.template') }}</h3>
           <div class="models">
             <div v-for="m in models" :key="m.name" class="model">
-              <button class="btn sm" :class="{ primary: template === m.name }" @click="use(m)">{{ templateLabel(m) }}</button>
-              <button v-if="!m.builtin" class="btn ghost sm x" :aria-label="t('football.exporter.deleteTemplate', { name: m.name })" @click="removeModel(m.name)">✕</button>
+              <button class="btn sm" :class="{ primary: template === m.name }" @click="use(m)">
+                {{ templateLabel(m) }}
+              </button>
+              <button
+                v-if="!m.builtin"
+                class="btn ghost sm x"
+                :aria-label="t('football.exporter.deleteTemplate', { name: m.name })"
+                @click="removeModel(m.name)"
+              >
+                ✕
+              </button>
             </div>
           </div>
-          <small v-if="changed && current" class="muted">{{ t('football.exporter.changed', { name: templateLabel(current) }) }}</small>
+          <small v-if="changed && current" class="muted">{{
+            t('football.exporter.changed', { name: templateLabel(current) })
+          }}</small>
         </section>
 
         <section class="panel">
@@ -209,13 +253,23 @@ const formatLabel = computed(() => (FORMATS.includes(format.value as never) ? t(
             <input type="checkbox" :checked="sections.includes(s.id)" @change="sections = flip(sections, s.id)" />
             <span class="stack tight">
               <b>{{ t(`football.report.section.${s.id}.label`) }}</b>
-              <small>{{ s.ball && !ballDone ? t('football.exporter.notComputed') : t(`football.report.section.${s.id}.text`) }}</small>
+              <small>{{
+                s.ball && !ballDone ? t('football.exporter.notComputed') : t(`football.report.section.${s.id}.text`)
+              }}</small>
             </span>
           </label>
           <div v-if="sections.includes('ranking')" class="stack tight">
-            <small><b>{{ t('football.exporter.rankings') }}</b></small>
+            <small
+              ><b>{{ t('football.exporter.rankings') }}</b></small
+            >
             <div class="row">
-              <button v-for="m in METRICS.filter((x) => ballDone || !x.ball)" :key="m.key" class="btn sm" :class="{ primary: metrics.includes(m.key) }" @click="metrics = flip(metrics, m.key)">
+              <button
+                v-for="m in METRICS.filter((x) => ballDone || !x.ball)"
+                :key="m.key"
+                class="btn sm"
+                :class="{ primary: metrics.includes(m.key) }"
+                @click="metrics = flip(metrics, m.key)"
+              >
                 {{ metricLabel(m.key) }}
               </button>
             </div>
@@ -226,12 +280,22 @@ const formatLabel = computed(() => (FORMATS.includes(format.value as never) ? t(
           <h3>3. {{ t('football.exporter.players') }}</h3>
           <div class="seg sm" role="group" :aria-label="t('football.exporter.players')">
             <button :class="{ on: who === 'all' }" @click="who = 'all'">{{ t('football.all') }}</button>
-            <button v-for="x in teams" :key="x.id" :class="{ on: who === x.id }" @click="who = x.id">{{ x.name }}</button>
+            <button v-for="x in teams" :key="x.id" :class="{ on: who === x.id }" @click="who = x.id">
+              {{ x.name }}
+            </button>
             <button :class="{ on: who === 'pick' }" @click="choosePick">{{ t('football.exporter.pick') }}</button>
           </div>
           <div v-if="who === 'pick'" class="stack tight">
             <div class="row">
-              <button v-for="p in all" :key="p.id" class="btn sm" :class="{ primary: picked.includes(p.id) }" @click="picked = flip(picked, p.id)">{{ label(p) }}</button>
+              <button
+                v-for="p in all"
+                :key="p.id"
+                class="btn sm"
+                :class="{ primary: picked.includes(p.id) }"
+                @click="picked = flip(picked, p.id)"
+              >
+                {{ label(p) }}
+              </button>
             </div>
             <div class="row">
               <button class="btn ghost sm" @click="pickAll(true)">{{ t('football.all') }}</button>
@@ -243,7 +307,9 @@ const formatLabel = computed(() => (FORMATS.includes(format.value as never) ? t(
 
         <section class="panel">
           <h3>4. {{ t('football.exporter.titleStep') }}</h3>
-          <label class="field">{{ t('football.exporter.titleField') }}<input v-model="title" type="text" maxlength="80" /></label>
+          <label class="field"
+            >{{ t('football.exporter.titleField') }}<input v-model="title" type="text" maxlength="80"
+          /></label>
           <label class="field">
             {{ t('football.exporter.subtitle') }}
             <input v-model="subtitle" type="text" maxlength="120" :placeholder="t('football.exporter.subtitleHelp')" />
@@ -255,7 +321,9 @@ const formatLabel = computed(() => (FORMATS.includes(format.value as never) ? t(
           <label v-for="f in FORMATS" :key="f" class="option">
             <input v-model="format" type="radio" name="format" :value="f" />
             <span class="stack tight">
-              <b>{{ t(`football.report.format.${f}.label`) }}</b><small>{{ t(`football.report.format.${f}.text`) }}</small>
+              <b>{{ t(`football.report.format.${f}.label`) }}</b><small>{{
+                t(`football.report.format.${f}.text`)
+              }}</small>
             </span>
           </label>
           <button class="btn primary big" :disabled="busy" @click="run">
@@ -263,7 +331,14 @@ const formatLabel = computed(() => (FORMATS.includes(format.value as never) ? t(
           </button>
           <p v-if="said" class="notice">{{ said }}</p>
           <div v-if="naming" class="row">
-            <input v-model="newName" type="text" maxlength="60" :placeholder="t('football.exporter.templateName')" :aria-label="t('football.exporter.templateName')" @keyup.enter="saveModel" />
+            <input
+              v-model="newName"
+              type="text"
+              maxlength="60"
+              :placeholder="t('football.exporter.templateName')"
+              :aria-label="t('football.exporter.templateName')"
+              @keyup.enter="saveModel"
+            />
             <button class="btn sm" :disabled="!newName.trim()" @click="saveModel">{{ t('football.save') }}</button>
           </div>
           <button v-else class="btn ghost sm" @click="startNaming">{{ t('football.exporter.saveTemplate') }}</button>
@@ -271,7 +346,15 @@ const formatLabel = computed(() => (FORMATS.includes(format.value as never) ? t(
       </aside>
 
       <section class="paper" :aria-label="t('football.exporter.preview')">
-        <ReportPreview ref="preview" :data="data" :sections="ordered" :players="players" :title="title" :subtitle="subtitle" :metrics="metrics" />
+        <ReportPreview
+          ref="preview"
+          :data="data"
+          :sections="ordered"
+          :players="players"
+          :title="title"
+          :subtitle="subtitle"
+          :metrics="metrics"
+        />
       </section>
     </div>
   </div>

@@ -50,7 +50,12 @@ function arrow(ctx: CanvasRenderingContext2D, [ax, ay]: [number, number], [bx, b
 
 function draw() {
   if (!canvas.value || !props.pitch) return
-  const v = topView({ length: props.pitch.length_m, width: props.pitch.width_m, goal: props.pitch.goal_width_m, widthPx: props.width })
+  const v = topView({
+    length: props.pitch.length_m,
+    width: props.pitch.width_m,
+    goal: props.pitch.goal_width_m,
+    widthPx: props.width,
+  })
   view = v
   const c = canvas.value
   c.width = v.width
@@ -111,7 +116,11 @@ function move(e: MouseEvent) {
   }
   const from = near.player ? props.label(near.player) : t('football.actionText.unknown')
   const how = near.success && near.to ? `→ ${props.label(near.to)}` : t('football.passmap.missedShort')
-  tip.value = { x: e.clientX + 12, y: e.clientY + 12, text: `${clock(near.t)} · ${from} ${how}\n${t('football.clickForVideo')}` }
+  tip.value = {
+    x: e.clientX + 12,
+    y: e.clientY + 12,
+    text: `${clock(near.t)} · ${from} ${how}\n${t('football.clickForVideo')}`,
+  }
 }
 </script>
 
@@ -130,7 +139,9 @@ function move(e: MouseEvent) {
       <span><i class="line"></i> {{ t('football.passmap.completed') }}</span>
       <span><i class="line dashed"></i> {{ t('football.passmap.missed') }}</span>
     </div>
-    <div v-if="tip" class="tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px', whiteSpace: 'pre-line' }">{{ tip.text }}</div>
+    <div v-if="tip" class="tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px', whiteSpace: 'pre-line' }">
+      {{ tip.text }}
+    </div>
   </div>
 </template>
 

@@ -7,7 +7,12 @@ import ReviewRow from '../../components/match/ReviewRow.vue'
 import { describe, ICON, whyNot, type CorrectionState } from '../lib/corrections'
 import { clock } from '../lib/format'
 
-const props = defineProps<{ corrections: CorrectionState[]; teams: { id: string; name: string | null }[]; busy?: boolean; fill?: boolean }>()
+const props = defineProps<{
+  corrections: CorrectionState[]
+  teams: { id: string; name: string | null }[]
+  busy?: boolean
+  fill?: boolean
+}>()
 const emit = defineEmits<{ seek: [t: number]; remove: [index: number] }>()
 const { t } = useI18n()
 const teamName = (id: string | null | undefined) => props.teams.find((x) => x.id === id)?.name || id || ''
@@ -29,7 +34,16 @@ const title = (c: CorrectionState) => (c.state === 'failed' ? whyNot(c, t) : t(`
       {{ describe(c, t, teamName) }}
       <small v-if="c.state === 'failed'" class="why"> · {{ whyNot(c, t) }}</small>
       <template #after>
-        <button type="button" class="drop" :disabled="busy" :title="t('review.undo')" :aria-label="t('review.undo')" @click="emit('remove', i)">✕</button>
+        <button
+          type="button"
+          class="drop"
+          :disabled="busy"
+          :title="t('review.undo')"
+          :aria-label="t('review.undo')"
+          @click="emit('remove', i)"
+        >
+          ✕
+        </button>
       </template>
     </ReviewRow>
     <li v-if="!corrections.length" class="muted empty">{{ t('football.fix.none') }}</li>

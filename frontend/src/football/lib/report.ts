@@ -45,18 +45,51 @@ export interface Template {
 
 /** ready-made templates; the owner's own ones are kept by the server (data/football/export-templates.json) */
 export const TEMPLATES: Template[] = [
-  { name: 'full', builtin: true, format: 'html',
-    sections: ['header', 'summary', 'timeline', 'goals', 'teams', 'ranking', 'zones', 'passmap', 'heatmaps', 'table', 'method'],
-    metrics: ['distance_m', 'top_speed_kmh', 'passes_completed', 'shots'] },
-  { name: 'share', builtin: true, format: 'images', sections: ['header', 'summary', 'goals', 'teams', 'cards'], metrics: ['distance_m'] },
-  { name: 'players', builtin: true, format: 'images', sections: ['header', 'cards', 'heatmaps', 'table'], metrics: ['distance_m'] },
-  { name: 'coach', builtin: true, format: 'pdf',
+  {
+    name: 'full',
+    builtin: true,
+    format: 'html',
+    sections: [
+      'header',
+      'summary',
+      'timeline',
+      'goals',
+      'teams',
+      'ranking',
+      'zones',
+      'passmap',
+      'heatmaps',
+      'table',
+      'method',
+    ],
+    metrics: ['distance_m', 'top_speed_kmh', 'passes_completed', 'shots'],
+  },
+  {
+    name: 'share',
+    builtin: true,
+    format: 'images',
+    sections: ['header', 'summary', 'goals', 'teams', 'cards'],
+    metrics: ['distance_m'],
+  },
+  {
+    name: 'players',
+    builtin: true,
+    format: 'images',
+    sections: ['header', 'cards', 'heatmaps', 'table'],
+    metrics: ['distance_m'],
+  },
+  {
+    name: 'coach',
+    builtin: true,
+    format: 'pdf',
     sections: ['header', 'summary', 'timeline', 'passmap', 'zones', 'ranking', 'heatmaps', 'table', 'actions'],
-    metrics: ['passes_completed', 'interceptions', 'distance_m', 'high_intensity_distance_m'] },
+    metrics: ['passes_completed', 'interceptions', 'distance_m', 'high_intensity_distance_m'],
+  },
   { name: 'data', builtin: true, format: 'json', sections: ['header', 'table', 'actions', 'method'], metrics: [] },
 ]
 
-export const templateLabel = (tpl: Template): string => (tpl.builtin ? t(`football.report.template.${tpl.name}`) : tpl.name)
+export const templateLabel = (tpl: Template): string =>
+  tpl.builtin ? t(`football.report.template.${tpl.name}`) : tpl.name
 
 /** the report's look, for the preview and the files: one source */
 export const REPORT_CSS = `
@@ -195,7 +228,10 @@ async function elementPng(element: HTMLElement, width: number): Promise<Blob> {
  * images: one per section (as drawn), and each player card in full size; a chart alone when a section cannot be
  * drawn whole (an older browser)
  */
-export async function reportImages(root: HTMLElement, cards: { name: string; canvas: HTMLCanvasElement }[] = []): Promise<Blob> {
+export async function reportImages(
+  root: HTMLElement,
+  cards: { name: string; canvas: HTMLCanvasElement }[] = [],
+): Promise<Blob> {
   const files: ZipEntry[] = []
   const sections = [...root.querySelectorAll<HTMLElement>('[data-section]')]
   for (const [k, section] of sections.entries()) {
@@ -204,11 +240,17 @@ export async function reportImages(root: HTMLElement, cards: { name: string; can
       files.push({ name: `${name}.png`, data: await elementPng(section, 900) })
     } catch {
       let n = 0
-      for (const svg of section.querySelectorAll('svg')) files.push({ name: `${name}-${++n}.png`, data: await svgToBlob(svg, '#ffffff') })
-      for (const canvas of section.querySelectorAll('canvas')) files.push({ name: `${name}-${++n}.png`, data: await canvasToBlob(canvas) })
+      for (const svg of section.querySelectorAll('svg'))
+        files.push({ name: `${name}-${++n}.png`, data: await svgToBlob(svg, '#ffffff') })
+      for (const canvas of section.querySelectorAll('canvas'))
+        files.push({ name: `${name}-${++n}.png`, data: await canvasToBlob(canvas) })
     }
   }
-  for (const card of cards) files.push({ name: `${t('football.report.file.card')}-${slug(card.name)}.png`, data: await canvasToBlob(card.canvas) })
+  for (const card of cards)
+    files.push({
+      name: `${t('football.report.file.card')}-${slug(card.name)}.png`,
+      data: await canvasToBlob(card.canvas),
+    })
   return zip(files)
 }
 
@@ -246,15 +288,46 @@ export function reportCsv({
   const no = t('football.report.csv.no')
   const head = (key: string) => t(`football.report.csv.${key}`)
   const people = csv([
-    [head('player'), head('team'), head('goalkeeper'), ...metrics.map((m) => (m.unit ? `${metricLabel(m.key)} (${m.unit})` : metricLabel(m.key)))],
-    ...players.map((p) => [label(p), teamName(p.team), p.role === 'goalkeeper' ? yes : '', ...metrics.map((m) => p.stats[m.key])]),
+    [
+      head('player'),
+      head('team'),
+      head('goalkeeper'),
+      ...metrics.map((m) => (m.unit ? `${metricLabel(m.key)} (${m.unit})` : metricLabel(m.key))),
+    ],
+    ...players.map((p) => [
+      label(p),
+      teamName(p.team),
+      p.role === 'goalkeeper' ? yes : '',
+      ...metrics.map((m) => p.stats[m.key]),
+    ]),
   ])
   const flag = (v: boolean | undefined) => (v == null ? '' : v ? yes : no)
   const actions = csv([
-    [head('time'), head('seconds'), head('action'), head('team'), head('player'), head('to'), head('success'), head('onTarget'), head('ownGoal'), 'x (m)', 'y (m)'],
+    [
+      head('time'),
+      head('seconds'),
+      head('action'),
+      head('team'),
+      head('player'),
+      head('to'),
+      head('success'),
+      head('onTarget'),
+      head('ownGoal'),
+      'x (m)',
+      'y (m)',
+    ],
     ...events.map((e) => [
-      clock(e.t), e.t, t(`football.action.${e.type}`), teamName(e.team), e.player ? label({ id: e.player }) : '',
-      e.to ? label({ id: e.to }) : '', flag(e.success), flag(e.on_target), e.own_goal ? yes : '', e.x_m, e.y_m,
+      clock(e.t),
+      e.t,
+      t(`football.action.${e.type}`),
+      teamName(e.team),
+      e.player ? label({ id: e.player }) : '',
+      e.to ? label({ id: e.to }) : '',
+      flag(e.success),
+      flag(e.on_target),
+      e.own_goal ? yes : '',
+      e.x_m,
+      e.y_m,
     ]),
   ])
   return zip([
@@ -269,7 +342,12 @@ export function reportCsv({
  */
 export function reportJson(
   document: MatchDocument,
-  { players, sections, title, template }: { players: PlayerStats[]; sections: string[]; title: string; template: string },
+  {
+    players,
+    sections,
+    title,
+    template,
+  }: { players: PlayerStats[]; sections: string[]; title: string; template: string },
 ) {
   const ids = new Set(players.map((p) => p.id))
   return {
@@ -280,5 +358,6 @@ export function reportJson(
   }
 }
 
-export const kpi = (v: number | null | undefined, unit = '', digits = 0): string => (v == null ? '–' : `${num(v, digits)}${unit}`)
+export const kpi = (v: number | null | undefined, unit = '', digits = 0): string =>
+  v == null ? '–' : `${num(v, digits)}${unit}`
 export { withUnit }

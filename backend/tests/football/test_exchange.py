@@ -1,4 +1,5 @@
 """A match carried from one computer to another: bundles written, read and imported, on synthetic data."""
+
 import json
 import zipfile
 
@@ -28,12 +29,25 @@ def test_the_preparation_goes_to_another_computer(tmp_path):
     assert info["kind"] == "setup" and info["id"] == "m1" and info["videos"][0]["name"] == "a.avi"
     names = zipfile.ZipFile(bundle).namelist()
     assert "match/match.yaml" in names and "match/calib/cam1.json" in names
-    assert not [n for n in names if n.startswith("run/")]      # nothing of the analysis
-    assert not [n for n in names if n.endswith(".avi")]        # never a video
+    assert not [n for n in names if n.startswith("run/")]  # nothing of the analysis
+    assert not [n for n in names if n.endswith(".avi")]  # never a video
     seen = football.inspect(there, bundle)
-    assert seen == {"id": "m1", "name": "Essai", "kind": "setup", "made": info["made"], "exists": False,
-                    "videos": [{"camera": "cam1", "role": "file", "name": "a.avi", "size_bytes": seen["videos"][0]["size_bytes"],
-                                "found": True}]}
+    assert seen == {
+        "id": "m1",
+        "name": "Essai",
+        "kind": "setup",
+        "made": info["made"],
+        "exists": False,
+        "videos": [
+            {
+                "camera": "cam1",
+                "role": "file",
+                "name": "a.avi",
+                "size_bytes": seen["videos"][0]["size_bytes"],
+                "found": True,
+            }
+        ],
+    }
     done = football.import_match(there, bundle)
     assert done["id"] == "m1" and done["videos"] == [{"camera": "cam1", "name": "a.avi", "found": True}]
     config = load(tmp_path / "there" / "matches" / "m1" / "match.yaml")
@@ -53,12 +67,12 @@ def test_the_analysis_comes_back_and_takes_the_place_of_the_preparation(tmp_path
         names = zipfile.ZipFile(bundle).namelist()
         assert "run/match.json" in names and "run/positions.csv" in names
         assert ("run/cam1/tracks.csv" in names) is per_camera
-    with pytest.raises(FileExistsError):   # the match is already there: the interface asks what to do
+    with pytest.raises(FileExistsError):  # the match is already there: the interface asks what to do
         football.import_match(there, bundle)
     done = football.import_match(there, bundle, "replace")
     assert done["id"] == "m1" and done["aside"]
     assert there.match_info("m1")["results"] and there.match_info("m1")["fused"]
-    assert (tmp_path / "there" / "replaced" / done["aside"] / "match" / "match.yaml").exists()   # nothing deleted
+    assert (tmp_path / "there" / "replaced" / done["aside"] / "match" / "match.yaml").exists()  # nothing deleted
     copy = football.import_match(there, bundle, "copy")
     assert copy["id"] == "m1-2" and there.match_info("m1-2")["results"]
 
@@ -67,19 +81,26 @@ def test_an_imported_match_has_nothing_to_redo(tmp_path):
     """A step is to do again when what it comes from is newer than its result: files unpacked on another computer
     keep the dates they had, the match file too (it is written again on the way)."""
     import os
+
     here, there = two_computers(tmp_path)
     run = tmp_path / "here" / "runs" / "m1"
     (run / "match.json").write_text("{}", encoding="utf-8")
-    for age, path in enumerate([run / "match.json", run / "positions.csv", tmp_path / "here" / "matches" / "m1" / "match.yaml"]):
-        os.utime(path, (1_700_000_000 - 100 * age, 1_700_000_000 - 100 * age))   # the match file is the oldest
+    for age, path in enumerate(
+        [run / "match.json", run / "positions.csv", tmp_path / "here" / "matches" / "m1" / "match.yaml"]
+    ):
+        os.utime(path, (1_700_000_000 - 100 * age, 1_700_000_000 - 100 * age))  # the match file is the oldest
     # the video was copied there after the analysis: newer than the results, and still the same video
     os.utime(tmp_path / "there" / "videos" / "a.avi", None)
     football.import_match(there, football.export_match(here, "m1", "analysis"))
     got = tmp_path / "there"
     assert abs((got / "runs" / "m1" / "positions.csv").stat().st_mtime - (1_700_000_000 - 100)) <= 2
-    assert (got / "matches" / "m1" / "match.yaml").stat().st_mtime < (got / "runs" / "m1" / "positions.csv").stat().st_mtime
+    assert (got / "matches" / "m1" / "match.yaml").stat().st_mtime < (
+        got / "runs" / "m1" / "positions.csv"
+    ).stat().st_mtime
     # every step is in the state it was in on the computer the match comes from
-    assert {s["key"]: s["state"] for s in there.stages_view("m1")} == {s["key"]: s["state"] for s in here.stages_view("m1")}
+    assert {s["key"]: s["state"] for s in there.stages_view("m1")} == {
+        s["key"]: s["state"] for s in here.stages_view("m1")
+    }
 
 
 def test_a_match_without_results_only_exports_its_preparation(tmp_path):
@@ -132,6 +153,7 @@ def test_the_routes_export_and_import(tmp_path):
     from fastapi.testclient import TestClient
 
     from nitomatch.sports.football.api import build_router
+
     here, there = two_computers(tmp_path)
     one, other = FastAPI(), FastAPI()
     one.include_router(build_router(here))
@@ -147,4 +169,4 @@ def test_the_routes_export_and_import(tmp_path):
         assert again.status_code == 409 and "existe déjà" in again.json()["detail"]
         assert receiver.put("/api/football/import?mode=replace", content=answer.content).status_code == 200
         assert receiver.put("/api/football/import", content=b"nothing").status_code == 400
-    assert not list((tmp_path / "there" / "exports").glob("*"))   # what was received is not kept
+    assert not list((tmp_path / "there" / "exports").glob("*"))  # what was received is not kept

@@ -9,7 +9,14 @@ import type { Hand, HitOverride, JobSettings, RallyInfo, Shot, Stats } from './a
 export type Corrections = Partial<
   Pick<
     JobSettings,
-    'rally_overrides' | 'hit_overrides' | 'team_names' | 'player_names' | 'score_start' | 'score_final' | 'score_sequence' | 'handed'
+    | 'rally_overrides'
+    | 'hit_overrides'
+    | 'team_names'
+    | 'player_names'
+    | 'score_start'
+    | 'score_final'
+    | 'score_sequence'
+    | 'handed'
   >
 >
 
@@ -31,8 +38,21 @@ export interface Draft {
 
 /** the names the owner can give a shot (backend events.SHOT_NAMES) */
 export const SHOT_NAMES: Shot[] = [
-  'serve_short', 'serve_long', 'smash', 'half_smash', 'net_kill', 'clear', 'drop', 'slice', 'reverse_slice',
-  'drive', 'push', 'block', 'lift', 'net_shot', 'net_spin',
+  'serve_short',
+  'serve_long',
+  'smash',
+  'half_smash',
+  'net_kill',
+  'clear',
+  'drop',
+  'slice',
+  'reverse_slice',
+  'drive',
+  'push',
+  'block',
+  'lift',
+  'net_shot',
+  'net_spin',
 ]
 
 /** an override with only what it says */
@@ -104,13 +124,17 @@ export function changesOf(draft: Draft, saved: Draft): Changes {
   if (names) changes.player_names = draft.players.map((name) => name.trim())
   facts += teams + names
   if (!same(draft.scoreStart, saved.scoreStart)) {
-    changes.score_start = [Math.max(0, Math.round(draft.scoreStart[0] || 0)), Math.max(0, Math.round(draft.scoreStart[1] || 0))]
+    changes.score_start = [
+      Math.max(0, Math.round(draft.scoreStart[0] || 0)),
+      Math.max(0, Math.round(draft.scoreStart[1] || 0)),
+    ]
     facts += 1
   }
   if (!same(draft.scoreFinal, saved.scoreFinal)) {
     const [a, b] = draft.scoreFinal.map((v) => String(v).trim())
     // both numbers, or no final score at all
-    changes.score_final = a !== '' && b !== '' ? [Math.max(0, Math.round(Number(a) || 0)), Math.max(0, Math.round(Number(b) || 0))] : null
+    changes.score_final =
+      a !== '' && b !== '' ? [Math.max(0, Math.round(Number(a) || 0)), Math.max(0, Math.round(Number(b) || 0))] : null
     facts += 1
   }
   if (draft.sequence.trim() !== saved.sequence.trim()) {

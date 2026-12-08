@@ -23,11 +23,25 @@ async function load() {
 watch(() => props.refresh, load, { immediate: true })
 
 /** the kinds of step, in the order of the analysis; their name: `football.kind.<kind>` */
-const KINDS = ['sync', 'detect', 'drift', 'teams', 'identify', 'scoreboard', 'fuse', 'events', 'stats', 'minimap', 'cut']
+const KINDS = [
+  'sync',
+  'detect',
+  'drift',
+  'teams',
+  'identify',
+  'scoreboard',
+  'fuse',
+  'events',
+  'stats',
+  'minimap',
+  'cut',
+]
 const PER_CAMERA = ['detect', 'drift', 'teams', 'identify']
 const kindName = (k: string) => (KINDS.includes(k) ? t(`football.kind.${k}`) : k)
-const jobName = (k: string) => (['analyse', 'names', 'answers', 'minimap', 'cut', 'calibrate'].includes(k) ? t(`football.job.${k}`) : k)
-const stateName = (s: string) => (['done', 'failed', 'cancelled', 'waiting', 'running'].includes(s) ? t(`football.state.${s}`) : s)
+const jobName = (k: string) =>
+  ['analyse', 'names', 'answers', 'minimap', 'cut', 'calibrate'].includes(k) ? t(`football.job.${k}`) : k
+const stateName = (s: string) =>
+  ['done', 'failed', 'cancelled', 'waiting', 'running'].includes(s) ? t(`football.state.${s}`) : s
 const stepName = (s: Step) => (s.kind ? kindName(s.kind) + (s.camera ? ` (${s.camera})` : '') : s.label)
 
 const rates = computed(() => report.value?.rates || {})
@@ -35,21 +49,38 @@ const cameras = computed(() => report.value?.cameras || 1)
 // seconds of computing for `minutes` of video, for the steps given
 function total(kinds: string[]) {
   const known = kinds.filter((k) => rates.value[k])
-  const s = known.reduce((sum, k) => sum + rates.value[k].s_per_min * minutes.value * (PER_CAMERA.includes(k) ? cameras.value : 1), 0)
+  const s = known.reduce(
+    (sum, k) => sum + rates.value[k].s_per_min * minutes.value * (PER_CAMERA.includes(k) ? cameras.value : 1),
+    0,
+  )
   return { s, missing: kinds.filter((k) => !rates.value[k]) }
 }
 const forecasts = computed(() => [
-  { label: t('football.timing.full'), ...total(['detect', 'drift', 'teams', 'identify', 'scoreboard', 'fuse', 'events', 'stats']) },
+  {
+    label: t('football.timing.full'),
+    ...total(['detect', 'drift', 'teams', 'identify', 'scoreboard', 'fuse', 'events', 'stats']),
+  },
   { label: t('football.timing.recompute'), ...total(['identify', 'fuse', 'events', 'stats']) },
   { label: t('football.timing.minimaps', { cameras: t('football.nCameras', cameras.value) }), ...total(['minimap']) },
 ])
 const measured = computed(() => KINDS.filter((k) => rates.value[k]))
 const machine = computed(() => {
   const m = Object.values(rates.value)[0]?.machine || report.value?.records?.[0]?.machine || {}
-  return m.gpu ? `${m.gpu} (${t('football.timing.profile', { profile: m.profile })})` : m.profile ? t('football.timing.profile', { profile: m.profile }) : ''
+  return m.gpu
+    ? `${m.gpu} (${t('football.timing.profile', { profile: m.profile })})`
+    : m.profile
+      ? t('football.timing.profile', { profile: m.profile })
+      : ''
 })
 const when = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString(locale.value === 'fr' ? 'fr-FR' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–'
+  iso
+    ? new Date(iso).toLocaleString(locale.value === 'fr' ? 'fr-FR' : 'en-GB', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '–'
 const perMinute = (s: Step) => (s.duration_s != null && s.video_s ? `${num((60 * s.duration_s) / s.video_s)} s` : '–')
 </script>
 
@@ -60,7 +91,9 @@ const perMinute = (s: Step) => (s.duration_s != null && s.video_s ? `${num((60 *
         <h2>{{ t('football.timing.title') }}</h2>
         <small>{{ t('football.timing.measured') }}{{ machine ? `: ${machine}` : '' }}.</small>
       </div>
-      <button v-if="report?.records.length" class="btn sm" @click="downloadJson(report, `timings-${match}.json`)">⬇ JSON</button>
+      <button v-if="report?.records.length" class="btn sm" @click="downloadJson(report, `timings-${match}.json`)">
+        ⬇ JSON
+      </button>
     </header>
     <p v-if="error" class="error-box">{{ error }}</p>
     <template v-if="report">

@@ -1,4 +1,5 @@
 """Where a followed person stands when their legs are hidden: a synthetic camera and synthetic boxes."""
+
 import numpy as np
 
 from nitomatch.sports.football.ground import stand, whole
@@ -17,8 +18,9 @@ def boxes_of(model, feet, height=1.8, width_m=0.5):
     low = model.to_image(np.c_[feet, np.zeros(len(feet))])
     high = model.to_image(np.c_[feet, np.full(len(feet), height)])
     half = np.abs(high[:, 1] - low[:, 1]) * width_m / height / 2
-    return np.c_[low[:, 0] - half, np.minimum(low[:, 1], high[:, 1]), low[:, 0] + half,
-                 np.maximum(low[:, 1], high[:, 1])]
+    return np.c_[
+        low[:, 0] - half, np.minimum(low[:, 1], high[:, 1]), low[:, 0] + half, np.maximum(low[:, 1], high[:, 1])
+    ]
 
 
 def test_hidden_legs_keep_the_distance_of_the_boxes_around():
@@ -33,8 +35,8 @@ def test_hidden_legs_keep_the_distance_of_the_boxes_around():
     naive = model.to_ground(np.c_[(boxes[:, 0] + boxes[:, 2]) / 2, boxes[:, 3]])
     found, seen = stand(model, times, boxes)
     assert list(seen) == list(~hidden) == list(whole(model, boxes))
-    assert np.linalg.norm(naive[hidden] - feet[hidden], axis=1).min() > 3.0     # the bottom of the box: far off
-    assert np.linalg.norm(found[hidden] - feet[hidden], axis=1).max() < 0.6     # where he must be
+    assert np.linalg.norm(naive[hidden] - feet[hidden], axis=1).min() > 3.0  # the bottom of the box: far off
+    assert np.linalg.norm(found[hidden] - feet[hidden], axis=1).max() < 0.6  # where he must be
     assert np.allclose(found[~hidden], feet[~hidden], atol=0.05)
 
 
@@ -45,7 +47,7 @@ def test_a_track_never_seen_whole_keeps_the_bottom_of_its_boxes():
     found, seen = stand(model, times, boxes)
     assert seen.all() and np.allclose(found, [12.0, 8.0], atol=0.05)
     cut = boxes.copy()
-    cut[:, 3] = 1080.0   # every box cut by the bottom of the image: nothing better to go by
+    cut[:, 3] = 1080.0  # every box cut by the bottom of the image: nothing better to go by
     found, seen = stand(model, times, cut)
     assert not seen.any() and np.isfinite(found).all()
 
@@ -63,6 +65,7 @@ def test_nobody_stands_behind_a_goal_line_but_in_the_goal():
     pitch) stays where the boxes say: off the pitch."""
     from nitomatch.sports.football.ground import place
     from nitomatch.sports.football.pitch import Calibration
+
     calib = Calibration("cam1", 30.0, 18.0, camera(), goal_width_m=3.0)
     times = np.arange(0, 2, 0.1)
 
@@ -70,6 +73,7 @@ def test_nobody_stands_behind_a_goal_line_but_in_the_goal():
         boxes = boxes_of(calib.model, np.c_[np.full(len(times), x), np.full(len(times), y)])
         boxes[:, 3] = boxes[:, 1] + 0.7 * (boxes[:, 3] - boxes[:, 1])
         return boxes
+
     keeper = hidden_legs(0.2, 9.2)
     naive = calib.to_pitch(np.c_[(keeper[:, 0] + keeper[:, 2]) / 2, keeper[:, 3]])
     found, _ = place(calib, times, keeper)

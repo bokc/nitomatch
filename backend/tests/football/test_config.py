@@ -1,4 +1,3 @@
-
 import pytest
 import yaml
 
@@ -28,7 +27,7 @@ def test_only_cameras_and_teams_are_required(tmp_path):
     config = from_dict(minimal(), base=tmp_path)
     assert config.cameras[0].file == tmp_path / "a.mp4"
     assert config.cameras[0].offset_s == 0.0
-    assert config.pitch.length_m is None and config.players == []   # unknown pitch: calibrate estimates it
+    assert config.pitch.length_m is None and config.players == []  # unknown pitch: calibrate estimates it
 
 
 def test_pitch_size_can_be_partly_known(tmp_path):
@@ -44,19 +43,24 @@ def test_new_copies_the_template(tmp_path):
         new(target)
 
 
-@pytest.mark.parametrize("change, message", [
-    ({"cameras": []}, "at least one camera"),
-    ({"teams": [{"id": "A"}]}, "exactly 2 teams"),
-    ({"players": [{"name": "Sam", "team": "C"}]}, "not a team id"),
-    ({"players": [{"name": "Sam", "team": "A"}, {"name": "Sam", "team": "B"}]}, "same name"),
-    ({"players": [{"name": "Sam", "team": "A", "number": 7}, {"name": "Léo", "team": "A", "number": 7}]},
-     "same number"),
-    ({"players": [{"name": "Sam", "team": "A", "goalkeeper": True}]}, "use goalkeeper: fixed"),
-    ({"pitch": {"length_m": -3}}, "greater than 0"),
-    ({"known": {"score": {"A": 1}}}, "one number per team"),
-    ({"known": {"score": {"A": 0, "B": 1}, "goals": [{"team": "A"}]}}, "score says 0"),
-    ({"known": {"goals": [{"team": "A", "scorer": "Nobody"}]}}, "not in players"),
-])
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"cameras": []}, "at least one camera"),
+        ({"teams": [{"id": "A"}]}, "exactly 2 teams"),
+        ({"players": [{"name": "Sam", "team": "C"}]}, "not a team id"),
+        ({"players": [{"name": "Sam", "team": "A"}, {"name": "Sam", "team": "B"}]}, "same name"),
+        (
+            {"players": [{"name": "Sam", "team": "A", "number": 7}, {"name": "Léo", "team": "A", "number": 7}]},
+            "same number",
+        ),
+        ({"players": [{"name": "Sam", "team": "A", "goalkeeper": True}]}, "use goalkeeper: fixed"),
+        ({"pitch": {"length_m": -3}}, "greater than 0"),
+        ({"known": {"score": {"A": 1}}}, "one number per team"),
+        ({"known": {"score": {"A": 0, "B": 1}, "goals": [{"team": "A"}]}}, "score says 0"),
+        ({"known": {"goals": [{"team": "A", "scorer": "Nobody"}]}}, "not in players"),
+    ],
+)
 def test_mistakes_are_explained(change, message):
     with pytest.raises(ConfigError, match=message):
         from_dict(minimal(**change))
@@ -65,15 +69,18 @@ def test_mistakes_are_explained(change, message):
 def test_fixed_goalkeeper_is_one_player_at_most():
     data = minimal(players=[{"name": "Sam", "team": "B"}])
     data["teams"][1]["goalkeeper"] = "fixed"
-    from_dict(data)   # who it is can stay unsaid: the video finds them
-    data["players"] = [{"name": "Sam", "team": "B", "goalkeeper": True}, {"name": "Léo", "team": "B", "goalkeeper": True}]
+    from_dict(data)  # who it is can stay unsaid: the video finds them
+    data["players"] = [
+        {"name": "Sam", "team": "B", "goalkeeper": True},
+        {"name": "Léo", "team": "B", "goalkeeper": True},
+    ]
     with pytest.raises(ConfigError, match="one player only"):
         from_dict(data)
 
 
 def test_a_fixed_goalkeeper_and_a_team_without_colour_need_no_players_list():
     data = minimal()
-    data["teams"][1].update(goalkeeper="fixed")    # team B: no colour (odd shirts), always the same goalkeeper
+    data["teams"][1].update(goalkeeper="fixed")  # team B: no colour (odd shirts), always the same goalkeeper
     config = from_dict(data)
     assert config.team("B").colour is None and config.team("B").goalkeeper == "fixed"
 
@@ -106,8 +113,10 @@ def test_the_play_can_start_after_the_video():
 def test_the_play_in_each_camera_s_own_time():
     """A camera started 3 minutes before the other: the kick-off is 3 minutes later in its video."""
     data = minimal(known={"start": "03:55", "end": "60:07"})
-    data["cameras"] = [{"id": "cam1", "file": "a.mp4", "offset_s": 0.0},
-                       {"id": "cam2", "file": "b.mp4", "offset_s": -183.0}]
+    data["cameras"] = [
+        {"id": "cam1", "file": "a.mp4", "offset_s": 0.0},
+        {"id": "cam2", "file": "b.mp4", "offset_s": -183.0},
+    ]
     config = from_dict(data)
     assert config.play_of("cam1") == (235.0, 3607.0)
     assert config.play_of("cam2") == (418.0, 3790.0)
@@ -117,20 +126,33 @@ def test_the_play_in_each_camera_s_own_time():
 def test_the_owners_corrections_of_the_actions():
     """known.corrections: what the owner saw at one moment (a goal, a shot, a pass), by its time in the interface."""
     players = [{"name": "Sam", "team": "A"}, {"name": "Alex", "team": "A"}, {"name": "Tom", "team": "B"}]
-    config = from_dict(minimal(players=players, known={"corrections": [
-        {"t": "10:11", "goal": "Sam", "assist": "Alex"}, {"t": "19:48", "shot": True, "on_target": True, "saved": True},
-        {"t": 65, "shot": "Sam", "saved_by": "Tom"}, {"t": "37:32", "pass": "Tom", "to": "Sam"},
-        {"t": "5:00", "goal": True, "assist": False}]}))
+    config = from_dict(
+        minimal(
+            players=players,
+            known={
+                "corrections": [
+                    {"t": "10:11", "goal": "Sam", "assist": "Alex"},
+                    {"t": "19:48", "shot": True, "on_target": True, "saved": True},
+                    {"t": 65, "shot": "Sam", "saved_by": "Tom"},
+                    {"t": "37:32", "pass": "Tom", "to": "Sam"},
+                    {"t": "5:00", "goal": True, "assist": False},
+                ]
+            },
+        )
+    )
     c = config.known.corrections
     assert (c[0].t, c[0].kind, c[0].player, c[0].assist) == (611.0, "goal", "Sam", "Alex")
     assert (c[1].kind, c[1].player, c[1].on_target, c[1].saved) == ("shot", None, True, True)
     assert (c[2].t, c[2].on_target, c[2].saved_by) == (65.0, True, "Tom")
     assert (c[3].kind, c[3].player, c[3].to) == ("pass", "Tom", "Sam")
     assert c[4].player is None and c[4].no_assist and "corrections of the owner: 5" in summary(config)
-    for wrong, message in [({"goal": "Sam"}, "give its time"), ({"t": "1:00"}, "one of goal, shot, pass"),
-                           ({"t": "1:00", "goal": "Nobody"}, "not in players"),
-                           ({"t": "1:00", "pass": True}, "say who passed"),
-                           ({"t": "1:00", "shot": True, "on_target": False, "saved_by": "Tom"}, "not saved")]:
+    for wrong, message in [
+        ({"goal": "Sam"}, "give its time"),
+        ({"t": "1:00"}, "one of goal, shot, pass"),
+        ({"t": "1:00", "goal": "Nobody"}, "not in players"),
+        ({"t": "1:00", "pass": True}, "say who passed"),
+        ({"t": "1:00", "shot": True, "on_target": False, "saved_by": "Tom"}, "not saved"),
+    ]:
         with pytest.raises(ConfigError, match=message):
             from_dict(minimal(players=players, known={"corrections": [wrong]}))
 
@@ -139,13 +161,19 @@ def test_the_corrections_the_interface_writes_go_back_and_forth():
     """An action that did not happen, a goal to add, who intercepted or saved: read from the match file, and
     written back the same (`correction_entry`), with an action's own time kept to the tenth."""
     from nitomatch.sports.football.config import correction_entry, known_marks
+
     players = [{"name": "Sam", "team": "A"}, {"name": "Alex", "team": "A"}, {"name": "Tom", "team": "B"}]
-    written = [{"t": "10:11", "goal": "Sam", "assist": "Alex"}, {"t": "05:00", "goal": True, "assist": False},
-               {"t": 612.3, "none": "shot"}, {"t": "31:10", "goal": True, "team": "B", "new": True},
-               {"t": 75.4, "interception": "Tom"}, {"t": "01:16", "save": "Tom"},
-               {"t": "19:48", "shot": True, "on_target": True, "saved": True},
-               {"t": "20:02", "shot": "Sam", "on_target": True, "saved_by": "Tom"},
-               {"t": "1:41:05", "pass": "Tom", "to": "Sam"}]
+    written = [
+        {"t": "10:11", "goal": "Sam", "assist": "Alex"},
+        {"t": "05:00", "goal": True, "assist": False},
+        {"t": 612.3, "none": "shot"},
+        {"t": "31:10", "goal": True, "team": "B", "new": True},
+        {"t": 75.4, "interception": "Tom"},
+        {"t": "01:16", "save": "Tom"},
+        {"t": "19:48", "shot": True, "on_target": True, "saved": True},
+        {"t": "20:02", "shot": "Sam", "on_target": True, "saved_by": "Tom"},
+        {"t": "1:41:05", "pass": "Tom", "to": "Sam"},
+    ]
     config = from_dict(minimal(players=players, known={"corrections": written}))
     c = config.known.corrections
     assert (c[2].t, c[2].kind, c[2].what) == (612.3, "none", "shot")
@@ -157,9 +185,11 @@ def test_the_corrections_the_interface_writes_go_back_and_forth():
     other = from_dict(minimal(players=players, known={"score": {"A": 1, "B": 0}, "corrections": written[:1]}))
     assert known_marks(other.known)["corrections"] == marks["corrections"][:1]
     assert known_marks(other.known)["facts"] != marks["facts"]
-    for wrong, message in [({"t": "1:00", "none": "corner"}, "one of goal, shot"),
-                           ({"t": "1:00", "goal": True, "new": True}, "needs who scored"),
-                           ({"t": "1:00", "goal": True, "team": "C", "new": True}, "not a team id"),
-                           ({"t": "1:00", "save": "Nobody"}, "not in players")]:
+    for wrong, message in [
+        ({"t": "1:00", "none": "corner"}, "one of goal, shot"),
+        ({"t": "1:00", "goal": True, "new": True}, "needs who scored"),
+        ({"t": "1:00", "goal": True, "team": "C", "new": True}, "not a team id"),
+        ({"t": "1:00", "save": "Nobody"}, "not in players"),
+    ]:
         with pytest.raises(ConfigError, match=message):
             from_dict(minimal(players=players, known={"corrections": [wrong]}))

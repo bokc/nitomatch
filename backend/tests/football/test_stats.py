@@ -22,8 +22,10 @@ def write_tracks(path: Path, calib: Calibration, tracks: dict[int, tuple[np.ndar
     rows = ["frame,time,track_id,kind,conf,x1,y1,x2,y2"]
     for tid, (times, metres) in tracks.items():
         feet = calib.to_image(metres)
-        rows += [f"{i},{t:.2f},{tid},person,0.9,{u - 10:.2f},{v - 60:.2f},{u + 10:.2f},{v:.2f}"
-                 for i, (t, (u, v)) in enumerate(zip(times, feet))]
+        rows += [
+            f"{i},{t:.2f},{tid},person,0.9,{u - 10:.2f},{v - 60:.2f},{u + 10:.2f},{v:.2f}"
+            for i, (t, (u, v)) in enumerate(zip(times, feet))
+        ]
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
@@ -42,8 +44,9 @@ def test_tracks_go_through_the_calibration(tmp_path):
     # one player walks 10 m along the halfway line, filmed by a fisheye camera in a corner
     calib = calibration()
     times = np.arange(0, 10, 0.04)
-    write_tracks(tmp_path / "tracks.csv", calib, {3: (times, np.c_[np.full(len(times), 15.0),
-                                                                    np.linspace(5, 15, len(times))])})
+    write_tracks(
+        tmp_path / "tracks.csv", calib, {3: (times, np.c_[np.full(len(times), 15.0), np.linspace(5, 15, len(times))])}
+    )
     stats, counts = compute(tmp_path / "tracks.csv", calib)
     assert abs(stats[3]["distance_m"] - 10) < 0.3 and counts["kept"] == 1
 
@@ -51,7 +54,7 @@ def test_tracks_go_through_the_calibration(tmp_path):
 def test_people_off_the_pitch_are_left_out(tmp_path):
     calib = calibration()
     times = np.arange(0, 20, 0.08)
-    beside = np.c_[np.linspace(3, 20, len(times)), np.full(len(times), -4.0)]   # 4 m beyond the touchline
+    beside = np.c_[np.linspace(3, 20, len(times)), np.full(len(times), -4.0)]  # 4 m beyond the touchline
     on = np.c_[np.linspace(3, 20, len(times)), np.full(len(times), 6.0)]
     write_tracks(tmp_path / "tracks.csv", calib, {1: (times, beside), 2: (times, on)})
     stats, counts = compute(tmp_path / "tracks.csv", calib)
@@ -67,7 +70,7 @@ def test_distance_of_a_straight_run():
     assert 15 < stats["top_speed_kmh"] < 21  # 5 m/s = 18 km/h
 
 
-@pytest.mark.parametrize("dt", [0.04, 0.08, 0.02])   # 25 fps, 1 frame out of 2, 50 fps
+@pytest.mark.parametrize("dt", [0.04, 0.08, 0.02])  # 25 fps, 1 frame out of 2, 50 fps
 def test_speeds_do_not_depend_on_the_frame_rate(dt):
     stats = track_stats(*run([(3, 8), (2, 24), (3, 8)], dt=dt), 30, 20)
     assert 22 < stats["top_speed_kmh"] <= 24.5
@@ -76,7 +79,7 @@ def test_speeds_do_not_depend_on_the_frame_rate(dt):
 
 def test_sprints_need_one_second_above_18_kmh():
     stats = track_stats(*run([(2, 8), (0.6, 24), (2, 8), (1.5, 22), (2, 8), (1.5, 21), (2, 8)]), 60, 20)  # 42 m run
-    assert stats["sprints"] == 2           # the 0.6 s burst is not a sprint
+    assert stats["sprints"] == 2  # the 0.6 s burst is not a sprint
 
 
 def test_high_intensity_distance():
@@ -119,10 +122,11 @@ def test_a_player_joined_from_pieces_is_not_seen_while_hidden(tmp_path):
     walk2 = np.c_[np.linspace(12, 17, len(t2)), np.full(len(t2), 10.0)]
     write_tracks(tmp_path / "tracks.csv", calib, {3: (t1, walk1), 8: (t2, walk2)})
     stats = compute_players(tmp_path / "tracks.csv", calib, [{"id": "A1", "pieces": [[3, 0, 249], [8, 0, 249]]}])
-    assert abs(stats["A1"]["time_seen_s"] - 20) < 0.5            # not 30: the hidden 10 s are not seen
-    assert abs(stats["A1"]["distance_m"] - 12) < 0.5             # the 2 m while hidden count (at least that)
-    doc = match_document({}, 30, 20, [], identified=[{"id": "A1", "name": "Léo", "team": "A", "track_ids": [3, 8],
-                                                     "stats": stats["A1"]}])
+    assert abs(stats["A1"]["time_seen_s"] - 20) < 0.5  # not 30: the hidden 10 s are not seen
+    assert abs(stats["A1"]["distance_m"] - 12) < 0.5  # the 2 m while hidden count (at least that)
+    doc = match_document(
+        {}, 30, 20, [], identified=[{"id": "A1", "name": "Léo", "team": "A", "track_ids": [3, 8], "stats": stats["A1"]}]
+    )
     assert doc["players"][0]["name"] == "Léo" and doc["players"][0]["track_ids"] == [3, 8]
 
 
@@ -141,7 +145,7 @@ def test_match_document_carries_heatmap_and_definitions():
     player = doc["players"][0]
     assert player["stats"]["sprints"] == 1 and len(player["heatmap"]["share"]) == 20
     assert doc["definitions"]["sprint_kmh"] == 18.0 and doc["match"]["pitch"]["size_estimated"] is True
-    json.dumps(doc)   # plain JSON, no numpy left
+    json.dumps(doc)  # plain JSON, no numpy left
     image = draw_heatmaps(doc["players"], 30, 20)
     assert image is not None and image.shape[2] == 3
 
@@ -152,9 +156,11 @@ def test_schema_declares_every_field_written():
     assert set(STAT_KEYS) <= set(player["stats"]["properties"])
     assert "heatmap" in player and "definitions" in schema["properties"]
     from nitomatch.sports.football.export import TEAM_KEYS
+
     assert set(TEAM_KEYS) <= set(schema["properties"]["teams"]["items"]["properties"])
     from test_events import scripted
     from nitomatch.sports.football.events import find
+
     declared = set(schema["properties"]["events"]["items"]["properties"])
     assert {k for e in find(scripted())["events"] for k in e} <= declared
     assert {"goal_width_m", "size_estimated"} <= set(schema["properties"]["match"]["properties"]["pitch"]["properties"])

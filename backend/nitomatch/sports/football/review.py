@@ -2,6 +2,7 @@
 and the numbers behind the charts. Names and answers become lines of each camera's names.yaml, so `identify` keeps
 them every time it runs again (see naming.py).
 """
+
 import hashlib
 import json
 from collections import defaultdict
@@ -12,10 +13,10 @@ import numpy as np
 from .i18n import tr
 from .naming import load_names_file, placeholder, save_names_file
 
-MIN_DOUBT_S = 2.0      # cameras placing a player apart for less than that: not worth a question
-SKIPPED = "skipped.json"   # in the run folder: the questions the owner passed, never asked again
-COMPUTED = "names.computed"   # in the run folder: the names and answers the results were computed with
-COMPOSITION_FILE = "composition.json"   # in the run folder: teams, players and colours given (written by serve)
+MIN_DOUBT_S = 2.0  # cameras placing a player apart for less than that: not worth a question
+SKIPPED = "skipped.json"  # in the run folder: the questions the owner passed, never asked again
+COMPUTED = "names.computed"  # in the run folder: the names and answers the results were computed with
+COMPOSITION_FILE = "composition.json"  # in the run folder: teams, players and colours given (written by serve)
 
 
 def run_dir_of(config, root: Path | None = None) -> Path:
@@ -38,6 +39,7 @@ def fused_players(run_dir: Path) -> list[dict]:
 def boxes(run_dir: Path, camera: str) -> dict[int, np.ndarray]:
     """Person boxes per track of a camera: rows (frame, time, x1, y1, x2, y2)."""
     from .teams import load_people
+
     return load_people(run_dir / camera / "tracks.csv")[0]
 
 
@@ -46,7 +48,7 @@ def picks(player: dict, rows: dict[str, dict[int, np.ndarray]], per_camera: int 
     every camera, the camera that sees them biggest first. rows = camera -> boxes()."""
     out = []
     for camera, pieces in player.get("pieces", {}).items():
-        chosen = []   # rows (track, frame, time, x1, y1, x2, y2)
+        chosen = []  # rows (track, frame, time, x1, y1, x2, y2)
         for track, first, last in pieces:
             r = rows.get(camera, {}).get(track)
             if r is not None:
@@ -57,8 +59,15 @@ def picks(player: dict, rows: dict[str, dict[int, np.ndarray]], per_camera: int 
         chosen.sort(key=lambda row: row[1])
         for stretch in np.array_split(np.array(chosen), min(per_camera, len(chosen))):
             best = max(stretch, key=lambda row: row[6] - row[4])
-            out.append({"camera": camera, "track": int(best[0]), "frame": int(best[1]),
-                        "time": round(float(best[2]), 2), "height": float(best[6] - best[4])})
+            out.append(
+                {
+                    "camera": camera,
+                    "track": int(best[0]),
+                    "frame": int(best[1]),
+                    "time": round(float(best[2]), 2),
+                    "height": float(best[6] - best[4]),
+                }
+            )
     return sorted(out, key=lambda p: -p["height"])
 
 
@@ -92,7 +101,7 @@ def apply_names(run_dir: Path, config, names: dict[str, str]) -> list[str]:
             if player is None:
                 continue
             old = player.get("name")
-            if old and old != name and old in entries:   # renamed: the old name's anchors go to the new one
+            if old and old != name and old in entries:  # renamed: the old name's anchors go to the new one
                 moved = entries.pop(old)
                 if name:
                     entries.setdefault(name, []).extend(moved)
@@ -116,6 +125,7 @@ def questions(run_dir: Path, config, limit: int = 10) -> list[dict]:
     really that player? Pieces already named or refused in names.yaml, and questions passed, are not asked again."""
     from .fuse import CONFLICT_M, RATE, load_view, sample
     from .pitch import Calibration
+
     players = [p for p in fused_players(run_dir) if p.get("name")]
     if not players:
         return []
@@ -124,7 +134,7 @@ def questions(run_dir: Path, config, limit: int = 10) -> list[dict]:
     asked, out = set(), []
     skipped = set(read_skipped(run_dir))
 
-    said = {}   # camera -> tracks the owner already named or refused in names.yaml: no question about them
+    said = {}  # camera -> tracks the owner already named or refused in names.yaml: no question about them
     for camera in config.cameras:
         values = [v.lstrip("!") for vs in load_names_file(run_dir / camera.id / "names.yaml").values() for v in vs]
         said[camera.id] = {int(float(v.split("@")[0])) for v in values if v}
@@ -140,13 +150,33 @@ def questions(run_dir: Path, config, limit: int = 10) -> list[dict]:
         if not len(inside):
             return
         mid = inside[len(inside) // 2]
-        out.append({"id": question_id(camera, piece), "player": player["id"], "name": player["name"],
-                    "camera": camera, "track": int(track), "first": int(first), "last": int(last),
-                    "frame": int(mid[0]), "time": round(float(mid[1]), 1), "why": why, "weight": float(weight)})
+        out.append(
+            {
+                "id": question_id(camera, piece),
+                "player": player["id"],
+                "name": player["name"],
+                "camera": camera,
+                "track": int(track),
+                "first": int(first),
+                "last": int(last),
+                "frame": int(mid[0]),
+                "time": round(float(mid[1]), 1),
+                "why": why,
+                "weight": float(weight),
+            }
+        )
+
     rows = {c.id: boxes(run_dir, c.id) for c in config.cameras if (run_dir / c.id / "tracks.csv").exists()}
     for camera, track, first, last, _from, to in document.get("moved", []):
         if to in by_id and camera in rows:
-            ask(by_id[to], camera, (track, first, last), tr("another camera saw him at this spot", "une autre caméra l'a vu à cet endroit"), 50.0, rows[camera])
+            ask(
+                by_id[to],
+                camera,
+                (track, first, last),
+                tr("another camera saw him at this spot", "une autre caméra l'a vu à cet endroit"),
+                50.0,
+                rows[camera],
+            )
     views = []
     for camera in config.cameras:
         calib = Calibration.load(camera.calibration or Path(config.path).parent / "calib" / f"{camera.id}.json")
@@ -154,15 +184,16 @@ def questions(run_dir: Path, config, limit: int = 10) -> list[dict]:
             views.append(load_view(camera.id, run_dir / camera.id, calib, camera.offset_s or 0.0))
     if len(views) >= 2:
         from .fuse import grid
-        times = grid(views, (config.known.start, config.known.end))   # no question on what is not counted
+
+        times = grid(views, (config.known.start, config.known.end))  # no question on what is not counted
         by_camera = {v.camera: v for v in views}
         for p in players:
             cams = [c for c in p.get("pieces", {}) if c in by_camera and p["pieces"][c]]
             for i, a in enumerate(cams):
-                for b in cams[i + 1:]:
+                for b in cams[i + 1 :]:
                     pa = sample(by_camera[a].path(p["pieces"][a]), times)
                     pb = sample(by_camera[b].path(p["pieces"][b]), times)
-                    apart = np.linalg.norm(pa - pb, axis=1) > CONFLICT_M   # NaN compares False
+                    apart = np.linalg.norm(pa - pb, axis=1) > CONFLICT_M  # NaN compares False
                     edges = np.diff(np.r_[0, apart.astype(int), 0])
                     for s, e in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)):
                         if e - s < MIN_DOUBT_S * RATE:
@@ -172,14 +203,21 @@ def questions(run_dir: Path, config, limit: int = 10) -> list[dict]:
                         db = np.linalg.norm(pb[k] - by_camera[b].position)
                         far = a if da > db else b
                         offset = next(c.offset_s or 0.0 for c in config.cameras if c.id == far)
-                        t = times[k] - offset   # video time in the far camera
+                        t = times[k] - offset  # video time in the far camera
                         piece = next((q for q in p["pieces"][far] if _covers(rows.get(far, {}), q, t)), None)
                         if piece:
                             lasted = round((e - s) / RATE)
-                            ask(p, far, piece,
-                                tr(f"the two cameras do not put him at the same spot for {lasted} s",
-                                   f"les deux caméras ne le placent pas au même endroit pendant {lasted} s"),
-                                (e - s) / RATE, rows[far])
+                            ask(
+                                p,
+                                far,
+                                piece,
+                                tr(
+                                    f"the two cameras do not put him at the same spot for {lasted} s",
+                                    f"les deux caméras ne le placent pas au même endroit pendant {lasted} s",
+                                ),
+                                (e - s) / RATE,
+                                rows[far],
+                            )
     return sorted(out, key=lambda q: -q["weight"])[:limit]
 
 
@@ -226,7 +264,7 @@ def pending(run_dir: Path) -> bool:
         return False
     if (run_dir / COMPUTED).exists():
         return (run_dir / COMPUTED).read_text(encoding="utf-8").strip() != names_fingerprint(run_dir)
-    done = results.stat().st_mtime   # results computed outside the interface: by the dates
+    done = results.stat().st_mtime  # results computed outside the interface: by the dates
     return any(p.stat().st_mtime > done for p in [*run_dir.glob("*/names.yaml"), *run_dir.glob(COMPOSITION_FILE)])
 
 
@@ -276,6 +314,7 @@ def timeline(run_dir: Path, bucket_s: float = 30.0) -> dict:
     speed zone (walk < 7, jog 7-15, run 15-18, sprint > 18 km/h), from positions.csv."""
     from .fuse import read_positions
     from .stats import DEFINITIONS, MAX_SPEED, SEEN_GAP_S, _samples, smooth
+
     path = run_dir / "positions.csv"
     if not path.exists():
         return {}
@@ -283,7 +322,7 @@ def timeline(run_dir: Path, bucket_s: float = 30.0) -> dict:
     out = {"bucket_s": bucket_s, "zones": [z[0] for z in zones], "players": {}}
     found = read_positions(path)
     end = max((p["rows"][-1, 0] for p in found.values() if len(p["rows"])), default=0.0)
-    whole = int(np.floor(end / bucket_s + 0.5))   # a last stretch shorter than half a bucket is left out
+    whole = int(np.floor(end / bucket_s + 0.5))  # a last stretch shorter than half a bucket is left out
     for pid, p in found.items():
         rows = p["rows"]
         if len(rows) < 3:

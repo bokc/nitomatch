@@ -10,6 +10,7 @@ these cameras, and it keeps the unknowns few, so a handful of clicks is enough.
 
 Pure numpy: runs in the tests, without GPU or OpenCV.
 """
+
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -17,13 +18,13 @@ import numpy as np
 
 @dataclass
 class CameraModel:
-    width: int                 # image size the model was fitted on (calibrate on the working copy)
+    width: int  # image size the model was fitted on (calibrate on the working copy)
     height: int
-    focal: float               # focal length / half image diagonal (about 0.7 for a 100° wide lens)
-    k1: float                  # lens distortion (division model), 0 = straight lines stay straight
+    focal: float  # focal length / half image diagonal (about 0.7 for a 100° wide lens)
+    k1: float  # lens distortion (division model), 0 = straight lines stay straight
     k2: float
-    rotation: np.ndarray       # 3x3, pitch frame -> camera frame (x right, y down, z forward)
-    translation: np.ndarray    # 3, pitch frame -> camera frame
+    rotation: np.ndarray  # 3x3, pitch frame -> camera frame (x right, y down, z forward)
+    translation: np.ndarray  # 3, pitch frame -> camera frame
 
     @property
     def scale(self) -> float:
@@ -41,7 +42,7 @@ class CameraModel:
 
     def to_ground(self, pixels) -> np.ndarray:
         """Pixels (N, 2) -> pitch metres (N, 2), on the ground plane. NaN above the horizon."""
-        rays = self.rays(pixels) @ self.rotation          # = R^T d, in the pitch frame
+        rays = self.rays(pixels) @ self.rotation  # = R^T d, in the pitch frame
         origin = self.position()
         with np.errstate(divide="ignore", invalid="ignore"):
             along = -origin[2] / rays[:, 2]
@@ -78,21 +79,34 @@ class CameraModel:
         return float(np.degrees(np.arccos(np.clip(cos, -1, 1))))
 
     def to_dict(self) -> dict:
-        return {"width": self.width, "height": self.height, "focal": self.focal, "k1": self.k1, "k2": self.k2,
-                "rotation": np.round(self.rotation, 10).tolist(),
-                "translation": np.round(self.translation, 10).tolist()}
+        return {
+            "width": self.width,
+            "height": self.height,
+            "focal": self.focal,
+            "k1": self.k1,
+            "k2": self.k2,
+            "rotation": np.round(self.rotation, 10).tolist(),
+            "translation": np.round(self.translation, 10).tolist(),
+        }
 
     @staticmethod
     def from_dict(data: dict) -> "CameraModel":
-        return CameraModel(int(data["width"]), int(data["height"]), float(data["focal"]), float(data["k1"]),
-                           float(data["k2"]), np.array(data["rotation"], float), np.array(data["translation"], float))
+        return CameraModel(
+            int(data["width"]),
+            int(data["height"]),
+            float(data["focal"]),
+            float(data["k1"]),
+            float(data["k2"]),
+            np.array(data["rotation"], float),
+            np.array(data["translation"], float),
+        )
 
 
 def undistort(q: np.ndarray, k1: float, k2: float) -> tuple[np.ndarray, np.ndarray]:
     """Distorted -> undistorted image points (normalised by the half diagonal). Also returns the local
     stretch factor D: an error of e on the undistorted side is about e * D pixels on the real image."""
-    r2 = (q ** 2).sum(axis=1)
-    d = 1 + k1 * r2 + k2 * r2 ** 2
+    r2 = (q**2).sum(axis=1)
+    d = 1 + k1 * r2 + k2 * r2**2
     with np.errstate(divide="ignore", invalid="ignore"):
         return q / d[:, None], d
 
@@ -100,7 +114,7 @@ def undistort(q: np.ndarray, k1: float, k2: float) -> tuple[np.ndarray, np.ndarr
 def fold_radius(k1: float, k2: float, limit: float = 3.0) -> float:
     """Distance from the centre where the lens model stops being one-to-one (beyond it, it means nothing)."""
     r = np.linspace(0, limit, 3001)
-    bad = (1 - k1 * r ** 2 - 3 * k2 * r ** 4 <= 0) | (1 + k1 * r ** 2 + k2 * r ** 4 <= 0)
+    bad = (1 - k1 * r**2 - 3 * k2 * r**4 <= 0) | (1 + k1 * r**2 + k2 * r**4 <= 0)
     return float(r[np.argmax(bad)]) if bad.any() else limit
 
 
@@ -113,11 +127,11 @@ def distort(q_undistorted: np.ndarray, k1: float, k2: float) -> np.ndarray:
     lo, hi = np.zeros_like(ru), np.full_like(ru, top)
     for _ in range(50):
         mid = (lo + hi) / 2
-        below = mid / (1 + k1 * mid ** 2 + k2 * mid ** 4) < ru
+        below = mid / (1 + k1 * mid**2 + k2 * mid**4) < ru
         lo, hi = np.where(below, mid, lo), np.where(below, hi, mid)
     rd = (lo + hi) / 2
     r = np.linspace(0, top, 3001)[:-1]
-    reachable = np.max(r / (1 + k1 * r ** 2 + k2 * r ** 4))
+    reachable = np.max(r / (1 + k1 * r**2 + k2 * r**4))
     with np.errstate(divide="ignore", invalid="ignore"):
         q = q_undistorted * np.where(ru > 0, rd / ru, 1.0)[:, None]
     q[~(ru < reachable)] = np.nan
@@ -139,8 +153,11 @@ def turned(vectors: np.ndarray, turns: np.ndarray) -> np.ndarray:
     theta = np.linalg.norm(turns, axis=1, keepdims=True)
     with np.errstate(divide="ignore", invalid="ignore"):
         axis = np.where(theta > 1e-12, turns / theta, 0.0)
-    return (vectors * np.cos(theta) + np.cross(axis, vectors) * np.sin(theta)
-            + axis * (axis * vectors).sum(axis=1, keepdims=True) * (1 - np.cos(theta)))
+    return (
+        vectors * np.cos(theta)
+        + np.cross(axis, vectors) * np.sin(theta)
+        + axis * (axis * vectors).sum(axis=1, keepdims=True) * (1 - np.cos(theta))
+    )
 
 
 def look_at(position, target, up=(0.0, 0.0, 1.0)) -> tuple[np.ndarray, np.ndarray]:
@@ -158,54 +175,72 @@ def look_at(position, target, up=(0.0, 0.0, 1.0)) -> tuple[np.ndarray, np.ndarra
 # Pitch size: a vector (length, width, goal width, 1). A standard mark or line knows its position as
 # coefficients on it ("on_size"), so an unknown size can be fitted along with the camera.
 
+
 def nominal_size(goal_width: float | None = None, kind: str | None = None) -> tuple:
     """The typical size to start from when a pitch's is not known: of its kind of pitch (formats.py) when the
     match file says the game, else of the game its goals are made for (5-a-side, goals 3 m; 11-a-side)."""
     from .formats import PITCHES, pitch_of
+
     return (PITCHES[kind] if kind else pitch_of(None, goal_width)).size
+
+
 SIZE_NAMES = ("length_m", "width_m", "goal_width_m")
 
 
 @dataclass
 class KnownPoint:
     name: str
-    pitch: tuple[float, float]     # metres, on the ground (at the nominal size when on_size is set)
+    pitch: tuple[float, float]  # metres, on the ground (at the nominal size when on_size is set)
     pixel: tuple[float, float]
-    on_size: tuple | None = None   # ((x coefficients), (y coefficients)) on (length, width, goal, 1)
-    at_s: float | None = None      # a camera that follows play: the second of the video it was clicked on
+    on_size: tuple | None = None  # ((x coefficients), (y coefficients)) on (length, width, goal, 1)
+    at_s: float | None = None  # a camera that follows play: the second of the video it was clicked on
 
 
 @dataclass
 class LinePoints:
     """Pixels clicked along one straight line of the pitch: x = value or y = value (value None = unknown:
     the line is only known to be straight and parallel to that axis, like a turf stripe)."""
+
     name: str
-    axis: str                      # "x" or "y"
+    axis: str  # "x" or "y"
     value: float | None
     pixels: list = field(default_factory=list)
-    on_size: tuple | None = None   # coefficients of the value on (length, width, goal, 1)
-    at_s: float | None = None      # a camera that follows play: the second of the video they were clicked on
+    on_size: tuple | None = None  # coefficients of the value on (length, width, goal, 1)
+    at_s: float | None = None  # a camera that follows play: the second of the video they were clicked on
 
 
 @dataclass
 class Fit:
     model: CameraModel
     rms_px: float
-    point_errors: list             # (name, pixels, metres) per known point
-    line_errors: list              # (name, rms pixels, max metres) per line
-    line_values: dict              # fitted position of the lines given as unknown
-    size: tuple | None = None      # pitch (length, width, goal width) used or found, in metres
-    estimated: tuple = ()          # which of SIZE_NAMES were found by the fit rather than given
-    scale_known: bool = True       # False: shape found, but the whole pitch could be bigger or smaller
+    point_errors: list  # (name, pixels, metres) per known point
+    line_errors: list  # (name, rms pixels, max metres) per line
+    line_values: dict  # fitted position of the lines given as unknown
+    size: tuple | None = None  # pitch (length, width, goal width) used or found, in metres
+    estimated: tuple = ()  # which of SIZE_NAMES were found by the fit rather than given
+    scale_known: bool = True  # False: shape found, but the whole pitch could be bigger or smaller
 
     def scaled(self, factor: float) -> "Fit":
         """Same camera and pitch, everything `factor` times bigger (once the real scale is known)."""
-        model = CameraModel(self.model.width, self.model.height, self.model.focal, self.model.k1,
-                            self.model.k2, self.model.rotation, self.model.translation * factor)
-        return Fit(model, self.rms_px, [(n, px, m * factor) for n, px, m in self.point_errors],
-                   [(n, px, m * factor) for n, px, m in self.line_errors],
-                   {n: v * factor for n, v in self.line_values.items()},
-                   tuple(v * factor for v in self.size) if self.size else None, self.estimated, True)
+        model = CameraModel(
+            self.model.width,
+            self.model.height,
+            self.model.focal,
+            self.model.k1,
+            self.model.k2,
+            self.model.rotation,
+            self.model.translation * factor,
+        )
+        return Fit(
+            model,
+            self.rms_px,
+            [(n, px, m * factor) for n, px, m in self.point_errors],
+            [(n, px, m * factor) for n, px, m in self.line_errors],
+            {n: v * factor for n, v in self.line_values.items()},
+            tuple(v * factor for v in self.size) if self.size else None,
+            self.estimated,
+            True,
+        )
 
 
 def _normaliser(p: np.ndarray) -> np.ndarray:
@@ -228,7 +263,7 @@ def _ground_homography(world: np.ndarray, image: np.ndarray, line_world: list, l
         a, b, c = np.linalg.inv(tw).T @ line
         for m in np.c_[pixels, np.ones(len(pixels))] @ ti.T:
             rows.append(np.r_[a * m, b * m, c * m])
-    to_ground = np.linalg.svd(np.array(rows))[2][-1].reshape(3, 3)       # image -> ground, normalised
+    to_ground = np.linalg.svd(np.array(rows))[2][-1].reshape(3, 3)  # image -> ground, normalised
     return np.linalg.inv(np.linalg.inv(tw) @ to_ground @ ti)
 
 
@@ -250,6 +285,7 @@ def _least_squares(fun, x: np.ndarray, free: np.ndarray, iterations: int = 100) 
         moved = x.copy()
         moved[index] = values
         return fun(moved)
+
     v = x[index]
     r = at(v)
     cost, damping = float(r @ r), 1e-3
@@ -280,8 +316,15 @@ class _Problem:
     """Unknowns: log focal, k1, k2, small rotation, translation, the position of each unknown line, then the
     log of each unknown pitch size."""
 
-    def __init__(self, points: list[KnownPoint], lines: list[LinePoints], width: int, height: int,
-                 size: tuple | None, nominal: tuple | None = None):
+    def __init__(
+        self,
+        points: list[KnownPoint],
+        lines: list[LinePoints],
+        width: int,
+        height: int,
+        size: tuple | None,
+        nominal: tuple | None = None,
+    ):
         self.width, self.height = width, height
         self.scale = np.hypot(width, height) / 2
         centre = np.array([width / 2, height / 2])
@@ -300,24 +343,31 @@ class _Problem:
         nominal = nominal or nominal_size(size[2])
         self.size0 = np.array([v if v is not None else nominal[i] for i, v in enumerate(size)] + [1.0])
         self.fixed = np.array([p.pitch for p in points], float).reshape(-1, 2)
-        self.terms = np.array([p.on_size if (self.sized and p.on_size is not None) else np.zeros((2, 4))
-                               for p in points], float).reshape(-1, 2, 4)
+        self.terms = np.array(
+            [p.on_size if (self.sized and p.on_size is not None) else np.zeros((2, 4)) for p in points], float
+        ).reshape(-1, 2, 4)
         self.has_terms = np.array([self.sized and p.on_size is not None for p in points], bool)
-        self.line_terms = [np.array(ln.on_size, float) if self.sized and ln.on_size is not None else None
-                           for ln in self.lines]
+        self.line_terms = [
+            np.array(ln.on_size, float) if self.sized and ln.on_size is not None else None for ln in self.lines
+        ]
         used = np.zeros(3, bool)
         for t in list(self.terms[self.has_terms]) + [t[None] for t in self.line_terms if t is not None]:
             used |= np.abs(t[..., :3]).reshape(-1, 3).sum(axis=0) > 0
         self.free_size = [i for i in range(3) if size[i] is None and used[i]]
         # a mark or a line at a set distance from a goal line, a post or the centre (the areas, the penalty spots,
         # the centre circle of a bigger pitch) is in metres too
-        set_distance = any(np.abs(t[..., 3]).sum() > 0 for t in list(self.terms[self.has_terms])
-                           + [t for t in self.line_terms if t is not None])
-        metres_given = any(size[i] is not None and used[i] for i in range(3)) or set_distance or \
-            np.abs(self.fixed[~self.has_terms]).sum() > 0 or \
-            any(t is None and ln.value not in (None, 0) for ln, t in zip(self.lines, self.line_terms))
+        set_distance = any(
+            np.abs(t[..., 3]).sum() > 0
+            for t in list(self.terms[self.has_terms]) + [t for t in self.line_terms if t is not None]
+        )
+        metres_given = (
+            any(size[i] is not None and used[i] for i in range(3))
+            or set_distance
+            or np.abs(self.fixed[~self.has_terms]).sum() > 0
+            or any(t is None and ln.value not in (None, 0) for ln, t in zip(self.lines, self.line_terms))
+        )
         self.gauge = None
-        if self.free_size and not metres_given:   # nothing in metres: only the shape can be found
+        if self.free_size and not metres_given:  # nothing in metres: only the shape can be found
             self.gauge = self.free_size.pop(0)
         world0 = self.world(self.size0)
         self.middle = world0.mean(axis=0)
@@ -342,7 +392,7 @@ class _Problem:
         for j, i in enumerate(self.free_size):
             size[i] = np.exp(x[self.base + j])
         values = [ln.value if t is None else float(t @ size) for ln, t in zip(self.lines, self.line_terms)]
-        for i, v in zip(self.unknown, x[9:self.base]):
+        for i, v in zip(self.unknown, x[9 : self.base]):
             values[i] = v
         return np.exp(x[0]), x[1], x[2], rotation, x[6:9], values, size
 
@@ -370,15 +420,23 @@ class _Problem:
         # physical sense: the lens stays one-to-one over the image and every click, the camera is above the
         # ground, unknown lines stay near the pitch, the pitch keeps the shape of a pitch
         r = np.linspace(0, self.reach, 18)
-        slope, stretch = 1 - k1 * r ** 2 - 3 * k2 * r ** 4, 1 + k1 * r ** 2 + k2 * r ** 4
+        slope, stretch = 1 - k1 * r**2 - 3 * k2 * r**4, 1 + k1 * r**2 + k2 * r**4
         out.append(1e3 * (np.maximum(0, 0.05 - slope) + np.maximum(0, 0.05 - stretch)))
         height = abs((rotation.T @ t)[2])
         out.append([100 * max(0.0, 0.5 * size[0] / 30 - height)])
-        out.append([10 * max(0.0, abs(v - self.middle[0 if self.lines[i].axis == "x" else 1]) - 2 * self.extent)
-                    for i, v in zip(self.unknown, x[9:self.base])])
+        out.append(
+            [
+                10 * max(0.0, abs(v - self.middle[0 if self.lines[i].axis == "x" else 1]) - 2 * self.extent)
+                for i, v in zip(self.unknown, x[9 : self.base])
+            ]
+        )
         ratio, goal = size[1] / size[0], size[2] / size[1]
-        out.append([1e3 * (max(0.0, 0.3 - ratio) + max(0.0, ratio - 1.0)),
-                    1e3 * (max(0.0, 0.08 - goal) + max(0.0, goal - 0.45))])
+        out.append(
+            [
+                1e3 * (max(0.0, 0.3 - ratio) + max(0.0, ratio - 1.0)),
+                1e3 * (max(0.0, 0.08 - goal) + max(0.0, goal - 0.45)),
+            ]
+        )
         res = np.concatenate(out)
         return np.where(np.isfinite(res), res, 1e6)
 
@@ -388,11 +446,14 @@ class _Problem:
     def start(self, focal: float, k1: float) -> np.ndarray | None:
         """First guess for a given focal length and lens: linear fit of the ground homography, then the pose."""
         undistorted, _ = undistort(self.q_points, k1, 0.0)
-        _, _, _, _, _, values, size = self.unpack(np.r_[0.0, 0, 0, np.zeros(6), np.zeros(len(self.unknown)),
-                                                        np.log(self.size0[self.free_size])])
+        _, _, _, _, _, values, size = self.unpack(
+            np.r_[0.0, 0, 0, np.zeros(6), np.zeros(len(self.unknown)), np.log(self.size0[self.free_size])]
+        )
         known = [i for i in range(len(self.lines)) if i not in self.unknown]
-        line_world = [np.array([1.0, 0, -values[i]]) if self.lines[i].axis == "x" else np.array([0, 1.0, -values[i]])
-                      for i in known]
+        line_world = [
+            np.array([1.0, 0, -values[i]]) if self.lines[i].axis == "x" else np.array([0, 1.0, -values[i]])
+            for i in known
+        ]
         line_image = [undistort(self.q_lines[i], k1, 0.0)[0] / focal for i in known]
         if not (np.isfinite(undistorted).all() and all(np.isfinite(m).all() for m in line_image)):
             return None
@@ -400,10 +461,11 @@ class _Problem:
         h = _ground_homography(world, undistorted / focal, line_world, line_image)
         rotation, t = _pose_from_homography(h, world)
         self.base_rotation = rotation
-        x = np.r_[np.log(focal), k1, 0.0, np.zeros(3), t, np.zeros(len(self.unknown)),
-                  np.log(self.size0[self.free_size])]
+        x = np.r_[
+            np.log(focal), k1, 0.0, np.zeros(3), t, np.zeros(len(self.unknown)), np.log(self.size0[self.free_size])
+        ]
         model = CameraModel(self.width, self.height, focal, k1, 0.0, rotation, t)
-        for j, i in enumerate(self.unknown):   # unknown lines: where their pixels land on the ground
+        for j, i in enumerate(self.unknown):  # unknown lines: where their pixels land on the ground
             axis = 0 if self.lines[i].axis == "x" else 1
             found = np.nanmedian(model.to_ground(self.lines[i].pixels)[:, axis])
             x[9 + j] = found if np.isfinite(found) else self.middle[axis]
@@ -413,16 +475,25 @@ class _Problem:
 def check_geometry(points: list[KnownPoint]):
     """Raises ValueError (with what to do) when the known points cannot fix the camera."""
     if len(points) < 4:
-        raise ValueError(f"{len(points)} known points: at least 4 are needed (corners, goal posts, halfway line "
-                         "ends, centre spot...), spread over the pitch")
+        raise ValueError(
+            f"{len(points)} known points: at least 4 are needed (corners, goal posts, halfway line "
+            "ends, centre spot...), spread over the pitch"
+        )
     world = np.array([p.pitch for p in points], float)
     spread = np.linalg.svd(world - world.mean(axis=0), compute_uv=False)
     if spread[1] < 0.05 * spread[0]:
         raise ValueError("the known points are almost on one line: add one away from that line")
 
 
-def fit(points: list[KnownPoint], lines: list[LinePoints], width: int, height: int,
-        terms: int | None = None, size: tuple | None = None, nominal: tuple | None = None) -> Fit:
+def fit(
+    points: list[KnownPoint],
+    lines: list[LinePoints],
+    width: int,
+    height: int,
+    terms: int | None = None,
+    size: tuple | None = None,
+    nominal: tuple | None = None,
+) -> Fit:
     """Fits the camera model. terms = number of lens distortion terms (0, 1, 2); None = as many as the
     number of clicks allows. size = (length, width, goal width) of the pitch with None for what is unknown:
     the fit then finds it from the marks and lines that depend on it (only its shape when no length at all is
@@ -434,11 +505,12 @@ def fit(points: list[KnownPoint], lines: list[LinePoints], width: int, height: i
     lines = [ln for ln in lines if ln.pixels]
     problem = _Problem(points, lines, width, height, size, nominal)
     if terms is None:
-        constraints = 2 * len(points) + sum(len(ln.pixels) for ln in lines) - len(problem.unknown) - \
-            len(problem.free_size)
+        constraints = (
+            2 * len(points) + sum(len(ln.pixels) for ln in lines) - len(problem.unknown) - len(problem.free_size)
+        )
         terms = 2 if constraints >= 16 else 1 if constraints >= 11 else 0
     guesses = []
-    for k1 in ((0.0, -0.2, -0.4, -0.6) if terms else (0.0,)):
+    for k1 in (0.0, -0.2, -0.4, -0.6) if terms else (0.0,):
         for focal in (0.4, 0.55, 0.75, 1.0, 1.4):
             x = problem.start(focal, k1)
             if x is not None:
@@ -477,9 +549,23 @@ class _SightProblem(_Problem):
     def __init__(self, points, lines, sights, line_sights, width, height, size, nominal=None):
         blank = [KnownPoint(p.name, p.pitch, (width / 2, height / 2), p.on_size) for p in points]
         kept = [i for i, ln in enumerate(lines) if ln.pixels]
-        super().__init__(blank, [LinePoints(lines[i].name, lines[i].axis, lines[i].value,
-                                            [(width / 2, height / 2)] * len(lines[i].pixels), lines[i].on_size)
-                                 for i in kept], width, height, size, nominal)
+        super().__init__(
+            blank,
+            [
+                LinePoints(
+                    lines[i].name,
+                    lines[i].axis,
+                    lines[i].value,
+                    [(width / 2, height / 2)] * len(lines[i].pixels),
+                    lines[i].on_size,
+                )
+                for i in kept
+            ],
+            width,
+            height,
+            size,
+            nominal,
+        )
         self.sights = np.asarray(sights, float).reshape(-1, 3)
         self.line_sights = [np.asarray(line_sights[i], float).reshape(-1, 3) for i in kept]
 
@@ -491,42 +577,52 @@ class _SightProblem(_Problem):
     @staticmethod
     def two_points(axis: str, value: float) -> np.ndarray:
         """Two points of the line axis = value, on the ground."""
-        return np.array([[value, -50.0, 0.0], [value, 50.0, 0.0]] if axis == "x" else
-                        [[-50.0, value, 0.0], [50.0, value, 0.0]])
+        return np.array(
+            [[value, -50.0, 0.0], [value, 50.0, 0.0]] if axis == "x" else [[-50.0, value, 0.0], [50.0, value, 0.0]]
+        )
 
     def residuals(self, x) -> np.ndarray:
         focal, _, _, rotation, t, values, size = self.unpack(x)
-        gain = self.scale   # an angle, in pixels of a picture whose focal is 1: one that grew with the focal
-        world = self.world(size)   # would let the fit shrink the focal to nothing, and every error with it
+        gain = self.scale  # an angle, in pixels of a picture whose focal is 1: one that grew with the focal
+        world = self.world(size)  # would let the fit shrink the focal to nothing, and every error with it
         cam = np.c_[world, np.zeros(len(world))] @ rotation.T + t
         cam = cam / np.maximum(np.linalg.norm(cam, axis=1, keepdims=True), 1e-9)
         out = [((self.directions(self.sights, focal) - cam) * gain).ravel()]
         for line, sights, value in zip(self.lines, self.line_sights, values):
             a, b = self.two_points(line.axis, value) @ rotation.T + t
-            across = np.cross(a, b)   # the plane through the camera and the line: a sight on the line lies in it
+            across = np.cross(a, b)  # the plane through the camera and the line: a sight on the line lies in it
             out.append(self.directions(sights, focal) @ (across / max(np.linalg.norm(across), 1e-9)) * gain)
         height = abs((rotation.T @ t)[2])
         out.append([100 * max(0.0, 0.5 * size[0] / 30 - height)])
-        out.append([10 * max(0.0, abs(v - self.middle[0 if self.lines[i].axis == "x" else 1]) - 2 * self.extent)
-                    for i, v in zip(self.unknown, x[9:self.base])])
+        out.append(
+            [
+                10 * max(0.0, abs(v - self.middle[0 if self.lines[i].axis == "x" else 1]) - 2 * self.extent)
+                for i, v in zip(self.unknown, x[9 : self.base])
+            ]
+        )
         ratio, goal = size[1] / size[0], size[2] / size[1]
-        out.append([1e3 * (max(0.0, 0.3 - ratio) + max(0.0, ratio - 1.0)),
-                    1e3 * (max(0.0, 0.08 - goal) + max(0.0, goal - 0.45))])
+        out.append(
+            [
+                1e3 * (max(0.0, 0.3 - ratio) + max(0.0, ratio - 1.0)),
+                1e3 * (max(0.0, 0.08 - goal) + max(0.0, goal - 0.45)),
+            ]
+        )
         res = np.concatenate([np.ravel(part) for part in out])
         return np.where(np.isfinite(res), res, 1e6)
 
     def start(self, focal: float, k1: float = 0.0) -> np.ndarray | None:
         """First guess for a focal length: a picture is made up, looking where the sights look on average, and
         the ground homography fitted in it from the sights it holds (less than 75 degrees from its middle)."""
-        _, _, _, _, _, values, size = self.unpack(np.r_[0.0, 0, 0, np.zeros(6), np.zeros(len(self.unknown)),
-                                                        np.log(self.size0[self.free_size])])
+        _, _, _, _, _, values, size = self.unpack(
+            np.r_[0.0, 0, 0, np.zeros(6), np.zeros(len(self.unknown)), np.log(self.size0[self.free_size])]
+        )
         rays = self.directions(self.sights, focal)
         every = np.concatenate([rays] + [self.directions(s, focal) for s in self.line_sights])
         ahead = every.sum(axis=0)
         ahead /= np.linalg.norm(ahead)
         right = np.cross([0.0, 1.0, 0.0], ahead)
         right /= np.linalg.norm(right)
-        turn = np.array([right, np.cross(ahead, right), ahead])   # the camera frame -> the made-up picture
+        turn = np.array([right, np.cross(ahead, right), ahead])  # the camera frame -> the made-up picture
         seen = rays @ turn.T
         front = seen[:, 2] > 0.25
         if front.sum() < 4:
@@ -538,8 +634,9 @@ class _SightProblem(_Problem):
             there = self.directions(self.line_sights[i], focal) @ turn.T
             there = there[there[:, 2] > 0.25]
             if len(there):
-                line_world.append(np.array([1.0, 0, -values[i]]) if self.lines[i].axis == "x" else
-                                  np.array([0, 1.0, -values[i]]))
+                line_world.append(
+                    np.array([1.0, 0, -values[i]]) if self.lines[i].axis == "x" else np.array([0, 1.0, -values[i]])
+                )
                 line_image.append(there[:, :2] / there[:, 2:3])
         try:
             h = _ground_homography(world[front], seen[front, :2] / seen[front, 2:3], line_world, line_image)
@@ -547,14 +644,28 @@ class _SightProblem(_Problem):
         except np.linalg.LinAlgError:
             return None
         self.base_rotation = turn.T @ rotation
-        x = np.r_[np.log(focal), 0.0, 0.0, np.zeros(3), turn.T @ t,
-                  [self.middle[0 if self.lines[i].axis == "x" else 1] for i in self.unknown],
-                  np.log(self.size0[self.free_size])]
+        x = np.r_[
+            np.log(focal),
+            0.0,
+            0.0,
+            np.zeros(3),
+            turn.T @ t,
+            [self.middle[0 if self.lines[i].axis == "x" else 1] for i in self.unknown],
+            np.log(self.size0[self.free_size]),
+        ]
         return x if np.isfinite(x).all() else None
 
 
-def fit_sights(points: list[KnownPoint], lines: list[LinePoints], sights, line_sights, width: int, height: int,
-               size: tuple | None = None, nominal: tuple | None = None) -> Fit:
+def fit_sights(
+    points: list[KnownPoint],
+    lines: list[LinePoints],
+    sights,
+    line_sights,
+    width: int,
+    height: int,
+    size: tuple | None = None,
+    nominal: tuple | None = None,
+) -> Fit:
     """Fits a camera that follows play from lines of sight (see `_SightProblem`): `sights` for the known points,
     `line_sights` for the points of each line, in the frame of the camera at the moment its model is wanted for.
     No lens terms. The errors of the result are in pixels at the middle of a picture."""
@@ -584,10 +695,15 @@ def fit_sights(points: list[KnownPoint], lines: list[LinePoints], sights, line_s
         out = place[:2] + along[:, None] * rays[:, :2]
         out[~(along > 0)] = np.nan
         return out
+
     world = problem.world(found)
     cam = np.c_[world, np.zeros(len(world))] @ rotation.T + t
-    off = np.linalg.norm(problem.directions(problem.sights, focal)
-                         - cam / np.linalg.norm(cam, axis=1, keepdims=True), axis=1) * gain
+    off = (
+        np.linalg.norm(
+            problem.directions(problem.sights, focal) - cam / np.linalg.norm(cam, axis=1, keepdims=True), axis=1
+        )
+        * gain
+    )
     metres = np.linalg.norm(ground(problem.sights) - world, axis=1)
     point_errors = [(p.name, float(px), float(m)) for p, px, m in zip(points, off, metres)]
     errors, line_errors = list(off), []
@@ -596,8 +712,13 @@ def fit_sights(points: list[KnownPoint], lines: list[LinePoints], sights, line_s
         across = np.cross(a, b)
         px = np.abs(problem.directions(sights, focal) @ (across / np.linalg.norm(across))) * gain
         away = np.abs(ground(sights)[:, 0 if line.axis == "x" else 1] - value)
-        line_errors.append((line.name, float(np.sqrt(np.mean(px ** 2))),
-                            float(np.nanmax(away)) if np.isfinite(away).any() else float("nan")))
+        line_errors.append(
+            (
+                line.name,
+                float(np.sqrt(np.mean(px**2))),
+                float(np.nanmax(away)) if np.isfinite(away).any() else float("nan"),
+            )
+        )
         errors.extend(px)
     unknown = {ln.name: float(v) for ln, v in zip(problem.lines, values) if ln.value is None}
     result = Fit(model, float(np.sqrt(np.mean(np.square(errors)))), point_errors, line_errors, unknown)
@@ -624,8 +745,13 @@ def _report(model: CameraModel, points: list[KnownPoint], lines: list[LinePoints
         snapped[:, axis] = value
         off_px = np.linalg.norm(model.to_image(snapped) - np.array(line.pixels, float), axis=1)
         seen = np.isfinite(off_px)
-        line_errors.append((line.name, float(np.sqrt(np.mean(off_px[seen] ** 2))) if seen.any() else float("nan"),
-                            float(np.max(off_m[seen])) if seen.any() else float("nan")))
+        line_errors.append(
+            (
+                line.name,
+                float(np.sqrt(np.mean(off_px[seen] ** 2))) if seen.any() else float("nan"),
+                float(np.max(off_m[seen])) if seen.any() else float("nan"),
+            )
+        )
         errors.extend(off_px)
     rms = float(np.sqrt(np.nanmean(np.square(errors)))) if errors else 0.0
     unknown = {ln.name: float(v) for ln, v in zip(lines, values) if ln.value is None}
@@ -634,7 +760,7 @@ def _report(model: CameraModel, points: list[KnownPoint], lines: list[LinePoints
 
 # ------------------------------------------------------------------------------------------ the pitch scale
 
-PERSON_HEIGHT_M = 1.75   # median height of a detection box around an adult player (standing or running)
+PERSON_HEIGHT_M = 1.75  # median height of a detection box around an adult player (standing or running)
 
 
 def heights(model: CameraModel, boxes) -> np.ndarray:
@@ -643,12 +769,12 @@ def heights(model: CameraModel, boxes) -> np.ndarray:
     boxes = np.asarray(boxes, float).reshape(-1, 4)
     middle = (boxes[:, 0] + boxes[:, 2]) / 2
     feet = np.c_[model.to_ground(np.c_[middle, boxes[:, 3]]), np.zeros(len(boxes))]
-    rays = model.rays(np.c_[middle, boxes[:, 1]]) @ model.rotation           # head directions, pitch frame
+    rays = model.rays(np.c_[middle, boxes[:, 1]]) @ model.rotation  # head directions, pitch frame
     origin = model.position()
     # closest points between the head ray (origin + s * ray) and the vertical through the feet (feet + z * up)
     w = origin - feet
-    a, b = (rays ** 2).sum(axis=1), rays[:, 2]
+    a, b = (rays**2).sum(axis=1), rays[:, 2]
     d, e = (rays * w).sum(axis=1), w[:, 2]
     with np.errstate(divide="ignore", invalid="ignore"):
-        z = (a * e - b * d) / (a - b ** 2)
+        z = (a * e - b * d) / (a - b**2)
     return z * np.sign(origin[2])

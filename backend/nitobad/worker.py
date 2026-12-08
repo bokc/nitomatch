@@ -29,6 +29,7 @@ the job was deleted, every call about it answers 409: the worker drops it at onc
 A football job also has `videos` (every camera) and `setup` (the match's bundle): see
 nitomatch/sports/football/worker.py.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -90,8 +91,10 @@ class Server:
 
     def post(self, path: str, body: dict) -> dict:
         request = urllib.request.Request(
-            urljoin(self.base, f"api/worker/{path}"), data=json.dumps(body).encode(),
-            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
+            urljoin(self.base, f"api/worker/{path}"),
+            data=json.dumps(body).encode(),
+            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
+        )
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 return json.load(response)
@@ -115,8 +118,9 @@ class Server:
         where = self.post(f"jobs/{job_id}/outputs/", {"name": name, "content_type": content_type})
         headers = {**where.get("headers", {}), "Content-Length": str(path.stat().st_size)}
         with open(path, "rb") as body:
-            request = urllib.request.Request(self.link(where["url"]), data=body, headers=headers,
-                                             method=where.get("method", "PUT"))
+            request = urllib.request.Request(
+                self.link(where["url"]), data=body, headers=headers, method=where.get("method", "PUT")
+            )
             # a long video on a home line: the transfer has no time limit, only a stalled one does
             urllib.request.urlopen(request, timeout=self.timeout * 4).close()
 
@@ -167,8 +171,14 @@ def summary(stats: dict, seconds: float, device: str) -> dict:
     """The few figures the server shows next to the video; the rest is in stats.json."""
     events = stats.get("events") or {}
     return {
-        "players": [{"name": p.get("name", ""), "distance_m": round(p.get("distance_m") or 0, 1),
-                     "max_speed_kmh": round(p.get("max_speed_kmh") or 0, 1)} for p in stats.get("players", [])],
+        "players": [
+            {
+                "name": p.get("name", ""),
+                "distance_m": round(p.get("distance_m") or 0, 1),
+                "max_speed_kmh": round(p.get("max_speed_kmh") or 0, 1),
+            }
+            for p in stats.get("players", [])
+        ],
         "rally_count": events.get("rally_count"),
         "shots_total": events.get("shots_total"),
         "score_start": events.get("score_start"),
@@ -218,9 +228,11 @@ def work(server: Server, job: dict, workdir: Path, device: str = "", run=None) -
     football = job.get("sport") == "football"
     run = run or (analyse_football if football else analyse)
     job_id, video = job["id"], job["video"]
-    log(f"analysis {job_id}: {video.get('duration_s') or 0:.0f} s of {job['sport']}"
+    log(
+        f"analysis {job_id}: {video.get('duration_s') or 0:.0f} s of {job['sport']}"
         + (f" ({len(job.get('videos') or [video])} cameras)" if football else "")
-        + f", attempt {job.get('attempt', 1)}")
+        + f", attempt {job.get('attempt', 1)}"
+    )
     folder = Path(tempfile.mkdtemp(prefix=f"{job_id[:8]}-", dir=workdir))
     token = CancelToken()
     every = max(REPORT_MIN_S, min(REPORT_MAX_S, float(job.get("silence_seconds") or 300) / 10))
@@ -235,8 +247,11 @@ def work(server: Server, job: dict, workdir: Path, device: str = "", run=None) -
                 source = folder / (name if name.strip(".") else "video.mp4")
                 server.download(video["url"], source, video.get("size"))
                 found = run(source, folder / "out", job["settings"], report)
-                results = [(name, folder / "out" / name, content_type) for name, content_type in OUTPUTS.items()
-                           if (folder / "out" / name).is_file()]
+                results = [
+                    (name, folder / "out" / name, content_type)
+                    for name, content_type in OUTPUTS.items()
+                    if (folder / "out" / name).is_file()
+                ]
             seconds = time.time() - started
             sent = []
             report("upload", 0.0)
@@ -282,8 +297,10 @@ def ready(sports: list[str]) -> str:
         from .shuttle import ShuttleTracker
 
         if not ShuttleTracker.available():
-            raise Stop("shuttle weights not found: run python scripts/download_models.py first"
-                       " (or leave badminton out: --sports football)")
+            raise Stop(
+                "shuttle weights not found: run python scripts/download_models.py first"
+                " (or leave badminton out: --sports football)"
+            )
     if "football" in sports:
         try:
             import nitomatch.sports.football.worker  # noqa: F401
@@ -302,17 +319,29 @@ def sports_of(text: str) -> list[str]:
 
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="worker", description="NitoMatch: analyse the videos a server hands out.")
-    ap.add_argument("--server", default=os.environ.get("NITOMATCH_WORKER_SERVER", ""),
-                    help="address of the server, e.g. https://app.nitomatch.com (or NITOMATCH_WORKER_SERVER)")
-    ap.add_argument("--token", default=os.environ.get("NITOMATCH_WORKER_TOKEN", ""),
-                    help="this worker's token (better given as NITOMATCH_WORKER_TOKEN)")
-    ap.add_argument("--workdir", type=Path, default=Path(tempfile.gettempdir()) / "nitomatch-worker",
-                    help="where videos are kept while they are analysed (removed after each one)")
+    ap.add_argument(
+        "--server",
+        default=os.environ.get("NITOMATCH_WORKER_SERVER", ""),
+        help="address of the server, e.g. https://app.nitomatch.com (or NITOMATCH_WORKER_SERVER)",
+    )
+    ap.add_argument(
+        "--token",
+        default=os.environ.get("NITOMATCH_WORKER_TOKEN", ""),
+        help="this worker's token (better given as NITOMATCH_WORKER_TOKEN)",
+    )
+    ap.add_argument(
+        "--workdir",
+        type=Path,
+        default=Path(tempfile.gettempdir()) / "nitomatch-worker",
+        help="where videos are kept while they are analysed (removed after each one)",
+    )
     ap.add_argument("--poll", type=float, default=10, help="seconds between two questions when there is no work")
     ap.add_argument("--once", action="store_true", help="stop after one analysis, or at once when there is none")
-    ap.add_argument("--sports", default=os.environ.get("NITOMATCH_WORKER_SPORTS", ",".join(SPORTS)),
-                    help=f"the sports to take, separated by commas (default: {','.join(SPORTS)}, "
-                         "or NITOMATCH_WORKER_SPORTS)")
+    ap.add_argument(
+        "--sports",
+        default=os.environ.get("NITOMATCH_WORKER_SPORTS", ",".join(SPORTS)),
+        help=f"the sports to take, separated by commas (default: {','.join(SPORTS)}, or NITOMATCH_WORKER_SPORTS)",
+    )
     return ap
 
 

@@ -4,6 +4,7 @@ Jobs are analysed one at a time, in the order they were started. The user can ca
 at any moment: a job that waits leaves the queue at once, the one being analysed is asked
 to stop (see cancel.py) and the worker moves on to the next.
 """
+
 from __future__ import annotations
 
 import json
@@ -28,8 +29,16 @@ QUICK_WEIGHTS = {"detect": (0.0, 0.03), "shuttle": (0.03, 0.03), "track": (0.06,
 # a run that only draws the video again (the results come from the caches): its progress is the drawing's
 REDRAW_WEIGHTS = {"detect": (0.0, 0.01), "shuttle": (0.01, 0.01), "track": (0.02, 0.06), "render": (0.08, 0.92)}
 # what the owner may change once the analysis is done, without analysing the video again
-CORRECTABLE = ("rally_overrides", "hit_overrides", "team_names", "player_names", "score_start", "score_final",
-               "score_sequence", "handed")
+CORRECTABLE = (
+    "rally_overrides",
+    "hit_overrides",
+    "team_names",
+    "player_names",
+    "score_start",
+    "score_final",
+    "score_sequence",
+    "handed",
+)
 
 
 def said(settings: dict | None) -> dict:
@@ -80,13 +89,23 @@ def _register(root: Path, d: Path, filename: str, video: str | Path, where: dict
         raise
     h, w = thumb.shape[:2]
     scale = 480 / max(w, h)
-    cv2.imwrite(str(d / "thumb.jpg"), cv2.resize(thumb, (int(w * scale), int(h * scale))),
-                [cv2.IMWRITE_JPEG_QUALITY, 85])
+    cv2.imwrite(
+        str(d / "thumb.jpg"), cv2.resize(thumb, (int(w * scale), int(h * scale))), [cv2.IMWRITE_JPEG_QUALITY, 85]
+    )
     now = time.time()
     job = {
-        "id": d.name, "filename": filename, **where, "created_at": now, "updated_at": now,
-        "status": "uploaded", "stage": None, "progress": 0.0, "error": None, "meta": meta,
-        "settings": None, "has_output": False,
+        "id": d.name,
+        "filename": filename,
+        **where,
+        "created_at": now,
+        "updated_at": now,
+        "status": "uploaded",
+        "stage": None,
+        "progress": 0.0,
+        "error": None,
+        "meta": meta,
+        "settings": None,
+        "has_output": False,
     }
     write_job(root, job)
     return job
@@ -222,12 +241,28 @@ class JobStore:
             shown = job["settings"] if job["status"] == "done" else None
             # the settings the video on disk was drawn with: a job analysed before they were kept has the
             # video of its result
-            drawn = job.get("video_settings") or (shown if job.get("has_output") and not job.get("video_stale") else None)
-            job = self.update(job_id, settings=settings, result_settings=shown, status="queued", stage=None,
-                              progress=0.0, error=None, error_memory=None, queued_at=time.time(),
-                              cancelling=False, cancelled_at=None, cancelled_settings=None, render=bool(render),
-                              redraw=bool(redraw and render), correct_error=None,
-                              video_settings=drawn, video_at=job.get("video_at") or job.get("finished_at"))
+            drawn = job.get("video_settings") or (
+                shown if job.get("has_output") and not job.get("video_stale") else None
+            )
+            job = self.update(
+                job_id,
+                settings=settings,
+                result_settings=shown,
+                status="queued",
+                stage=None,
+                progress=0.0,
+                error=None,
+                error_memory=None,
+                queued_at=time.time(),
+                cancelling=False,
+                cancelled_at=None,
+                cancelled_settings=None,
+                render=bool(render),
+                redraw=bool(redraw and render),
+                correct_error=None,
+                video_settings=drawn,
+                video_at=job.get("video_at") or job.get("finished_at"),
+            )
             self.pending.append(job_id)
             self.wake.notify()
             return job
@@ -288,8 +323,15 @@ class JobStore:
         The caches of the steps that had finished stay in both cases."""
         with self.lock:
             job = self.get(job_id)
-            fields = dict(status="cancelled", stage=None, progress=0.0, cancelling=False, cancelled_at=time.time(),
-                          cancelled_settings=job["settings"], result_settings=None)
+            fields = dict(
+                status="cancelled",
+                stage=None,
+                progress=0.0,
+                cancelling=False,
+                cancelled_at=time.time(),
+                cancelled_settings=job["settings"],
+                result_settings=None,
+            )
             if job.get("result_settings") is not None:
                 fields.update(status="done", stage="done", progress=1.0, settings=job["result_settings"])
             return self.update(job_id, **fields)
@@ -359,8 +401,10 @@ class JobStore:
             else:
                 # the video of the previous run stays: it is stale when it was drawn with other settings
                 has_video = (self.dir(job_id) / "output.mp4").exists()
-                end.update(has_output=has_video,
-                           video_stale=has_video and said(settings) != said(self.get(job_id).get("video_settings")))
+                end.update(
+                    has_output=has_video,
+                    video_stale=has_video and said(settings) != said(self.get(job_id).get("video_settings")),
+                )
         except Cancelled:
             cancelled = True
         except Exception as exc:
@@ -371,8 +415,13 @@ class JobStore:
             shown = self.get(job_id).get("result_settings")
             if not render and shown is not None:
                 # a correction that fails: the result it was correcting is whole, and stays shown
-                end = dict(status="done", stage="done", progress=1.0, settings=shown,
-                           correct_error=str(exc) or type(exc).__name__)
+                end = dict(
+                    status="done",
+                    stage="done",
+                    progress=1.0,
+                    settings=shown,
+                    correct_error=str(exc) or type(exc).__name__,
+                )
         finally:
             free_gpu()
         with self.lock:

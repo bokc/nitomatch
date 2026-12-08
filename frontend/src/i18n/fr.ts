@@ -22,8 +22,14 @@ export default {
     openApp: "Ouvrir l'appli",
   },
   sports: {
-    badminton: { name: 'Badminton', desc: 'Joueurs, volant en 3D, coups, score décodé, stats et conseils. Simple et double.' },
-    football: { name: 'Football', desc: 'Foot à 5 avec une ou plusieurs caméras : joueurs nommés une fois, passes, tirs, buts, distance, vitesse, cartes de chaleur et rapport de match.' },
+    badminton: {
+      name: 'Badminton',
+      desc: 'Joueurs, volant en 3D, coups, score décodé, stats et conseils. Simple et double.',
+    },
+    football: {
+      name: 'Football',
+      desc: 'Foot à 5 avec une ou plusieurs caméras : joueurs nommés une fois, passes, tirs, buts, distance, vitesse, cartes de chaleur et rapport de match.',
+    },
     tennis: { name: 'Tennis', desc: 'Balle et rebonds, jeux, sets et tie-break.' },
     padel: { name: 'Padel', desc: 'Rebonds sur les vitres, double, score du tennis.' },
     squash: { name: 'Squash', desc: 'Balle rapide sur quatre murs, score en 11 points.' },
@@ -43,9 +49,19 @@ export default {
     live: 'HUD EN DIRECT',
     caption: "Match et HUD simulés dans ton navigateur : aucune vraie vidéo n'est utilisée.",
     screens: {
-      badminton: { badge: 'HUD EN DIRECT', caption: "Badminton : match et HUD simulés dans ton navigateur, aucune vraie vidéo n'est utilisée." },
-      footMatch: { badge: 'STATS DU MATCH', caption: 'Football : positions, possession, tirs et distance, de 5 à 11 joueurs par équipe. Données simulées.' },
-      footPlayer: { badge: 'FICHE JOUEUR', caption: 'Football : chaque joueur reconnu à son numéro, avec sa carte de chaleur et ses stats. Données simulées.' },
+      badminton: {
+        badge: 'HUD EN DIRECT',
+        caption: "Badminton : match et HUD simulés dans ton navigateur, aucune vraie vidéo n'est utilisée.",
+      },
+      footMatch: {
+        badge: 'STATS DU MATCH',
+        caption: 'Football : positions, possession, tirs et distance, de 5 à 11 joueurs par équipe. Données simulées.',
+      },
+      footPlayer: {
+        badge: 'FICHE JOUEUR',
+        caption:
+          'Football : chaque joueur reconnu à son numéro, avec sa carte de chaleur et ses stats. Données simulées.',
+      },
     },
     foot: {
       possession: 'Possession',
@@ -61,7 +77,8 @@ export default {
     },
     sportsKicker: 'Sports',
     sportsTitle: 'Un moteur, plusieurs sports',
-    sportsLead: 'Le badminton et le foot à 5 sont prêts. Les autres sports arrivent, chacun avec ses règles, sa balle et ses coups, dans la même appli.',
+    sportsLead:
+      'Le badminton et le foot à 5 sont prêts. Les autres sports arrivent, chacun avec ses règles, sa balle et ses coups, dans la même appli.',
     available: 'Disponible',
     soon: 'Bientôt',
     sportsHelp: 'Envie d’aider à ajouter un sport ?',
@@ -69,24 +86,55 @@ export default {
     howKicker: 'Comment ça marche',
     howTitle: 'De la vidéo brute au HUD en quatre étapes',
     how: {
-      film: { title: 'Filme', text: "Un téléphone sur un pied, en hauteur, le terrain entier dans l'image. Le 1080p suffit." },
-      calibrate: { title: 'Calibre', text: 'Clique les 4 coins du terrain : NitoMatch les ajuste aux lignes et en déduit la caméra 3D.' },
-      analyse: { title: 'Analyse', text: 'Postures des joueurs (YOLO11), volant (TrackNetV3), frappes, échanges et score, sur ta carte graphique.' },
-      share: { title: 'Partage', text: 'Vidéo avec un HUD à tes couleurs, stats par joueur et conseils, corrigeables à la main.' },
+      film: {
+        title: 'Filme',
+        text: "Un téléphone sur un pied, en hauteur, le terrain entier dans l'image. Le 1080p suffit.",
+      },
+      calibrate: {
+        title: 'Calibre',
+        text: 'Clique les 4 coins du terrain : NitoMatch les ajuste aux lignes et en déduit la caméra 3D.',
+      },
+      analyse: {
+        title: 'Analyse',
+        text: 'Postures des joueurs (YOLO11), volant (TrackNetV3), frappes, échanges et score, sur ta carte graphique.',
+      },
+      share: {
+        title: 'Partage',
+        text: 'Vidéo avec un HUD à tes couleurs, stats par joueur et conseils, corrigeables à la main.',
+      },
     },
     featKicker: 'Fonctions',
     featTitle: 'Tout ce que la vidéo dit de ton jeu',
     feat: {
-      players: { title: 'Joueurs et postures', text: 'Chaque joueur suivi avec son squelette : déplacements, vitesse, distance, flexion des jambes, formations en double.' },
-      shuttle: { title: 'Volant en 3D', text: "Trajectoire reconstruite avec la gravité et la traînée : vitesse, passage au-dessus du filet, impact même quand il n'est pas vu." },
-      score: { title: 'Score automatique', text: 'Le match entier est décodé avec les règles du jeu : le gagnant sert, case de service, rotation en double.' },
-      stats: { title: 'Statistiques', text: 'Quinze types de coups avec la vitesse de chaque frappe et la façon dont elle est jouée, cartes de chaleur, durée des échanges, par joueur et par équipe.' },
-      coach: { title: 'Conseils', text: 'Pourquoi chaque point a été gagné ou perdu, priorités par équipe, renvois vers les moments de la vidéo.' },
-      hud: { title: 'HUD personnalisable', text: "Thèmes, couleurs, éléments affichés, logo du club, carte du terrain avec le parcours de l'échange, aperçu en direct et modèles prêts à l'emploi." },
+      players: {
+        title: 'Joueurs et postures',
+        text: 'Chaque joueur suivi avec son squelette : déplacements, vitesse, distance, flexion des jambes, formations en double.',
+      },
+      shuttle: {
+        title: 'Volant en 3D',
+        text: "Trajectoire reconstruite avec la gravité et la traînée : vitesse, passage au-dessus du filet, impact même quand il n'est pas vu.",
+      },
+      score: {
+        title: 'Score automatique',
+        text: 'Le match entier est décodé avec les règles du jeu : le gagnant sert, case de service, rotation en double.',
+      },
+      stats: {
+        title: 'Statistiques',
+        text: 'Quinze types de coups avec la vitesse de chaque frappe et la façon dont elle est jouée, cartes de chaleur, durée des échanges, par joueur et par équipe.',
+      },
+      coach: {
+        title: 'Conseils',
+        text: 'Pourquoi chaque point a été gagné ou perdu, priorités par équipe, renvois vers les moments de la vidéo.',
+      },
+      hud: {
+        title: 'HUD personnalisable',
+        text: "Thèmes, couleurs, éléments affichés, logo du club, carte du terrain avec le parcours de l'échange, aperçu en direct et modèles prêts à l'emploi.",
+      },
     },
     replayKicker: 'Replay 3D',
     replayTitle: 'Rejoue chaque point en 3D',
-    replayText: "Après l'analyse, n'importe quel point est reconstruit en 3D à partir de la vidéo : positions et postures des joueurs, trajectoire du volant, impact. Le coach tourne autour de la scène, se place derrière un joueur et fait des captures.",
+    replayText:
+      "Après l'analyse, n'importe quel point est reconstruit en 3D à partir de la vidéo : positions et postures des joueurs, trajectoire du volant, impact. Le coach tourne autour de la scène, se place derrière un joueur et fait des captures.",
     replayList: [
       'Vue de la caméra d’origine, vue TV, de côté ou de dessus, ou caméra libre',
       'Lecture au ralenti et image par image',
@@ -141,7 +189,8 @@ export default {
       title: '2. Terrain',
       help: "Dans l'application, tu cliques les 4 coins du terrain dans l'ordre. Ici ils sont déjà placés, un peu à côté, comme après des clics à la main.",
       snap: 'Ajuster aux lignes',
-      snapped: 'Coins ajustés sur les lignes. Le filet en pointillé bleu (modèle 3D) suit la bande du filet : la caméra est calibrée.',
+      snapped:
+        'Coins ajustés sur les lignes. Le filet en pointillé bleu (modèle 3D) suit la bande du filet : la caméra est calibrée.',
       reset: 'Recommencer',
       why: 'Les 4 coins donnent la correspondance terrain ↔ image, puis la caméra 3D (focale et position) grâce à la hauteur connue du filet.',
     },
@@ -280,13 +329,15 @@ export default {
       hint: 'Un cadre est sur un spectateur ou un arbitre ? Clique sur le bon joueur (cadre en pointillés) : il prend sa place.',
       hintDoubles:
         'Un cadre est sur un spectateur ou un arbitre ? Clique sur ce cadre, puis sur le bon joueur (cadre en pointillés) : il prend sa place.',
-      selected: 'Clique maintenant sur la personne qui doit prendre ce cadre (cadre en pointillés, même moitié de terrain).',
+      selected:
+        'Clique maintenant sur la personne qui doit prendre ce cadre (cadre en pointillés, même moitié de terrain).',
       other: 'Clique pour en faire un joueur',
     },
     steps: { clip: 'Extrait', court: 'Terrain', players: 'Joueurs', hud: 'HUD', run: 'Analyse' },
     prev: 'Retour',
     next: 'Suivant',
-    detectOptional: 'Facultatif : la détection vérifie que tous les joueurs sont bien vus à ce moment. Tu peux déjà les nommer.',
+    detectOptional:
+      'Facultatif : la détection vérifie que tous les joueurs sont bien vus à ce moment. Tu peux déjà les nommer.',
     sum: { clip: 'Extrait', mode: 'Partie', hud: 'HUD', elements: '{n} blocs affichés', edit: 'modifier' },
     title: 'Configuration',
     frameAt: 'Image à {t}',
@@ -295,13 +346,19 @@ export default {
     step1: '2. Terrain',
     step1Help:
       'Clique les 4 coins extérieurs du terrain (lignes de double) en faisant le tour : 1. en bas à gauche et 2. en bas à droite, sur la ligne de fond la plus proche de la caméra, puis 3. en haut à droite et 4. en haut à gauche, sur la ligne de fond la plus loin de la caméra. L’image indique le coin suivant. Commencé par le haut ? Ça marche aussi : l’équipe A est alors la moitié du fond. Un coin hors de l’image ? Place-le dans la marge sombre autour, là où il serait.',
-    cornerNames: ['En bas à gauche (près)', 'En bas à droite (près)', 'En haut à droite (loin)', 'En haut à gauche (loin)'],
+    cornerNames: [
+      'En bas à gauche (près)',
+      'En bas à droite (près)',
+      'En haut à droite (loin)',
+      'En haut à gauche (loin)',
+    ],
     placed: '{n}/4 coins placés',
     snap: 'Ajuster aux lignes',
     snapping: 'Ajustement…',
     snapDone: 'Ajusté : correspondance {before} % → {after} %',
     reset: 'Recommencer',
-    dragHint: 'Glisse les points pour corriger, même au-delà du bord de l’image. Les lignes rouges doivent recouvrir les lignes peintes.',
+    dragHint:
+      'Glisse les points pour corriger, même au-delà du bord de l’image. Les lignes rouges doivent recouvrir les lignes peintes.',
     canvas: {
       margin: 'marge {n} %',
       marginHelp: 'De la place autour de l’image, pour un coin que la caméra ne voit pas',
@@ -327,8 +384,9 @@ export default {
     detect: 'Détecter les joueurs',
     detecting: 'Détection…',
     detectFail:
-      "Impossible de trouver tous les joueurs sur cette image ni dans les secondes autour. Choisis un autre moment (curseur) ou vérifie les coins du terrain.",
-    detectOk: '{n} joueurs identifiés : chaque cadre de couleur sur l’image correspond au champ de la même couleur ci-dessous.',
+      'Impossible de trouver tous les joueurs sur cette image ni dans les secondes autour. Choisis un autre moment (curseur) ou vérifie les coins du terrain.',
+    detectOk:
+      '{n} joueurs identifiés : chaque cadre de couleur sur l’image correspond au champ de la même couleur ci-dessous.',
     teamA: 'Équipe A',
     teamB: 'Équipe B',
     teamWhere: '{team} ({where})',
@@ -370,8 +428,10 @@ export default {
     needCorners: 'Place les 4 coins du terrain',
   },
   hud: {
-    intro: "Choisis ce qui s'affiche et à quoi ça ressemble. L'aperçu est le vrai rendu de la vidéo, sur l'image choisie.",
-    frameHint: "L'aperçu utilise l'image choisie avec le curseur et simule un échange (smash en vol) ou une fin de point.",
+    intro:
+      "Choisis ce qui s'affiche et à quoi ça ressemble. L'aperçu est le vrai rendu de la vidéo, sur l'image choisie.",
+    frameHint:
+      "L'aperçu utilise l'image choisie avec le curseur et simule un échange (smash en vol) ou une fin de point.",
     previewAlt: 'Aperçu du HUD',
     previewFirst: 'Préparation de l’aperçu (chargement du modèle de détection)…',
     previewBusy: 'Mise à jour…',
@@ -389,7 +449,8 @@ export default {
       coaching: { name: 'Coaching', desc: 'Toutes les données + squelette pour la posture' },
     },
     myTemplates: 'Mes modèles enregistrés',
-    noTemplates: 'Aucun modèle pour l’instant. Règle ton HUD puis enregistre-le pour le réutiliser sur d’autres vidéos.',
+    noTemplates:
+      'Aucun modèle pour l’instant. Règle ton HUD puis enregistre-le pour le réutiliser sur d’autres vidéos.',
     templateName: 'Nom du modèle (ex. : BC Squirrel)',
     save: 'Enregistrer',
     saved: 'Modèle « {name} » enregistré.',
@@ -467,7 +528,10 @@ export default {
     title: 'Les données de cette analyse',
     help: 'Pour une autre appli, un tableur ou le site d’un club. Une valeur vide n’a pas été calculée : ce n’est jamais un zéro.',
     download: 'Télécharger',
-    json: { label: 'match.json', text: 'Le format public de NitoMatch, le même pour tous les sports : équipes, joueurs et leurs chiffres, chaque échange et chaque coup.' },
+    json: {
+      label: 'match.json',
+      text: 'Le format public de NitoMatch, le même pour tous les sports : équipes, joueurs et leurs chiffres, chaque échange et chaque coup.',
+    },
     csv: { label: 'Tableaux pour tableur', text: 'Joueurs, échanges et coups en trois tableaux .csv (.zip).' },
     video: { label: 'Vidéo HUD', text: 'La vidéo avec le HUD incrusté.' },
   },
@@ -487,10 +551,20 @@ export default {
   exchange: {
     title: 'Emporter cette analyse sur un autre ordinateur',
     help: 'Un fichier à importer sur un autre ordinateur qui a NitoMatch : dépose-y la même vidéo, puis « Importer » sur sa page de configuration.',
-    setup: { label: 'La préparation', text: 'Coins du terrain, mode, noms, HUD et feuille de score : tout ce qui se règle avant l’analyse. À analyser sur l’autre ordinateur.' },
-    results: { label: 'Les résultats', text: 'Les statistiques, le replay 3D et la vidéo HUD, pour les regarder là-bas.' },
-    analysis: { label: 'Toute l’analyse', text: 'Les résultats et les détections gardées de côté : là-bas, un nom ou un point se corrige en quelques secondes, sans analyser à nouveau.' },
-    video: 'La vidéo du match n’est jamais dans le fichier : copie-la toi-même. Le fichier dit de quelle vidéo il vient ; une autre est refusée.',
+    setup: {
+      label: 'La préparation',
+      text: 'Coins du terrain, mode, noms, HUD et feuille de score : tout ce qui se règle avant l’analyse. À analyser sur l’autre ordinateur.',
+    },
+    results: {
+      label: 'Les résultats',
+      text: 'Les statistiques, le replay 3D et la vidéo HUD, pour les regarder là-bas.',
+    },
+    analysis: {
+      label: 'Toute l’analyse',
+      text: 'Les résultats et les détections gardées de côté : là-bas, un nom ou un point se corrige en quelques secondes, sans analyser à nouveau.',
+    },
+    video:
+      'La vidéo du match n’est jamais dans le fichier : copie-la toi-même. Le fichier dit de quelle vidéo il vient ; une autre est refusée.',
     import: 'Importer…',
     importing: 'Import…',
     importHelp: 'Une préparation ou une analyse de cette même vidéo, exportée depuis un autre ordinateur',
@@ -503,8 +577,7 @@ export default {
     failed: "L'analyse a échoué",
     retry: 'Revoir la configuration',
     cancel: "Annuler l'analyse",
-    confirmCancel:
-      'Annuler cette analyse ? Les étapes déjà terminées sont conservées : la relancer sera plus rapide.',
+    confirmCancel: 'Annuler cette analyse ? Les étapes déjà terminées sont conservées : la relancer sera plus rapide.',
     confirmCancelKeep: 'Annuler cette analyse ? Le résultat précédent sera de nouveau affiché.',
     cancelled: 'Analyse annulée',
     cancelledText:
@@ -524,8 +597,19 @@ export default {
     cancelDraw: 'Annuler',
     redrawn: 'Vidéo redessinée en {time}.',
     afterDraw: 'dès que la vidéo est redessinée',
-    tabs: { video: 'Vidéo HUD', rallies: 'Échanges & score', stats: 'Statistiques', coach: 'Conseils', replay: 'Replay 3D', export: 'Exporter' },
-    skip: { group: 'Sauts de 10 secondes', back: 'Reculer de 10 secondes (touche J)', forward: 'Avancer de 10 secondes (touche K)' },
+    tabs: {
+      video: 'Vidéo HUD',
+      rallies: 'Échanges & score',
+      stats: 'Statistiques',
+      coach: 'Conseils',
+      replay: 'Replay 3D',
+      export: 'Exporter',
+    },
+    skip: {
+      group: 'Sauts de 10 secondes',
+      back: 'Reculer de 10 secondes (touche J)',
+      forward: 'Avancer de 10 secondes (touche K)',
+    },
     rerenderHint:
       'Les détections sont mises en cache : changer les noms ou les options du HUD relance seulement le rendu.',
     memory: {
@@ -535,7 +619,8 @@ export default {
       systemFix:
         "Libérez au moins 10 Go sur {drive}, fermez les programmes dont vous n'avez pas besoin, puis relancez l'analyse.",
       gpu: "La carte graphique n'a plus assez de mémoire, même en traitant moins d'images à la fois.",
-      gpuFix: "Fermez les autres programmes qui l'utilisent (jeux, montage vidéo, outils d'IA), puis relancez l'analyse.",
+      gpuFix:
+        "Fermez les autres programmes qui l'utilisent (jeux, montage vidéo, outils d'IA), puis relancez l'analyse.",
       details: 'Détails techniques',
     },
   },
@@ -566,12 +651,13 @@ export default {
   replay: {
     open: 'Rejouer ce point en 3D',
     title: 'Replay 3D',
-    help: "Choisis un point (ou un moment précis) : NitoMatch reconstruit la scène en 3D avec les positions et les postures des joueurs et la trajectoire du volant. Tourne autour, change de vue, avance image par image, fais des captures, dessine dessus ou enregistre la séquence en vidéo.",
+    help: 'Choisis un point (ou un moment précis) : NitoMatch reconstruit la scène en 3D avec les positions et les postures des joueurs et la trajectoire du volant. Tourne autour, change de vue, avance image par image, fais des captures, dessine dessus ou enregistre la séquence en vidéo.',
     from: 'Début (s)',
     to: 'Fin (s)',
     generate: 'Générer la scène 3D',
     loading: 'Construction de la scène 3D…',
-    loadingFirst: "La toute première fois pour une analyse, la scène est préparée à partir des résultats (une vingtaine de secondes).",
+    loadingFirst:
+      'La toute première fois pour une analyse, la scène est préparée à partir des résultats (une vingtaine de secondes).',
     point: 'Point',
     canvas: 'Scène 3D du point',
     noWebgl: "Ton navigateur ne permet pas l'affichage 3D (WebGL).",
@@ -622,13 +708,15 @@ export default {
       start: 'Vidéo',
       stop: 'Arrêter',
       on: 'Enregistrement',
-      hint: "Enregistrer la séquence en vidéo : elle est rejouée depuis le début à la vitesse choisie, avec la vue affichée (tu peux tourner la caméra pendant ce temps), puis le fichier est téléchargé.",
-      failed: "L'enregistrement vidéo n'a pas fonctionné dans ce navigateur. Essaie avec Chrome, Edge ou Firefox à jour.",
+      hint: 'Enregistrer la séquence en vidéo : elle est rejouée depuis le début à la vitesse choisie, avec la vue affichée (tu peux tourner la caméra pendant ce temps), puis le fichier est téléchargé.',
+      failed:
+        "L'enregistrement vidéo n'a pas fonctionné dans ce navigateur. Essaie avec Chrome, Edge ou Firefox à jour.",
     },
     fullscreen: 'Plein écran',
     toggle: { names: 'Noms', path: 'Trajectoire du volant', trails: 'Traînée', height: 'Hauteur et ombre' },
     quality: 'Joueurs vus sur {joints} % des images · volant en 3D mesuré {fit} %, estimé {est} %.',
-    qualityHow: "Une seule caméra : les corps sont fidèles vus de la caméra ; ce qu'elle voit de profil (épaules, hanches) est remis en profondeur comme pour un joueur face au filet, et la pose est prolongée quand un joueur est masqué. Le volant suit les vols 3D ajustés (trait plein) ; ailleurs, un vol libre calculé entre deux frappes (trait clair).",
+    qualityHow:
+      "Une seule caméra : les corps sont fidèles vus de la caméra ; ce qu'elle voit de profil (épaules, hanches) est remis en profondeur comme pour un joueur face au filet, et la pose est prolongée quand un joueur est masqué. Le volant suit les vols 3D ajustés (trait plein) ; ailleurs, un vol libre calculé entre deux frappes (trait clair).",
     qualitySim: 'Démo : scène générée à partir du match simulé.',
     simulated: 'Démo simulée',
   },
@@ -641,17 +729,30 @@ export default {
     longest: 'Plus long échange',
     shuttleSeen: 'Volant détecté',
     flights3d: 'Trajectoires 3D',
-    flights3dHint: 'Part des coups dont le vol a pu être reconstruit en 3D de façon fiable (hauteur, passage au-dessus du filet, vitesse réelle).',
+    flights3dHint:
+      'Part des coups dont le vol a pu être reconstruit en 3D de façon fiable (hauteur, passage au-dessus du filet, vitesse réelle).',
     landings: 'Impacts : {seen} vus, {d3} en 3D',
-    landingsHint: 'Échanges dont le point d’impact final est connu : vu au sol, ou calculé en prolongeant la trajectoire 3D du dernier coup jusqu’au sol.',
+    landingsHint:
+      'Échanges dont le point d’impact final est connu : vu au sol, ou calculé en prolongeant la trajectoire 3D du dernier coup jusqu’au sol.',
     land3dHint: 'Impact calculé en 3D (le volant n’a pas été vu au sol) : x = {x} m, y = {y} m.',
     chip3d: 'Frappe à {contact} · sommet {apex} · au-dessus du filet {net}',
     netClear: 'Marge au filet',
-    netClearHint: 'Hauteur moyenne au-dessus de la bande du filet de ses coups à plat (filets, drives, poussettes, blocs). Plus c’est bas, plus le coup est difficile à attaquer.',
+    netClearHint:
+      'Hauteur moyenne au-dessus de la bande du filet de ses coups à plat (filets, drives, poussettes, blocs). Plus c’est bas, plus le coup est difficile à attaquer.',
     overhead: 'Frappe haute',
-    overheadHint: 'Hauteur moyenne du volant à l’impact sur ses coups au-dessus de la tête. Frapper haut donne plus d’angle.',
+    overheadHint:
+      'Hauteur moyenne du volant à l’impact sur ses coups au-dessus de la tête. Frapper haut donne plus d’angle.',
     table: 'Déroulé des échanges',
-    col: { n: 'N°', time: 'Début', duration: 'Durée', shots: 'Coups', winner: 'Point pour', reason: 'Fin', score: 'Score', sequence: 'Coups joués' },
+    col: {
+      n: 'N°',
+      time: 'Début',
+      duration: 'Durée',
+      shots: 'Coups',
+      winner: 'Point pour',
+      reason: 'Fin',
+      score: 'Score',
+      sequence: 'Coups joués',
+    },
     reason: {
       winner: 'Coup gagnant',
       out: 'Faute : out',
@@ -690,11 +791,14 @@ export default {
     perPlayer: 'Coups par joueur',
     jump: 'Saut {cm} cm',
     handed: { right: 'Droitier', left: 'Gaucher' },
-    handedHint: 'Main qui tient la raquette, lue sur le poignet le plus proche du volant lors des frappes du joueur. Coup droit et revers en dépendent : si elle est fausse, choisis la bonne puis recalcule.',
+    handedHint:
+      'Main qui tient la raquette, lue sur le poignet le plus proche du volant lors des frappes du joueur. Coup droit et revers en dépendent : si elle est fausse, choisis la bonne puis recalcule.',
     handedLabel: 'Main de la raquette de {name}',
     strokes: 'Côté de frappe',
-    strokesHint: 'Coup droit, revers ou autour de la tête : lu quand la caméra voit la gauche et la droite (derrière une ligne de fond) ou que le vol 3D est fiable. Les coups indéterminés ne sont pas comptés.',
-    shotsHint: 'Demi-smash, slices et filet brossé sont lus sur le vol du volant (vitesse, direction, point de chute) : le tamis de la raquette n’est pas visible en vidéo.',
+    strokesHint:
+      'Coup droit, revers ou autour de la tête : lu quand la caméra voit la gauche et la droite (derrière une ligne de fond) ou que le vol 3D est fiable. Les coups indéterminés ne sont pas comptés.',
+    shotsHint:
+      'Demi-smash, slices et filet brossé sont lus sur le vol du volant (vitesse, direction, point de chute) : le tamis de la raquette n’est pas visible en vidéo.',
     smashMax: 'Smash max',
     smashAvg: 'Smash moyen',
     pointsWon: 'Coups gagnants',
@@ -765,12 +869,18 @@ export default {
       assumedHint: 'Trop peu de mesures pour ce joueur sur cette vidéo : niveau intermédiaire par défaut.',
     },
     plan: 'Plan de jeu contre {team}',
-    planHint: 'Les faiblesses mesurées chez l’adversaire, traduites en ce qu’il faut jouer contre lui, puis un point fort de l’équipe à exploiter.',
+    planHint:
+      'Les faiblesses mesurées chez l’adversaire, traduites en ce qu’il faut jouer contre lui, puis un point fort de l’équipe à exploiter.',
     planKind: { exploit: 'À jouer', use: 'Votre arme' },
     planNone: 'Rien de net à exploiter chez l’adversaire sur cette vidéo.',
-    tm: { lifts_share: 'Volants relevés', first_lift_share: 'Lève en premier', serve_win_share: 'Points gagnés au service' },
+    tm: {
+      lifts_share: 'Volants relevés',
+      first_lift_share: 'Lève en premier',
+      serve_win_share: 'Points gagnés au service',
+    },
     tmh: {
-      lifts_share: 'Part des coups de l’équipe (hors service) joués en lob ou dégagement. Relever donne l’attaque à l’adversaire.',
+      lifts_share:
+        'Part des coups de l’équipe (hors service) joués en lob ou dégagement. Relever donne l’attaque à l’adversaire.',
       first_lift_share: 'Part des échanges où cette équipe est la première à relever le volant.',
       serve_win_share: 'Part des points gagnés quand cette équipe sert.',
     },
@@ -797,24 +907,35 @@ export default {
       front_depth_m: 'Joueur avant',
     },
     mh: {
-      hip_lowering: 'Abaissement des hanches à la frappe adverse, par rapport à la hauteur debout du joueur (mesuré en mètres avec la caméra 3D). Bon au-delà de 9 %, jambes tendues sous 5 %.',
+      hip_lowering:
+        'Abaissement des hanches à la frappe adverse, par rapport à la hauteur debout du joueur (mesuré en mètres avec la caméra 3D). Bon au-delà de 9 %, jambes tendues sous 5 %.',
       stance_m: 'Distance entre les chevilles au sol à la frappe adverse. Bonne au-delà de 0,55 m.',
-      first_step_s: 'Temps pour se déplacer de 30 cm après la frappe adverse, sur les volants rapides qui obligent à bouger.',
-      split_step_rate: 'Part des frappes adverses précédées d’un petit saut d’équilibre (pieds qui décollent). Mesure indicative.',
-      racket_up_rate: 'Part des frappes adverses où le joueur, près du filet, tient la raquette au-dessus de la poitrine.',
+      first_step_s:
+        'Temps pour se déplacer de 30 cm après la frappe adverse, sur les volants rapides qui obligent à bouger.',
+      split_step_rate:
+        'Part des frappes adverses précédées d’un petit saut d’équilibre (pieds qui décollent). Mesure indicative.',
+      racket_up_rate:
+        'Part des frappes adverses où le joueur, près du filet, tient la raquette au-dessus de la poitrine.',
       base_dist_m: 'Distance au centre de son demi-terrain à la frappe adverse (simple).',
       lift_depth_m: 'Distance au filet à laquelle l’adversaire reprend vos lobs et dégagements. Court sous 4,6 m.',
-      net_clear_m: 'Hauteur au-dessus de la bande de vos filets, poussettes et blocs (trajectoire 3D). Serré sous 22 cm.',
+      net_clear_m:
+        'Hauteur au-dessus de la bande de vos filets, poussettes et blocs (trajectoire 3D). Serré sous 22 cm.',
       serve_clear_m: 'Hauteur au-dessus de la bande de vos services courts (trajectoire 3D).',
       overhead_contact_m: 'Hauteur du volant au moment des frappes au-dessus de la tête (trajectoire 3D).',
       lifts_share: 'Part de vos coups (hors service) joués en lob ou dégagement.',
-      drop_depth_m: 'Distance au filet à laquelle l’adversaire reprend vos amortis. Court sous 2,4 m, trop long au-delà de 3,2 m.',
-      front_contact_m: 'Hauteur du volant quand vous le jouez à moins de 3,2 m du filet, hors frappes hautes (trajectoire 3D). La bande est à 1,55 m : plus le volant est pris haut, plus vous avez de choix.',
-      return_lift_share: 'Part de vos retours de service court joués en lob. Relever le retour donne l’attaque dès le 3e coup.',
-      high_attack_share: 'Part des volants hauts (lob ou dégagement adverse) que vous attaquez en smash ou en amorti au lieu de les dégager.',
+      drop_depth_m:
+        'Distance au filet à laquelle l’adversaire reprend vos amortis. Court sous 2,4 m, trop long au-delà de 3,2 m.',
+      front_contact_m:
+        'Hauteur du volant quand vous le jouez à moins de 3,2 m du filet, hors frappes hautes (trajectoire 3D). La bande est à 1,55 m : plus le volant est pris haut, plus vous avez de choix.',
+      return_lift_share:
+        'Part de vos retours de service court joués en lob. Relever le retour donne l’attaque dès le 3e coup.',
+      high_attack_share:
+        'Part des volants hauts (lob ou dégagement adverse) que vous attaquez en smash ou en amorti au lieu de les dégager.',
       smash_cross_share: 'Part de vos smashs qui arrivent à plus de 2,4 m sur le côté de l’endroit où vous frappez.',
-      serve_depth_m: 'Distance au filet de vos pieds au moment de servir (double). La ligne de service court est à 1,98 m.',
-      receive_depth_m: 'Distance au filet de vos pieds quand l’adversaire sert (double). La ligne de service court est à 1,98 m.',
+      serve_depth_m:
+        'Distance au filet de vos pieds au moment de servir (double). La ligne de service court est à 1,98 m.',
+      receive_depth_m:
+        'Distance au filet de vos pieds quand l’adversaire sert (double). La ligne de service court est à 1,98 m.',
       defence_depth_m: 'Distance au filet au moment où l’adversaire smashe (double). Bonne entre 3,4 et 4,9 m.',
       front_depth_m: 'Distance au filet quand votre partenaire attaque du fond (double). Bonne entre 1,7 et 3 m.',
     },

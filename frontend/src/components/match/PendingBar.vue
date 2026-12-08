@@ -26,7 +26,12 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div v-if="count || running || error || done" class="pending-bar" :class="{ waiting: count > 0 && !running }" role="status">
+  <div
+    v-if="count || running || error || done"
+    class="pending-bar"
+    :class="{ waiting: count > 0 && !running }"
+    role="status"
+  >
     <div class="say">
       <b v-if="running">{{ t('review.running') }}</b>
       <b v-else-if="count">{{ t('review.pending', count) }}</b>
@@ -41,7 +46,9 @@ const { t } = useI18n()
     <button type="button" class="btn primary apply" :disabled="running || !count || !!blocked" @click="$emit('apply')">
       {{ running ? t('review.computing') : t('review.recompute') }}
     </button>
-    <div v-if="running" class="progress thin bar"><div :style="{ width: `${Math.max(4, Math.round((progress ?? 0) * 100))}%` }"></div></div>
+    <div v-if="running" class="progress thin bar">
+      <div :style="{ width: `${Math.max(4, Math.round((progress ?? 0) * 100))}%` }"></div>
+    </div>
   </div>
 </template>
 

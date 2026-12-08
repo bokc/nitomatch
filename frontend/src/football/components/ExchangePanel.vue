@@ -28,17 +28,23 @@ onMounted(async () => {
         <h3>{{ t('football.exchange.title') }}</h3>
         <small>{{ t('football.exchange.help') }}</small>
       </div>
-      <button class="btn ghost sm" @click="open = !open">{{ open ? t('football.fold') : t('football.exchange.show') }}</button>
+      <button class="btn ghost sm" @click="open = !open">
+        {{ open ? t('football.fold') : t('football.exchange.show') }}
+      </button>
     </header>
     <template v-if="open">
       <div class="kinds">
         <div v-for="k in KINDS" :key="k" class="kind" :class="{ off: k !== 'setup' && !analysed }">
           <div class="stack tight">
             <b>{{ t(`football.exchange.${k}.label`) }}</b>
-            <small>{{ k !== 'setup' && !analysed ? t('football.exchange.notAnalysed') : t(`football.exchange.${k}.text`) }}</small>
+            <small>{{
+              k !== 'setup' && !analysed ? t('football.exchange.notAnalysed') : t(`football.exchange.${k}.text`)
+            }}</small>
           </div>
           <!-- a link the browser downloads: a whole analysis is hundreds of megabytes, never held in the page -->
-          <a v-if="k === 'setup' || analysed" class="btn sm" :href="api.bundleUrl(match, k)" download>⬇ {{ t('football.export.download') }}</a>
+          <a v-if="k === 'setup' || analysed" class="btn sm" :href="api.bundleUrl(match, k)" download
+            >⬇ {{ t('football.export.download') }}</a
+          >
           <button v-else class="btn sm" disabled>⬇ {{ t('football.export.download') }}</button>
         </div>
       </div>

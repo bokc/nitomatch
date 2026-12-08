@@ -18,6 +18,7 @@ A job is the server's usual job (see nitobad/worker.py) with:
 
 The bundle may also be an `analysis` one: only what changed since is computed again.
 """
+
 from __future__ import annotations
 
 import json
@@ -30,13 +31,23 @@ from typing import Callable
 RESULTS = {"match.json": "application/json", "events.json": "application/json", "heatmaps.png": "image/png"}
 BUNDLE = "analysis.zip"
 CAMERA = re.compile(r"^cam\d{1,2}$")
-POLL_S = 0.5          # how often the running analysis is looked at
+POLL_S = 0.5  # how often the running analysis is looked at
 # the share of the time each kind of step takes, roughly (two cameras, two minutes, a laptop card): the progress
 # sent is the whole analysis's, as the steps of each camera bring a stage back ("detect" for cam1, then for cam2)
-WEIGHTS = {"sync": 3, "detect": 25, "drift": 1, "teams": 2, "identify": 10, "scoreboard": 12, "fuse": 1, "events": 1,
-           "stats": 1, "minimap": 15}
-STOP_WAIT_S = 30.0    # a stopped analysis: how long its last command is given to end
-LOG_LINES = 12        # of a failed step's log, in the error the server is told
+WEIGHTS = {
+    "sync": 3,
+    "detect": 25,
+    "drift": 1,
+    "teams": 2,
+    "identify": 10,
+    "scoreboard": 12,
+    "fuse": 1,
+    "events": 1,
+    "stats": 1,
+    "minimap": 15,
+}
+STOP_WAIT_S = 30.0  # a stopped analysis: how long its last command is given to end
+LOG_LINES = 12  # of a failed step's log, in the error the server is told
 
 
 class JobError(ValueError):
@@ -49,6 +60,7 @@ def log(text: str) -> None:
 
 def _suffix(name: str) -> str:
     from .app import VIDEO_SUFFIXES
+
     suffix = Path(str(name or "")).suffix.lower()
     return suffix if suffix in VIDEO_SUFFIXES else ".mp4"
 
@@ -65,7 +77,9 @@ def _videos(job: dict) -> dict[str, dict]:
     return found
 
 
-def fetch_all(job: dict, folder: Path, fetch: Callable, progress: Callable[[str, float], None]) -> tuple[Path, dict[str, Path]]:
+def fetch_all(
+    job: dict, folder: Path, fetch: Callable, progress: Callable[[str, float], None]
+) -> tuple[Path, dict[str, Path]]:
     """Downloads the bundle and every camera's video into `folder`: (bundle, {camera: video})."""
     setup = job.get("setup")
     if not isinstance(setup, dict) or not setup.get("url"):
@@ -91,6 +105,7 @@ def prepare(root: Path, bundle: Path, videos: dict[str, Path]):
     from ...exchange import BundleError
     from .app import App
     from .exchange import import_match, relink_video
+
     app = App(root)
     try:
         match = import_match(app, bundle)["id"]
@@ -114,8 +129,10 @@ def prepare(root: Path, bundle: Path, videos: dict[str, Path]):
 def overall(steps) -> float:
     """How far the whole analysis is, from 0 to 1 (see WEIGHTS)."""
     weights = [WEIGHTS.get(s.kind, 1) for s in steps]
-    done = sum(w * (1.0 if s.state == "done" else float(s.progress or 0.0) if s.state == "running" else 0.0)
-               for s, w in zip(steps, weights))
+    done = sum(
+        w * (1.0 if s.state == "done" else float(s.progress or 0.0) if s.state == "running" else 0.0)
+        for s, w in zip(steps, weights)
+    )
     return min(1.0, done / sum(weights)) if weights else 0.0
 
 
@@ -124,9 +141,10 @@ def run(app, match: str, minimap: bool, progress: Callable[[str, float], None], 
     step running, the progress the whole analysis's. Stopped with the worker's analysis (nitobad.cancel), it
     stops its command too."""
     from nitobad.cancel import Cancelled, checkpoint
+
     try:
         job = app.analyse(match, minimap=minimap, video_lang=video_lang)
-    except ValueError:   # everything is up to date (an analysis bundle with nothing new)
+    except ValueError:  # everything is up to date (an analysis bundle with nothing new)
         return
     current = None
     try:
@@ -145,8 +163,10 @@ def run(app, match: str, minimap: bool, progress: Callable[[str, float], None], 
         while job.state in ("waiting", "running") and time.time() < end:
             time.sleep(0.1)
         raise
-    log(f"analysis {job.state} in {job.duration_s:.0f} s: "
-        + ", ".join(f"{s.label} {s.duration_s:.0f} s" for s in job.steps if s.duration_s is not None))
+    log(
+        f"analysis {job.state} in {job.duration_s:.0f} s: "
+        + ", ".join(f"{s.label} {s.duration_s:.0f} s" for s in job.steps if s.duration_s is not None)
+    )
     if job.state == "cancelled":
         raise Cancelled()
     if job.state != "done":
@@ -155,12 +175,15 @@ def run(app, match: str, minimap: bool, progress: Callable[[str, float], None], 
         raise RuntimeError(f"{job.error or 'the analysis failed'}\n{tail}")
 
 
-def analyse(job: dict, folder: Path, fetch: Callable, progress: Callable[[str, float], None]) -> tuple[list[tuple[str, Path, str]], dict]:
+def analyse(
+    job: dict, folder: Path, fetch: Callable, progress: Callable[[str, float], None]
+) -> tuple[list[tuple[str, Path, str]], dict]:
     """The whole job: (the files to send, as (name, path, type), and the match's results, match.json)."""
     from .exchange import export_match
     from .i18n import set_lang, video_lang
+
     settings = job.get("settings") if isinstance(job.get("settings"), dict) else {}
-    set_lang(settings.get("lang"))   # the steps' own messages, in the member's language
+    set_lang(settings.get("lang"))  # the steps' own messages, in the member's language
     bundle, videos = fetch_all(job, folder, fetch, progress)
     app, match = prepare(folder / "football", bundle, videos)
     run(app, match, bool(settings.get("minimap")), progress, video_lang(settings.get("video_lang")))
@@ -170,8 +193,11 @@ def analyse(job: dict, folder: Path, fetch: Callable, progress: Callable[[str, f
         raise RuntimeError("the analysis ended without its results (match.json)")
     sent = [(BUNDLE, export_match(app, match, "analysis", folder / BUNDLE), "application/zip")]
     sent += [(name, results / name, kind) for name, kind in RESULTS.items() if (results / name).is_file()]
-    sent += [(f"minimap-{c.id}.mp4", results / c.id / "minimap.mp4", "video/mp4") for c in config.cameras
-             if (results / c.id / "minimap.mp4").is_file()]
+    sent += [
+        (f"minimap-{c.id}.mp4", results / c.id / "minimap.mp4", "video/mp4")
+        for c in config.cameras
+        if (results / c.id / "minimap.mp4").is_file()
+    ]
     return sent, json.loads((results / "match.json").read_text(encoding="utf-8"))
 
 
@@ -182,15 +208,30 @@ def summary(match: dict) -> dict:
     def total(key):
         values = [t.get(key) for t in teams if isinstance(t.get(key), (int, float))]
         return sum(values) if values else None
+
     players = []
     for player in match.get("players") or []:
         stats = player.get("stats") or {}
-        players.append({"name": player.get("name") or player.get("id") or "", "team": player.get("team"),
-                        "number": player.get("number"), "distance_m": round(stats.get("distance_m") or 0, 1),
-                        "max_speed_kmh": round(stats.get("top_speed_kmh") or 0, 1)})
+        players.append(
+            {
+                "name": player.get("name") or player.get("id") or "",
+                "team": player.get("team"),
+                "number": player.get("number"),
+                "distance_m": round(stats.get("distance_m") or 0, 1),
+                "max_speed_kmh": round(stats.get("top_speed_kmh") or 0, 1),
+            }
+        )
     return {
-        "teams": [{"id": t.get("id"), "name": t.get("name"), "goals": t.get("goals"), "passes": t.get("passes"),
-                   "shots": t.get("shots")} for t in teams],
+        "teams": [
+            {
+                "id": t.get("id"),
+                "name": t.get("name"),
+                "goals": t.get("goals"),
+                "passes": t.get("passes"),
+                "shots": t.get("shots"),
+            }
+            for t in teams
+        ],
         "score_end": [t.get("goals") for t in teams] if teams else None,
         "passes_total": total("passes"),
         "shots_total": total("shots"),

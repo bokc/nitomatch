@@ -80,7 +80,8 @@ const current = computed(() => cameras.value.find((c) => c.id === camera.value))
 const teams = computed(() => info.value?.teams || [])
 const roster = computed(() => info.value?.roster || [])
 const running = computed(() => isRunning(job.value))
-const colourOf = (team: string | null | undefined) => theme.value.series[teams.value.findIndex((x) => x.id === team)] || '#8ea3b7'
+const colourOf = (team: string | null | undefined) =>
+  theme.value.series[teams.value.findIndex((x) => x.id === team)] || '#8ea3b7'
 const teamName = (id: string) => teams.value.find((x) => x.id === id)?.name || id
 
 async function load() {
@@ -199,11 +200,14 @@ watch(boxes, (list) => {
   }
 })
 // what the owner said of a piece of track (the latest line wins), and who that is
-const saidOf = computed(() => new Map(tags.value.filter((x) => !x.refused && x.piece != null).map((x) => [`${x.track}:${x.piece}`, x])))
+const saidOf = computed(
+  () => new Map(tags.value.filter((x) => !x.refused && x.piece != null).map((x) => [`${x.track}:${x.piece}`, x])),
+)
 const tagOf = (r: BoxRow) => saidOf.value.get(`${r[1]}:${r[7]}`)
 const whoLabel = (who: string) =>
   who === '@none' ? t('football.tag.notAPlayer') : who.startsWith('@') ? `${teamName(who.slice(1))} ?` : who
-const teamOfWho = (who: string) => (who.startsWith('@') ? (who === '@none' ? null : who.slice(1)) : roster.value.find((p) => p.name === who)?.team)
+const teamOfWho = (who: string) =>
+  who.startsWith('@') ? (who === '@none' ? null : who.slice(1)) : roster.value.find((p) => p.name === who)?.team
 function look(r: BoxRow) {
   const tag = tagOf(r)
   if (tag) return { label: whoLabel(tag.who), team: teamOfWho(tag.who), sure: true, none: tag.who === '@none' }
@@ -216,7 +220,15 @@ function choose(r: BoxRow) {
   video.value?.pause()
   playing.value = false
   const p = players.value[r[6]]
-  selected.value = { track: r[1], piece: r[7], t: r[0], box: r.slice(2, 6), guess: p?.name || null, guessTeam: p?.team || null, said: tagOf(r)?.who || null }
+  selected.value = {
+    track: r[1],
+    piece: r[7],
+    t: r[0],
+    box: r.slice(2, 6),
+    guess: p?.name || null,
+    guessTeam: p?.team || null,
+    said: tagOf(r)?.who || null,
+  }
   other.value = ''
 }
 async function pick(who: string) {
@@ -341,10 +353,31 @@ const tab = (name: string) => ({ name: 'football-match', params: { id: props.mat
       <div class="stage">
         <div ref="frameEl" class="frame" :style="{ aspectRatio: `${size[0]} / ${size[1]}` }">
           <div class="zoom" :style="{ transform: `scale(${zoom})`, transformOrigin: origin }">
-            <video ref="video" :src="current.video_url" muted playsinline preload="auto" @loadedmetadata="ready" @play="playing = true" @pause="playing = false"></video>
+            <video
+              ref="video"
+              :src="current.video_url"
+              muted
+              playsinline
+              preload="auto"
+              @loadedmetadata="ready"
+              @play="playing = true"
+              @pause="playing = false"
+            ></video>
             <svg :viewBox="`0 0 ${size[0]} ${size[1]}`" preserveAspectRatio="none" @click.self="toggle">
-              <g v-for="r in boxes" :key="`${r[1]}:${r[7]}`" class="box" :class="{ on: isSelected(r) }" @click.stop="choose(r)">
-                <rect :x="r[2] - 8 * unit" :y="r[3] - 8 * unit" :width="r[4] - r[2] + 16 * unit" :height="r[5] - r[3] + 16 * unit" class="hit" />
+              <g
+                v-for="r in boxes"
+                :key="`${r[1]}:${r[7]}`"
+                class="box"
+                :class="{ on: isSelected(r) }"
+                @click.stop="choose(r)"
+              >
+                <rect
+                  :x="r[2] - 8 * unit"
+                  :y="r[3] - 8 * unit"
+                  :width="r[4] - r[2] + 16 * unit"
+                  :height="r[5] - r[3] + 16 * unit"
+                  class="hit"
+                />
                 <rect
                   :x="r[2]"
                   :y="r[3]"
@@ -357,7 +390,13 @@ const tab = (name: string) => ({ name: 'football-match', params: { id: props.mat
                   :stroke-width="isSelected(r) ? 3 : look(r).sure ? 2.5 : 1.5"
                   :stroke-dasharray="look(r).sure ? '' : '5 3'"
                 />
-                <text :x="r[2]" :y="r[3] - (4 * unit) / zoom" :font-size="(12 * unit) / zoom" :stroke-width="(3 * unit) / zoom" class="name">
+                <text
+                  :x="r[2]"
+                  :y="r[3] - (4 * unit) / zoom"
+                  :font-size="(12 * unit) / zoom"
+                  :stroke-width="(3 * unit) / zoom"
+                  class="name"
+                >
                   {{ look(r).sure ? '✓ ' : '' }}{{ look(r).label }}
                 </text>
               </g>
@@ -366,16 +405,29 @@ const tab = (name: string) => ({ name: 'football-match', params: { id: props.mat
           <span v-if="!length" class="loading">{{ t('football.doubt.loading') }}</span>
         </div>
         <div class="row controls">
-          <button class="btn sm play" @click="toggle">{{ playing ? `❚❚ ${t('football.pause')}` : `▶ ${t('football.play')}` }}</button>
+          <button class="btn sm play" @click="toggle">
+            {{ playing ? `❚❚ ${t('football.pause')}` : `▶ ${t('football.play')}` }}
+          </button>
           <button class="btn sm" :aria-label="t('football.tag.back5')" @click="jump(-5)">−5 s</button>
           <button class="btn sm" :aria-label="t('football.tag.previousFrame')" @click="jump(-0.2)">◀</button>
           <button class="btn sm" :aria-label="t('football.tag.nextFrame')" @click="jump(0.2)">▶</button>
           <button class="btn sm" :aria-label="t('football.tag.forward5')" @click="jump(5)">+5 s</button>
           <button class="btn sm" :class="{ primary: slow }" @click="slower">{{ t('football.doubt.slow') }}</button>
-          <button class="btn sm" :class="{ primary: zoomed }" @click="zoomed = !zoomed">{{ t('football.doubt.zoom') }}</button>
+          <button class="btn sm" :class="{ primary: zoomed }" @click="zoomed = !zoomed">
+            {{ t('football.doubt.zoom') }}
+          </button>
           <small class="time">{{ clock(now) }} / {{ clock(length) }}</small>
         </div>
-        <input class="seek" type="range" min="0" :max="length || 1" step="0.1" :value="now" :aria-label="t('football.tag.moment')" @input="seek" />
+        <input
+          class="seek"
+          type="range"
+          min="0"
+          :max="length || 1"
+          step="0.1"
+          :value="now"
+          :aria-label="t('football.tag.moment')"
+          @input="seek"
+        />
         <small class="muted">{{ t('football.tag.legend') }}</small>
       </div>
 
@@ -385,9 +437,13 @@ const tab = (name: string) => ({ name: 'football-match', params: { id: props.mat
             <div class="stack tight">
               <h3>{{ t('football.tag.who') }}</h3>
               <small>
-                {{ t('football.tag.thinks', { time: clock(selected.t) }) }} <b>{{ selected.guess || t('football.tag.nobodyNamed') }}</b
-                ><template v-if="selected.guessTeam"> ({{ teamName(selected.guessTeam) }})</template>.
-                <template v-if="selected.said"> {{ t('football.tag.youSaid') }} <b>{{ whoLabel(selected.said) }}</b>.</template>
+                {{ t('football.tag.thinks', { time: clock(selected.t) }) }}
+                <b>{{ selected.guess || t('football.tag.nobodyNamed') }}</b><template v-if="selected.guessTeam">
+                  ({{ teamName(selected.guessTeam) }})</template
+                >.
+                <template v-if="selected.said">
+                  {{ t('football.tag.youSaid') }} <b>{{ whoLabel(selected.said) }}</b>.</template
+                >
               </small>
             </div>
             <button class="btn ghost sm" :aria-label="t('football.close')" @click="selected = null">✕</button>
@@ -405,18 +461,38 @@ const tab = (name: string) => ({ name: 'football-match', params: { id: props.mat
               >
                 {{ p.name }}<span v-if="shown[p.name]" class="count">{{ shown[p.name] }}</span>
               </button>
-              <button class="btn sm ghost" :disabled="busy" :class="{ primary: selected.said === `@${x.id}` }" @click="pick(`@${x.id}`)">
+              <button
+                class="btn sm ghost"
+                :disabled="busy"
+                :class="{ primary: selected.said === `@${x.id}` }"
+                @click="pick(`@${x.id}`)"
+              >
                 {{ t('football.tag.someoneOf', { team: x.name }) }}
               </button>
             </div>
           </div>
           <div class="row">
-            <input v-model="other" type="text" class="grow" :placeholder="t('football.tag.otherName')" @keyup.enter="other.trim() && pick(other.trim())" />
+            <input
+              v-model="other"
+              type="text"
+              class="grow"
+              :placeholder="t('football.tag.otherName')"
+              @keyup.enter="other.trim() && pick(other.trim())"
+            />
             <button class="btn sm" :disabled="busy || !other.trim()" @click="pick(other.trim())">OK</button>
           </div>
           <div class="row">
-            <button class="btn sm" :disabled="busy" :class="{ primary: selected.said === '@none' }" @click="pick('@none')">{{ t('football.tag.notAPlayer') }}</button>
-            <button v-if="selected.said" class="btn sm danger" :disabled="busy" @click="pick('')">{{ t('football.tag.eraseMine') }}</button>
+            <button
+              class="btn sm"
+              :disabled="busy"
+              :class="{ primary: selected.said === '@none' }"
+              @click="pick('@none')"
+            >
+              {{ t('football.tag.notAPlayer') }}
+            </button>
+            <button v-if="selected.said" class="btn sm danger" :disabled="busy" @click="pick('')">
+              {{ t('football.tag.eraseMine') }}
+            </button>
           </div>
           <small v-if="!roster.length" class="muted">{{ t('football.tag.addNames') }}</small>
         </div>
@@ -436,12 +512,16 @@ const tab = (name: string) => ({ name: 'football-match', params: { id: props.mat
     </section>
 
     <div v-if="said || pending || running || job" class="savebar">
-      <span v-if="running && job">{{ t('football.players.recomputingShort') }} ({{ stepsDone }}/{{ job.steps.length }})</span>
+      <span v-if="running && job"
+        >{{ t('football.players.recomputingShort') }} ({{ stepsDone }}/{{ job.steps.length }})</span
+      >
       <span v-else-if="job?.state === 'done' && !pending">{{ t('football.tag.recomputed') }}</span>
       <span v-else-if="job?.state === 'failed'">{{ t('football.failed', { msg: job.error }) }}</span>
       <span v-else>{{ said ? t('football.tag.saidHere', said) : t('football.players.waiting') }}</span>
       <button v-if="running" class="btn danger go" @click="cancel">■ {{ t('football.analysis.stop') }}</button>
-      <button v-else class="btn primary go" :disabled="!pending" @click="recompute">{{ t('football.players.recompute') }}</button>
+      <button v-else class="btn primary go" :disabled="!pending" @click="recompute">
+        {{ t('football.players.recompute') }}
+      </button>
     </div>
   </div>
 </template>

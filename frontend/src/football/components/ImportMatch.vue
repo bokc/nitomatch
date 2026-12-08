@@ -38,12 +38,18 @@ function picked(event: Event) {
   el.value = ''
   if (file) send(file)
 }
-const missing = () => (done.value?.videos || []).filter((v) => !v.found).map((v) => v.name).join(', ')
+const missing = () =>
+  (done.value?.videos || [])
+    .filter((v) => !v.found)
+    .map((v) => v.name)
+    .join(', ')
 </script>
 
 <template>
   <button class="btn" :disabled="sending !== null" @click="input?.click()">
-    {{ sending === null ? t('football.import.button') : t('football.import.sending', { pct: Math.round(sending * 100) }) }}
+    {{
+      sending === null ? t('football.import.button') : t('football.import.sending', { pct: Math.round(sending * 100) })
+    }}
   </button>
   <input ref="input" type="file" accept=".zip,application/zip" hidden @change="picked" />
   <div v-if="error || conflict || done" class="report">
@@ -58,7 +64,10 @@ const missing = () => (done.value?.videos || []).filter((v) => !v.found).map((v)
       <small>{{ t('football.import.replaceHelp') }}</small>
     </div>
     <div v-if="done" class="notice stack">
-      <span>{{ t('football.import.done', { name: done.name }) }} {{ t('football.import.missing', { videos: missing() }) }}</span>
+      <span
+        >{{ t('football.import.done', { name: done.name }) }}
+        {{ t('football.import.missing', { videos: missing() }) }}</span
+      >
       <div class="row choices">
         <button class="btn sm primary" @click="emit('imported', done.id)">{{ t('football.import.open') }}</button>
       </div>

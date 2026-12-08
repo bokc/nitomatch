@@ -37,7 +37,10 @@ async function remove(match: MatchInfo) {
 onMounted(() => {
   refresh()
   // slower (it looks at the graphics card): not awaited
-  api.state().then((s) => (gpu.value = s.gpu)).catch(() => {})
+  api
+    .state()
+    .then((s) => (gpu.value = s.gpu))
+    .catch(() => {})
 })
 onUnmounted(() => clearTimeout(timer))
 
@@ -55,8 +58,20 @@ const STEPS = ['film', 'create', 'calibrate', 'analyse', 'name', 'share']
     <section class="panel hud start">
       <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" class="icon">
         <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" />
-        <path d="m12 7.5 4 2.9-1.5 4.7h-5L8 10.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-        <path d="M12 3v4.5M3.6 9.6 8 10.4M5.5 18.3l4-3.2M18.5 18.3l-4-3.2M20.4 9.6 16 10.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        <path
+          d="m12 7.5 4 2.9-1.5 4.7h-5L8 10.4z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M12 3v4.5M3.6 9.6 8 10.4M5.5 18.3l4-3.2M18.5 18.3l-4-3.2M20.4 9.6 16 10.4"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+        />
       </svg>
       <div class="start-title">{{ t('football.home.start') }}</div>
       <div class="muted small">{{ t('football.home.startHelp') }}</div>
@@ -64,7 +79,9 @@ const STEPS = ['film', 'create', 'calibrate', 'analyse', 'name', 'share']
         <RouterLink class="btn primary" :to="{ name: 'football-new' }">{{ t('football.home.new') }}</RouterLink>
         <ImportMatch @imported="(id) => router.push({ name: 'football-match', params: { id } })" />
       </div>
-      <div v-if="gpu !== undefined" class="muted small">{{ gpu ? t('football.home.gpu', { gpu }) : t('football.home.noGpu') }}</div>
+      <div v-if="gpu !== undefined" class="muted small">
+        {{ gpu ? t('football.home.gpu', { gpu }) : t('football.home.noGpu') }}
+      </div>
     </section>
 
     <section class="recent">
@@ -81,7 +98,9 @@ const STEPS = ['film', 'create', 'calibrate', 'analyse', 'name', 'share']
         <li v-for="(s, k) in STEPS" :key="s" class="panel">
           <span class="n">{{ k + 1 }}</span>
           <div class="stack tight">
-            <b>{{ t(`football.home.steps.${s}.title`) }} <small>· {{ t(`football.home.steps.${s}.time`) }}</small></b>
+            <b
+              >{{ t(`football.home.steps.${s}.title`) }} <small>· {{ t(`football.home.steps.${s}.time`) }}</small></b
+            >
             <small>{{ t(`football.home.steps.${s}.text`) }}</small>
           </div>
         </li>

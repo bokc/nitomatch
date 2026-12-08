@@ -1,5 +1,6 @@
 """The football application and its routes, and the answers it writes: a tiny synthetic data folder, the routes
 called through a test client (no network)."""
+
 import json
 import os
 import sys
@@ -28,20 +29,35 @@ def project(root: Path) -> Path:
     writer.release()
     rotation, translation = look_at([-2.0, -3.0, 5.0], [16.0, 11.0, 0.0])
     Calibration("cam1", 30, 20, CameraModel(320, 180, 0.62, -0.3, 0.02, rotation, translation)).save(
-        match / "calib" / "cam1.json")
+        match / "calib" / "cam1.json"
+    )
     (match / "match.yaml").write_text(
         "match: {name: Essai}\ncameras:\n  - {id: cam1, file: ../../videos/a.avi, offset_s: 0}\n"
-        "teams:\n  - {id: A, name: Blancs, colour: white}\n  - {id: B, name: Autres}\n", encoding="utf-8")
+        "teams:\n  - {id: A, name: Blancs, colour: white}\n  - {id: B, name: Autres}\n",
+        encoding="utf-8",
+    )
     run = root / "runs" / "m1"
     (run / "cam1").mkdir(parents=True)
     (run / "cam1" / "tracks.csv").write_text(
-        "frame,time,track_id,kind,conf,x1,y1,x2,y2\n" + "".join(
-            f"{f},{f / 25:.2f},7,person,0.9,100,60,120,120\n" for f in range(30)), encoding="utf-8")
-    (run / "players.json").write_text(json.dumps({"cameras": ["cam1"], "players": [
-        {"id": "A1", "name": None, "team": "A", "role": "player", "pieces": {"cam1": [[7, 0, 29]]}}]}),
-        encoding="utf-8")
-    (run / "positions.csv").write_text("time,player,name,team,x_m,y_m,cameras\n0.0,A1,,A,10,5,cam1\n"
-                                       "0.1,A1,,A,10.2,5,cam1\n0.0,ball,,,12,6,cam1\n", encoding="utf-8")
+        "frame,time,track_id,kind,conf,x1,y1,x2,y2\n"
+        + "".join(f"{f},{f / 25:.2f},7,person,0.9,100,60,120,120\n" for f in range(30)),
+        encoding="utf-8",
+    )
+    (run / "players.json").write_text(
+        json.dumps(
+            {
+                "cameras": ["cam1"],
+                "players": [
+                    {"id": "A1", "name": None, "team": "A", "role": "player", "pieces": {"cam1": [[7, 0, 29]]}}
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (run / "positions.csv").write_text(
+        "time,player,name,team,x_m,y_m,cameras\n0.0,A1,,A,10,5,cam1\n0.1,A1,,A,10.2,5,cam1\n0.0,ball,,,12,6,cam1\n",
+        encoding="utf-8",
+    )
     return root
 
 
@@ -49,6 +65,7 @@ def project(root: Path) -> Path:
 def quick_machine(monkeypatch):
     """The time report names the computer; here without looking at the GPU (slow)."""
     import nitomatch.sports.football.app
+
     monkeypatch.setattr(nitomatch.sports.football.app, "machine", lambda: {"gpu": None, "profile": "test"})
 
 
@@ -59,8 +76,8 @@ def finished(job, timeout=30.0):
     return job
 
 
-CLIENT = None   # the test client of the current test (see `server`)
-APP = None      # ...and the application behind it
+CLIENT = None  # the test client of the current test (see `server`)
+APP = None  # ...and the application behind it
 
 
 @pytest.fixture
@@ -75,6 +92,7 @@ def server(tmp_path):
 
     from nitomatch.sports.football.api import build_router
     from nitomatch.sports.football.app import App
+
     APP = App(project(tmp_path))
     web = FastAPI()
     web.include_router(build_router(APP))
@@ -98,7 +116,7 @@ def send(url, method, body=b"", content_type="application/json"):
     answer = CLIENT.request(method, address(url), content=body or None, headers={"Content-Type": content_type})
     data = answer.json()
     if isinstance(data, dict) and "detail" in data:
-        data["error"] = data["detail"]   # the reason of a refusal, as the tests read it
+        data["error"] = data["detail"]  # the reason of a refusal, as the tests read it
     return answer.status_code, data
 
 
@@ -118,12 +136,24 @@ def test_create_match_and_upload(server):
     base, root = server
     status, answer = send(f"{base}/api/matches", "POST", json.dumps({"name": "Jeudi soir", "videos": []}).encode())
     assert status == 400 and "video" in answer["error"]
-    status, answer = send(f"{base}/api/matches", "POST", json.dumps({
-        "name": "Jeudi soir", "videos": ["videos/a.avi", "videos/a.avi"],
-        "teams": [{"name": "Blancs", "colour": "white", "goalkeeper": "fixed"}, {"name": "Autres", "colour": ""}],
-        "players": [{"name": "Léo", "team": "A"}]}).encode())
+    status, answer = send(
+        f"{base}/api/matches",
+        "POST",
+        json.dumps(
+            {
+                "name": "Jeudi soir",
+                "videos": ["videos/a.avi", "videos/a.avi"],
+                "teams": [
+                    {"name": "Blancs", "colour": "white", "goalkeeper": "fixed"},
+                    {"name": "Autres", "colour": ""},
+                ],
+                "players": [{"name": "Léo", "team": "A"}],
+            }
+        ).encode(),
+    )
     assert status == 201 and answer["id"] == "jeudi-soir"
     from nitomatch.sports.football.config import load
+
     config = load(root / "matches" / "jeudi-soir" / "match.yaml")
     assert config.cameras[1].offset_s is None and config.team("B").colour is None and config.players[0].name == "Léo"
     status, answer = send(f"{base}/api/upload?name=new.mp4", "PUT", b"0123456789", "video/mp4")
@@ -133,7 +163,10 @@ def test_create_match_and_upload(server):
 
 def test_nothing_outside_the_project(server):
     base, _ = server
-    for url in ("/api/football/matches/..%2F..%2Fetc", "/api/football/matches/m1/files/..%2F..%2Fmatches%2Fm1%2Fmatch.yaml"):
+    for url in (
+        "/api/football/matches/..%2F..%2Fetc",
+        "/api/football/matches/m1/files/..%2F..%2Fmatches%2Fm1%2Fmatch.yaml",
+    ):
         with pytest.raises(urllib.error.HTTPError) as error:
             get(base + url)
         assert error.value.code == 404
@@ -141,6 +174,7 @@ def test_nothing_outside_the_project(server):
 
 def test_an_uncalibrated_camera_stops_the_analysis(server):
     from nitomatch.sports.football.app import App, Job, run_job
+
     _, root = server
     (root / "matches" / "m1" / "calib" / "cam1.json").unlink()
     steps = App(root).plan("m1")
@@ -153,9 +187,14 @@ def test_answers_become_lines_of_names_yaml(tmp_path):
     from nitomatch.sports.football.config import from_dict
     from nitomatch.sports.football.naming import load_names_file, read_names
     from nitomatch.sports.football.review import apply_answer, apply_names
+
     project(tmp_path)
-    config = from_dict({"cameras": [{"id": "cam1", "file": "a.avi"}],
-                        "teams": [{"id": "A", "name": "Blancs"}, {"id": "B", "name": "Autres"}]})
+    config = from_dict(
+        {
+            "cameras": [{"id": "cam1", "file": "a.avi"}],
+            "teams": [{"id": "A", "name": "Blancs"}, {"id": "B", "name": "Autres"}],
+        }
+    )
     run = tmp_path / "runs" / "m1"
     apply_names(run, config, {"A1": "Léo"})
     assert load_names_file(run / "cam1" / "names.yaml") == {"Léo": ["7"]}
@@ -169,15 +208,19 @@ def test_answers_become_lines_of_names_yaml(tmp_path):
 
 def test_a_job_stops_at_once_and_leaves_the_old_results(tmp_path):
     from nitomatch.sports.football.app import App, Step, read_timings
+
     app = App(project(tmp_path))
     run = tmp_path / "runs" / "m1"
     half = run / "cam1" / "tracks.csv.part"
     # a "detection" that writes half a file, then takes its time
-    script = ("import pathlib, sys, time; pathlib.Path(sys.argv[1]).write_text('half'); "
-              "print('  frame 25 (1 s)', flush=True); time.sleep(60)")
-    steps = [Step("Détecter (cam1)", [sys.executable, "-c", script, str(half)], "detect", "cam1", 300.0,
-                  total_frames=100),
-             Step("Statistiques", [sys.executable, "-c", "pass"], "stats", None, 300.0)]
+    script = (
+        "import pathlib, sys, time; pathlib.Path(sys.argv[1]).write_text('half'); "
+        "print('  frame 25 (1 s)', flush=True); time.sleep(60)"
+    )
+    steps = [
+        Step("Détecter (cam1)", [sys.executable, "-c", script, str(half)], "detect", "cam1", 300.0, total_frames=100),
+        Step("Statistiques", [sys.executable, "-c", "pass"], "stats", None, 300.0),
+    ]
     job = app.start("m1", steps, "analyse")
     end = time.time() + 20
     while not (half.exists() and steps[0].progress) and time.time() < end:
@@ -196,21 +239,29 @@ def test_a_job_stops_at_once_and_leaves_the_old_results(tmp_path):
 
 def test_time_report(server):
     from nitomatch.sports.football.app import Step, rates
+
     base, _ = server
-    job = APP.start("m1", [Step("Statistiques", [sys.executable, "-c", "pass"], "stats", None, 120.0)],
-                            "answers")
+    job = APP.start("m1", [Step("Statistiques", [sys.executable, "-c", "pass"], "stats", None, 120.0)], "answers")
     assert finished(job).state == "done"
     report = json.loads(get(f"{base}/api/matches/m1/timings")[2])
-    assert report["cameras"] == 1 and report["match_s"] == 1.2   # 30 frames at 25 fps
+    assert report["cameras"] == 1 and report["match_s"] == 1.2  # 30 frames at 25 fps
     step = report["records"][0]["steps"][0]
     assert report["records"][0]["kind"] == "answers" and step["kind"] == "stats" and step["video_s"] == 120.0
     assert report["rates"]["stats"]["s_per_min"] == round(60 * step["duration_s"] / 120, 1)
-    found = rates([
-        {"started": "1", "steps": [{"kind": "detect", "state": "done", "duration_s": 150, "video_s": 300}]},
-        # a 15 s clip mostly measures the start-up: it does not replace a measure on 5 minutes
-        {"started": "2", "steps": [{"kind": "detect", "state": "done", "duration_s": 10, "video_s": 15},
-                                   {"kind": "minimap", "state": "done", "duration_s": 6, "video_s": 15}]},
-        {"started": "3", "steps": [{"kind": "identify", "state": "cancelled", "duration_s": 3, "video_s": 300}]}])
+    found = rates(
+        [
+            {"started": "1", "steps": [{"kind": "detect", "state": "done", "duration_s": 150, "video_s": 300}]},
+            # a 15 s clip mostly measures the start-up: it does not replace a measure on 5 minutes
+            {
+                "started": "2",
+                "steps": [
+                    {"kind": "detect", "state": "done", "duration_s": 10, "video_s": 15},
+                    {"kind": "minimap", "state": "done", "duration_s": 6, "video_s": 15},
+                ],
+            },
+            {"started": "3", "steps": [{"kind": "identify", "state": "cancelled", "duration_s": 3, "video_s": 300}]},
+        ]
+    )
     assert found["detect"]["s_per_min"] == 30.0 and found["minimap"]["s_per_min"] == 24.0
     assert "identify" not in found
 
@@ -218,14 +269,29 @@ def test_time_report(server):
 def test_questions_one_at_a_time(tmp_path):
     from nitomatch.sports.football.config import load
     from nitomatch.sports.football.naming import load_names_file
-    from nitomatch.sports.football.review import apply_answer, pending, questions, read_skipped, skip_question, undo_answer
+    from nitomatch.sports.football.review import (
+        apply_answer,
+        pending,
+        questions,
+        read_skipped,
+        skip_question,
+        undo_answer,
+    )
+
     project(tmp_path)
     config = load(tmp_path / "matches" / "m1" / "match.yaml")
     run = tmp_path / "runs" / "m1"
     # Léo got track 7 because another camera saw him there: worth a question
-    (run / "players.json").write_text(json.dumps({"cameras": ["cam1"], "players": [
-        {"id": "A1", "name": "Léo", "team": "A", "pieces": {"cam1": [[7, 0, 29]]}}],
-        "moved": [["cam1", 7, 0, 29, "A2", "A1"]]}), encoding="utf-8")
+    (run / "players.json").write_text(
+        json.dumps(
+            {
+                "cameras": ["cam1"],
+                "players": [{"id": "A1", "name": "Léo", "team": "A", "pieces": {"cam1": [[7, 0, 29]]}}],
+                "moved": [["cam1", 7, 0, 29, "A2", "A1"]],
+            }
+        ),
+        encoding="utf-8",
+    )
     (run / "match.json").write_text("{}", encoding="utf-8")
     old = time.time() - 60
     os.utime(run / "match.json", (old, old))
@@ -238,6 +304,7 @@ def test_questions_one_at_a_time(tmp_path):
     undo_answer(run, config, found[0], "no")
     assert load_names_file(run / "cam1" / "names.yaml") == {} and len(questions(run, config)) == 1
     from nitomatch.sports.football.review import mark_computed, names_fingerprint
+
     mark_computed(run, names_fingerprint(run))
     apply_answer(run, config, found[0], "yes")
     assert pending(run)
@@ -257,13 +324,14 @@ def test_cutting_a_video(tmp_path):
     import yaml
     from nitomatch.sports.football.config import load
     from nitomatch.sports.football.app import App, Job
+
     root = project(tmp_path)
     fiche = root / "matches" / "m1" / "match.yaml"
     data = yaml.safe_load(fiche.read_text(encoding="utf-8"))
     data["cameras"].append({"id": "cam2", "file": "../../videos/a.avi", "offset_s": 2.0})
     fiche.write_text(yaml.safe_dump(data), encoding="utf-8")
     app = App(root)
-    with pytest.raises(ValueError):   # 30 frames at 25 fps: too short to keep 10 s
+    with pytest.raises(ValueError):  # 30 frames at 25 fps: too short to keep 10 s
         app.cut("m1", "cam1", 0.5, None)
     clip = root / "clips" / "m1" / "cam1.mp4"
     app.apply_cut("m1", "cam1", 15.0, None, clip, Job("x", "m1", "cut", []))
@@ -287,30 +355,32 @@ def test_the_teams_are_made_again_when_the_play_starts_at_another_time(tmp_path)
     """teams.csv leaves out what is filmed before the kick-off: when the match file moves the kick-off, the step
     is to do again; a teams.csv that does not say what it was made for is left alone."""
     from nitomatch.sports.football.app import App
+
     root = project(tmp_path)
     folder = root / "runs" / "m1" / "cam1"
     for name in ("drift.json", "teams.csv"):
         (folder / name).write_text("{}" if name.endswith("json") else "track_id\n", encoding="utf-8")
     app = App(root)
-    state = lambda: {s["key"]: s["state"] for s in app.stages("m1")}["teams:cam1"]   # noqa: E731
-    assert state() == "done"                                           # nothing says what it was made for
+    state = lambda: {s["key"]: s["state"] for s in app.stages("m1")}["teams:cam1"]  # noqa: E731
+    assert state() == "done"  # nothing says what it was made for
     (folder / "play.json").write_text('{"start": null, "end": null}', encoding="utf-8")
-    assert state() == "done"                                           # made for the whole video, as the file says
+    assert state() == "done"  # made for the whole video, as the file says
     fiche = root / "matches" / "m1" / "match.yaml"
     fiche.write_text(fiche.read_text(encoding="utf-8") + 'known: {start: "00:10"}\n', encoding="utf-8")
-    assert state() == "stale"                                          # the play now starts at 0:10
+    assert state() == "stale"  # the play now starts at 0:10
 
 
 def test_the_analysis_takes_up_where_it_stopped(tmp_path):
     """cam1 detected, the rest not done: only what is missing runs; a step asked again brings what follows it."""
     from nitomatch.sports.football.app import App
+
     app = App(project(tmp_path))
     states = {s["key"]: s["state"] for s in app.stages("m1")}
-    assert app.match_info("m1")["cameras"][0]["drift"] is None   # not measured yet
+    assert app.match_info("m1")["cameras"][0]["drift"] is None  # not measured yet
     assert states["sync"] == "done" and states["detect:cam1"] == "done"
     assert states["drift:cam1"] == states["teams:cam1"] == states["identify:cam1"] == "todo"
     assert states["fuse"] == "stale" and states["events"] == states["stats"] == "todo"
-    assert states["scoreboard"] == "todo"   # the score shown on the video: read once, before the actions
+    assert states["scoreboard"] == "todo"  # the score shown on the video: read once, before the actions
     # no detection again; first whether the camera moved since its calibration, then the teams
     assert [s.label for s in app.plan("m1")][:2] == ["Camera movement (cam1)", "Teams (cam1)"]
     again = {s["key"]: s["state"] for s in app.stages("m1", {"detect"})}
@@ -323,11 +393,13 @@ def test_the_top_view_video_speaks_the_language_asked_for_it(tmp_path):
     the job's (who asked) when none is."""
     from nitomatch.sports.football.app import App
     from nitomatch.sports.football.i18n import video_lang
+
     app = App(project(tmp_path))
 
     def command(lang):
         step = next(s for s in app.plan("m1", minimap=True, video_lang=lang) if s.kind == "minimap")
         return step.run
+
     assert command("en")[-2:] == ["--lang", "en"]
     assert "--lang" not in command(None)
     assert [video_lang(v) for v in ("fr", "en", "de", None, 3)] == ["fr", "en", None, None, None]
@@ -338,11 +410,12 @@ def test_another_video_for_a_camera_or_a_new_camera(tmp_path):
     import yaml
     from nitomatch.sports.football.config import load
     from nitomatch.sports.football.app import App
+
     root = project(tmp_path)
     app = App(root)
     fiche = root / "matches" / "m1" / "match.yaml"
     calib = root / "matches" / "m1" / "calib" / "cam1.json"
-    same = root / "videos" / "b.avi"   # same picture size: the calibration stays
+    same = root / "videos" / "b.avi"  # same picture size: the calibration stays
     writer = cv2.VideoWriter(str(same), cv2.VideoWriter_fourcc(*"MJPG"), 25, (320, 180))
     for _ in range(10):
         writer.write(np.zeros((180, 320, 3), np.uint8))
@@ -354,13 +427,13 @@ def test_another_video_for_a_camera_or_a_new_camera(tmp_path):
     assert app.replace_video("m1", "", "videos/a.avi") == "cam2"
     config = load(fiche)
     assert [c.id for c in config.cameras] == ["cam1", "cam2"] and config.cameras[1].offset_s is None
-    other = root / "videos" / "c.avi"   # another size: the calibration is put aside
+    other = root / "videos" / "c.avi"  # another size: the calibration is put aside
     writer = cv2.VideoWriter(str(other), cv2.VideoWriter_fourcc(*"MJPG"), 25, (160, 90))
     writer.write(np.zeros((90, 160, 3), np.uint8))
     writer.release()
     app.replace_video("m1", "cam1", "videos/c.avi")
     assert not calib.exists() and list(calib.parent.glob("cam1.before-*.json"))
-    with pytest.raises(ValueError):   # only videos of the project
+    with pytest.raises(ValueError):  # only videos of the project
         app.replace_video("m1", "cam1", "../outside.mp4")
     assert yaml.safe_load(fiche.read_text(encoding="utf-8"))["cameras"][0]["offset_s"] == 0.0
 
@@ -368,14 +441,18 @@ def test_another_video_for_a_camera_or_a_new_camera(tmp_path):
 def test_two_cameras_calibrated_at_the_same_place_are_flagged(tmp_path):
     import shutil
     from nitomatch.sports.football.app import App
+
     root = project(tmp_path)
     app = App(root)
     calib = root / "matches" / "m1" / "calib"
-    shutil.copy(calib / "cam1.json", calib / "cam2.json")   # a mirror calibration: the same place
+    shutil.copy(calib / "cam1.json", calib / "cam2.json")  # a mirror calibration: the same place
     fiche = root / "matches" / "m1" / "match.yaml"
-    fiche.write_text(fiche.read_text(encoding="utf-8").replace(
-        "offset_s: 0}\n", "offset_s: 0}\n  - {id: cam2, file: ../../videos/a.avi, offset_s: 0}\n"),
-        encoding="utf-8")
+    fiche.write_text(
+        fiche.read_text(encoding="utf-8").replace(
+            "offset_s: 0}\n", "offset_s: 0}\n  - {id: cam2, file: ../../videos/a.avi, offset_s: 0}\n"
+        ),
+        encoding="utf-8",
+    )
     warnings = app.match_info("m1")["warnings"]
     assert len(warnings) == 1 and "cam1 and cam2" in warnings[0]
 
@@ -383,6 +460,7 @@ def test_two_cameras_calibrated_at_the_same_place_are_flagged(tmp_path):
 def test_a_refused_piece_never_joins_that_name():
     from nitomatch.sports.football.identify import cluster
     from test_identify import two_players
+
     pieces = two_players()
     # Sam's middle piece (track 3) is refused for Sam: it cannot join the group named Sam
     found = cluster(pieces, k=2, named={"Sam": [pieces[0]]}, refused={id(pieces[2]): {"Sam"}})
@@ -394,11 +472,21 @@ def test_what_the_owner_knows_goes_in_the_match_file(server):
     """The final score, goal times and the start of play given in the interface: in match.yaml (`known`), the
     actions to redo."""
     from nitomatch.sports.football.config import load
+
     base, root = server
     fiche = root / "matches" / "m1" / "match.yaml"
-    status, info = send(f"{base}/api/matches/m1/known", "POST", json.dumps({
-        "score": {"A": 2, "B": ""}, "goals": [{"t": "12:05", "team": "A"}, {"t": "3:40"}, {"t": ""}],
-        "start": "0:10", "end": ""}).encode())
+    status, info = send(
+        f"{base}/api/matches/m1/known",
+        "POST",
+        json.dumps(
+            {
+                "score": {"A": 2, "B": ""},
+                "goals": [{"t": "12:05", "team": "A"}, {"t": "3:40"}, {"t": ""}],
+                "start": "0:10",
+                "end": "",
+            }
+        ).encode(),
+    )
     assert status == 200 and info["known"]["score"] == {"A": 2, "B": 0}
     assert (info["known"]["start"], info["known"]["end"]) == (10.0, None)
     config = load(fiche)
@@ -406,7 +494,7 @@ def test_what_the_owner_knows_goes_in_the_match_file(server):
     assert config.known.start == 10.0
     assert send(f"{base}/api/matches/m1/known", "POST", json.dumps({"start": "2:00", "end": "1:00"}).encode())[0] == 400
     assert send(f"{base}/api/matches/m1/known", "POST", json.dumps({"goals": [{"t": "soon"}]}).encode())[0] == 400
-    status, info = send(f"{base}/api/matches/m1/known", "POST", json.dumps({}).encode())   # all forgotten
+    status, info = send(f"{base}/api/matches/m1/known", "POST", json.dumps({}).encode())  # all forgotten
     assert status == 200 and info["known"] == {"score": None, "goals": [], "start": None, "end": None}
     assert "known" not in fiche.read_text("utf-8")
 
@@ -415,8 +503,13 @@ def test_report_templates_are_kept_for_every_match(server):
     """The owner's export models: saved by name (again = replaced), listed, deleted; in the data folder, never in a match."""
     base, root = server
     assert json.loads(get(f"{base}/api/templates")[2]) == []
-    model = {"name": "Pour le groupe", "sections": ["header", "summary", "cards"], "format": "images", "metrics": [],
-             "who": "all"}
+    model = {
+        "name": "Pour le groupe",
+        "sections": ["header", "summary", "cards"],
+        "format": "images",
+        "metrics": [],
+        "who": "all",
+    }
     status, found = send(f"{base}/api/templates", "POST", json.dumps(model).encode())
     assert status == 200 and found == [model]
     send(f"{base}/api/templates", "POST", json.dumps({**model, "format": "html"}).encode())
@@ -439,9 +532,13 @@ def test_a_video_is_checked_before_the_match_is_made(server):
 
 def test_the_final_score_can_be_given_when_making_the_match(server):
     from nitomatch.sports.football.config import load
+
     base, root = server
-    status, made = send(f"{base}/api/matches", "POST", json.dumps({
-        "name": "Avec score", "videos": ["videos/a.avi"], "known": {"score": {"A": 3, "B": ""}}}).encode())
+    status, made = send(
+        f"{base}/api/matches",
+        "POST",
+        json.dumps({"name": "Avec score", "videos": ["videos/a.avi"], "known": {"score": {"A": 3, "B": ""}}}).encode(),
+    )
     assert status == 201 or status == 200
     config = load(root / "matches" / made["id"] / "match.yaml")
     assert config.known.score == {"A": 3, "B": 0}
@@ -452,19 +549,28 @@ def test_calibration_in_the_browser(tmp_path):
     the camera's place), then the real calibration as a job, from the clicks written to points.yaml."""
     from nitomatch.sports.football.pitch import Calibration, landmarks
     from nitomatch.sports.football.app import App
+
     root = project(tmp_path)
     app = App(root)
     fiche = root / "matches" / "m1" / "match.yaml"
-    fiche.write_text(fiche.read_text(encoding="utf-8") + "pitch: {length_m: 30, width_m: 20, goal_width_m: 3}\n",
-                     encoding="utf-8")
+    fiche.write_text(
+        fiche.read_text(encoding="utf-8") + "pitch: {length_m: 30, width_m: 20, goal_width_m: 3}\n", encoding="utf-8"
+    )
     state = app.calibration_state("m1", "cam1")
     assert (state["width"], state["height"]) == (320, 180) and state["calibrated"] and len(state["marks"]) == 11
     assert state["size"]["known"] and any(m["label"] == "Centre spot" for m in state["marks"])
-    assert app.frame("m1", "cam1", 0.5)[:2] == b"\xff\xd8"   # a JPEG
+    assert app.frame("m1", "cam1", 0.5)[:2] == b"\xff\xd8"  # a JPEG
     truth = Calibration.load(root / "matches" / "m1" / "calib" / "cam1.json")
     marks = landmarks(30, 20, 3)
-    names = ["top-left corner", "top-right corner", "bottom-left corner", "bottom-right corner", "centre spot",
-             "halfway line, top end", "halfway line, bottom end"]
+    names = [
+        "top-left corner",
+        "top-right corner",
+        "bottom-left corner",
+        "bottom-right corner",
+        "centre spot",
+        "halfway line, top end",
+        "halfway line, bottom end",
+    ]
     pixels = truth.to_image([marks[n] for n in names])
     seen = [(n, px) for n, px in zip(names, pixels) if np.isfinite(px).all()]
     clicks = {"at_s": 0.5, "points": [{"name": n, "px": [float(u), float(v)]} for n, (u, v) in seen], "lines": []}
@@ -485,13 +591,20 @@ def test_a_question_comes_with_the_moment_of_doubt(server):
     """Each question gives the camera's video, the seconds around the doubt, and the player's box over them."""
     base, root = server
     run = root / "runs" / "m1"
-    (run / "players.json").write_text(json.dumps({"cameras": ["cam1"], "players": [
-        {"id": "A1", "name": "Léo", "team": "A", "pieces": {"cam1": [[7, 0, 29]]}}],
-        "moved": [["cam1", 7, 0, 29, "A2", "A1"]]}), encoding="utf-8")
+    (run / "players.json").write_text(
+        json.dumps(
+            {
+                "cameras": ["cam1"],
+                "players": [{"id": "A1", "name": "Léo", "team": "A", "pieces": {"cam1": [[7, 0, 29]]}}],
+                "moved": [["cam1", 7, 0, 29, "A2", "A1"]],
+            }
+        ),
+        encoding="utf-8",
+    )
     found = json.loads(get(f"{base}/api/matches/m1/questions")[2])["questions"]
     q = found[0]
     assert q["video_url"] == "/api/football/matches/m1/video/cam1" and q["size"] == [320, 180]
-    assert q["boxes"] and q["boxes"][0][1:] == [100.0, 60.0, 120.0, 120.0]   # the box of track 7 (tracks.csv)
+    assert q["boxes"] and q["boxes"][0][1:] == [100.0, 60.0, 120.0, 120.0]  # the box of track 7 (tracks.csv)
     assert q["clip"][0] <= q["time"] <= q["clip"][1]
 
 
@@ -499,6 +612,7 @@ def test_videos_of_another_folder_are_used_where_they_are(tmp_path):
     """serve --videos <another disk>: its videos (sub-folders too) are offered and can make a match, never copied;
     a file outside the project and those folders stays refused."""
     from nitomatch.sports.football.app import App
+
     root = project(tmp_path / "project")
     other = tmp_path / "disk" / "Match 1"
     other.mkdir(parents=True)
@@ -514,6 +628,7 @@ def test_videos_of_another_folder_are_used_where_they_are(tmp_path):
         with pytest.raises(ValueError):
             app.safe_video(bad)
     from nitomatch.sports.football.config import load
+
     match = app.create_match({"name": "Sur un autre disque", "videos": [found[0]["path"]]})
     assert load(root / "matches" / match / "match.yaml").cameras[0].file.resolve() == video.resolve()
     # its results go next to the video, on that disk (the project's disk may be full)
@@ -525,6 +640,7 @@ def test_a_video_too_big_for_the_disk_is_refused_before_it_is_copied(server, mon
     at once, with what to do, and nothing is left behind."""
     import shutil
     from collections import namedtuple
+
     base, root = server
     usage = namedtuple("usage", "total used free")
     monkeypatch.setattr(shutil, "disk_usage", lambda path: usage(10**12, 10**12, 1_000_000_010))
@@ -538,6 +654,7 @@ def test_the_owners_corrections_stay_when_the_interface_writes_what_is_known(ser
     import yaml
 
     from nitomatch.sports.football.config import load
+
     base, root = server
     fiche = root / "matches" / "m1" / "match.yaml"
     document = yaml.safe_load(fiche.read_text(encoding="utf-8"))
@@ -547,7 +664,7 @@ def test_the_owners_corrections_stay_when_the_interface_writes_what_is_known(ser
     config = load(fiche)
     assert status == 200 and config.known.score == {"A": 1, "B": 0}
     assert [(c.t, c.kind, c.on_target) for c in config.known.corrections] == [(60.0, "shot", False)]
-    assert send(f"{base}/api/matches/m1/known", "POST", json.dumps({}).encode())[0] == 200   # the form emptied
+    assert send(f"{base}/api/matches/m1/known", "POST", json.dumps({}).encode())[0] == 200  # the form emptied
     assert len(load(fiche).known.corrections) == 1
 
 
@@ -563,9 +680,18 @@ def played(root: Path):
     for k in range(60):
         rows += [f"{k / 10:.1f},A1,,A,10,5,cam1", f"{k / 10:.1f},B1,,B,20,5,cam1", f"{k / 10:.1f},ball,,,10.3,5,cam1"]
     (root / "runs" / "m1" / "positions.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
-    (root / "runs" / "m1" / "players.json").write_text(json.dumps({"cameras": ["cam1"], "players": [
-        {"id": "A1", "name": None, "team": "A", "role": "player", "pieces": {"cam1": [[7, 0, 29]]}},
-        {"id": "B1", "name": None, "team": "B", "role": "player", "pieces": {"cam1": []}}]}), encoding="utf-8")
+    (root / "runs" / "m1" / "players.json").write_text(
+        json.dumps(
+            {
+                "cameras": ["cam1"],
+                "players": [
+                    {"id": "A1", "name": None, "team": "A", "role": "player", "pieces": {"cam1": [[7, 0, 29]]}},
+                    {"id": "B1", "name": None, "team": "B", "role": "player", "pieces": {"cam1": []}},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
 
 
 def read(url):
@@ -576,6 +702,7 @@ def test_the_owner_corrects_the_actions_in_the_interface(server):
     """Corrections saved from the Video tab go in the match file, which keeps its date: only the actions and the
     statistics are to compute again, and each correction then says what became of it."""
     from nitomatch.sports.football.config import load
+
     base, root = server
     played(root)
     fiche = root / "matches" / "m1" / "match.yaml"
@@ -584,6 +711,7 @@ def test_the_owner_corrects_the_actions_in_the_interface(server):
 
     def states():
         return {s["key"]: s["state"] for s in read(f"{base}/api/matches/m1/stages")}
+
     before = states()
     answer = read(f"{base}/api/matches/m1/corrections")
     assert answer["corrections"] == [] and answer["pending"] == 0 and not answer["computed"] and answer["positions"]
@@ -591,11 +719,14 @@ def test_the_owner_corrects_the_actions_in_the_interface(server):
     status, answer = send(f"{base}/api/matches/m1/corrections", "PUT", json.dumps({"corrections": wanted}).encode())
     assert status == 200 and [c["state"] for c in answer["corrections"]] == ["pending", "pending"]
     saved = load(fiche).known.corrections
-    assert [(c.t, c.kind) for c in saved] == [(0.4, "none"), (1.0, "goal")]   # in the order of the match
+    assert [(c.t, c.kind) for c in saved] == [(0.4, "none"), (1.0, "goal")]  # in the order of the match
     assert abs(fiche.stat().st_mtime - old) < 2 and states()["fuse"] == before["fuse"]
     # wrong: refused, nothing written
-    status, answer = send(f"{base}/api/matches/m1/corrections", "PUT",
-                          json.dumps({"corrections": [{"t": 1.0, "kind": "goal", "player": "Nobody"}]}).encode())
+    status, answer = send(
+        f"{base}/api/matches/m1/corrections",
+        "PUT",
+        json.dumps({"corrections": [{"t": 1.0, "kind": "goal", "player": "Nobody"}]}).encode(),
+    )
     assert status == 400 and "not in players" in answer["error"] and len(load(fiche).known.corrections) == 2
     # the actions and the statistics again, nothing else
     status, job = send(f"{base}/api/matches/m1/actions", "POST")

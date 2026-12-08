@@ -6,15 +6,17 @@ both languages, next to the code that says it: `tr("English", "Français")`. The
 sends its language with every request (`Accept-Language`); a job remembers the language of
 the request that started it and gives it to the commands it runs (NITOMATCH_LANG).
 """
+
 from __future__ import annotations
 
 import contextvars
 import os
 
 LANGS = ("en", "fr")
-ENV = "NITOMATCH_LANG"   # given to the commands a job runs: what they write (names.yaml) is in that language too
+ENV = "NITOMATCH_LANG"  # given to the commands a job runs: what they write (names.yaml) is in that language too
 _lang: contextvars.ContextVar[str] = contextvars.ContextVar(
-    "nitomatch_lang", default=os.environ.get(ENV) if os.environ.get(ENV) in LANGS else "en")
+    "nitomatch_lang", default=os.environ.get(ENV) if os.environ.get(ENV) in LANGS else "en"
+)
 
 
 def parse(header: str | None) -> str:

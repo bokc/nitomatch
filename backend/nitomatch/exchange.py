@@ -14,6 +14,7 @@ the same for every sport:
 Each sport says which files go in which kind (sports/<sport>/exchange.py); this module
 only knows how to write and read a bundle safely.
 """
+
 from __future__ import annotations
 
 import json
@@ -31,7 +32,7 @@ VIDEO_SUFFIXES = {".mp4", ".mov", ".avi", ".mkv", ".m4v", ".webm"}
 # already compressed: stored as they are (compressing them again only takes time)
 STORED = {".npz", ".npy", ".jpg", ".jpeg", ".png", ".webp", ".pkl", ".zip", ".pt"}
 MAX_FILES = 20_000
-MAX_BYTES = 20 * 1024 ** 3   # what a bundle may unpack to: a real one is under a gigabyte
+MAX_BYTES = 20 * 1024**3  # what a bundle may unpack to: a real one is under a gigabyte
 
 
 class BundleError(ValueError):
@@ -42,9 +43,17 @@ def manifest(sport: str, kind: str, ident: str, name: str, generator: str, **mor
     """What `bundle.json` says: the sport, the kind, the match, when and by what it was made."""
     if kind not in KINDS:
         raise BundleError(f"unknown kind of bundle: {kind!r} (expected one of {', '.join(KINDS)})")
-    return {"format": FORMAT, "version": VERSION, "sport": sport, "kind": kind, "id": ident, "name": name,
-            "made": time.strftime("%Y-%m-%dT%H:%M:%S"), "generator": {"name": "nitomatch", "version": generator},
-            **more}
+    return {
+        "format": FORMAT,
+        "version": VERSION,
+        "sport": sport,
+        "kind": kind,
+        "id": ident,
+        "name": name,
+        "made": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "generator": {"name": "nitomatch", "version": generator},
+        **more,
+    }
 
 
 def write(target: Path, info: dict, files: Iterable[tuple[str, Path]], videos: tuple[str, ...] = ()) -> Path:
@@ -58,7 +67,7 @@ def write(target: Path, info: dict, files: Iterable[tuple[str, Path]], videos: t
             archive.writestr(MANIFEST, json.dumps(info, ensure_ascii=False, indent=1))
             for name, path in files:
                 if path.suffix.lower() in VIDEO_SUFFIXES and name not in videos:
-                    continue   # never the videos of a match
+                    continue  # never the videos of a match
                 how = zipfile.ZIP_STORED if path.suffix.lower() in STORED else zipfile.ZIP_DEFLATED
                 archive.write(path, name, compress_type=how)
         part.replace(target)
@@ -78,21 +87,28 @@ def read(path: Path, sport: str | None = None) -> dict:
     if not isinstance(info, dict) or info.get("format") != FORMAT:
         raise BundleError("not a NitoMatch bundle (a .zip made by the export of a match is expected)")
     if int(info.get("version") or 0) > VERSION:
-        raise BundleError(f"this bundle was made by a newer NitoMatch (bundle version {info.get('version')}): "
-                          "update NitoMatch on this computer")
+        raise BundleError(
+            f"this bundle was made by a newer NitoMatch (bundle version {info.get('version')}): "
+            "update NitoMatch on this computer"
+        )
     if info.get("kind") not in KINDS or not info.get("id"):
         raise BundleError("this bundle does not say what it holds")
     if sport is not None and info.get("sport") != sport:
-        raise BundleError(f"this bundle is a {info.get('sport')} match, not a {sport} one: import it from "
-                          f"the {info.get('sport')} page")
+        raise BundleError(
+            f"this bundle is a {info.get('sport')} match, not a {sport} one: import it from "
+            f"the {info.get('sport')} page"
+        )
     return info
 
 
 def members(path: Path, prefix: str) -> list[str]:
     """The files of a bundle under `prefix/`, as names relative to it."""
     with zipfile.ZipFile(path) as archive:
-        return [name[len(prefix) + 1:] for name in archive.namelist()
-                if name.startswith(prefix + "/") and not name.endswith("/")]
+        return [
+            name[len(prefix) + 1 :]
+            for name in archive.namelist()
+            if name.startswith(prefix + "/") and not name.endswith("/")
+        ]
 
 
 def extract(path: Path, prefix: str, dest: Path, videos: tuple[str, ...] = ()) -> int:
@@ -106,9 +122,12 @@ def extract(path: Path, prefix: str, dest: Path, videos: tuple[str, ...] = ()) -
             name = item.filename
             if item.is_dir() or not name.startswith(prefix + "/"):
                 continue
-            relative = PurePosixPath(name[len(prefix) + 1:])
-            if not relative.parts or relative.is_absolute() or any(p in ("", ".", "..") or ":" in p or "\\" in p
-                                                                  for p in relative.parts):
+            relative = PurePosixPath(name[len(prefix) + 1 :])
+            if (
+                not relative.parts
+                or relative.is_absolute()
+                or any(p in ("", ".", "..") or ":" in p or "\\" in p for p in relative.parts)
+            ):
                 raise BundleError(f"this bundle holds a file with an unsafe name: {name!r}")
             if relative.suffix.lower() in VIDEO_SUFFIXES and name not in videos:
                 continue

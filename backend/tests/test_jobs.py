@@ -2,6 +2,7 @@
 
 The store runs here with a stand-in for the pipeline (no model, no video), which "analyses"
 until the test lets it finish, with a checkpoint in its loop as the real ones have."""
+
 import json
 import threading
 import time
@@ -19,9 +20,9 @@ S2 = {**S1, "mode": "singles"}
 
 class FakeEngine:
     def __init__(self) -> None:
-        self.ran: list[str] = []                         # job ids, in the order they were analysed
-        self.gates: dict[str, threading.Event] = {}      # jobs held until the test opens their gate
-        self.deaf = False                                # True: a pipeline without a checkpoint
+        self.ran: list[str] = []  # job ids, in the order they were analysed
+        self.gates: dict[str, threading.Event] = {}  # jobs held until the test opens their gate
+        self.deaf = False  # True: a pipeline without a checkpoint
         self.fail = False
 
     def hold(self, job_id: str) -> None:
@@ -38,10 +39,10 @@ class FakeEngine:
         job_id = out_dir.name
         self.ran.append(job_id)
         progress("detect", 1.0)
-        (out_dir / "detections.pkl").write_bytes(b"cache")       # a finished step leaves its cache
+        (out_dir / "detections.pkl").write_bytes(b"cache")  # a finished step leaves its cache
         if self.fail:
             raise RuntimeError("no player found")
-        if not render:                                           # a correction: the statistics, not the video
+        if not render:  # a correction: the statistics, not the video
             progress("track", 0.5)
             with StagedResult(out_dir, keep=("output.mp4",)) as staged:
                 staged.path("stats.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
@@ -50,7 +51,7 @@ class FakeEngine:
             staged.path("stats.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
             staged.path("output.mp4").write_bytes(b"half a video")
             gate = self.gates.get(job_id)
-            while gate is not None and not gate.wait(0.005):     # "rendering"
+            while gate is not None and not gate.wait(0.005):  # "rendering"
                 if not self.deaf:
                     checkpoint()
             staged.path("output.mp4").write_bytes(b"video " + settings["mode"].encode())
@@ -61,9 +62,21 @@ def add_job(root: Path, job_id: str, **fields) -> str:
     d = root / job_id
     d.mkdir()
     now = time.time()
-    job = {"id": job_id, "filename": f"{job_id}.mp4", "video": "input.mp4", "created_at": now, "updated_at": now,
-           "status": "uploaded", "stage": None, "progress": 0.0, "error": None, "meta": {}, "settings": None,
-           "has_output": False, **fields}
+    job = {
+        "id": job_id,
+        "filename": f"{job_id}.mp4",
+        "video": "input.mp4",
+        "created_at": now,
+        "updated_at": now,
+        "status": "uploaded",
+        "stage": None,
+        "progress": 0.0,
+        "error": None,
+        "meta": {},
+        "settings": None,
+        "has_output": False,
+        **fields,
+    }
     (d / "job.json").write_text(json.dumps(job), encoding="utf-8")
     return job_id
 
@@ -107,7 +120,7 @@ def test_jobs_are_analysed_one_at_a_time_in_the_order_they_were_started(store, e
 def test_a_correction_computes_the_results_again_and_keeps_the_video(store):
     a = add_job(store.root, "a1")
     with pytest.raises(RuntimeError):
-        store.correct(a, {"rally_overrides": {"30": 1}})          # nothing to correct before a result
+        store.correct(a, {"rally_overrides": {"30": 1}})  # nothing to correct before a result
     store.enqueue(a, S1)
     wait_for(lambda: status(store, a) == "done")
     job = store.get(a)
@@ -119,7 +132,7 @@ def test_a_correction_computes_the_results_again_and_keeps_the_video(store):
     job = store.get(a)
     assert job["settings"] == {**S1, "rally_overrides": {"30": 1}, "team_names": ["Reds", "Blues"]}
     assert json.loads((store.dir(a) / "stats.json").read_text(encoding="utf-8"))["settings"] == job["settings"]
-    assert (store.dir(a) / "output.mp4").read_bytes() == b"video doubles"      # the video of the first run
+    assert (store.dir(a) / "output.mp4").read_bytes() == b"video doubles"  # the video of the first run
     assert job["has_output"] and job["video_stale"] is True and job["video_at"] == drawn
     assert job["render"] is False
 
@@ -140,7 +153,7 @@ def test_the_video_is_drawn_again_from_the_corrected_results(store):
     assert store.correct(a, {"player_names": ["Tom", "Sam"]})["redraw"] is False
     wait_for(lambda: status(store, a) == "done")
     assert store.get(a)["video_stale"] is True
-    assert store.redraw(a)["redraw"] is True                       # the interface keeps the results on screen
+    assert store.redraw(a)["redraw"] is True  # the interface keeps the results on screen
     wait_for(lambda: status(store, a) == "done")
     job = store.get(a)
     assert job["video_stale"] is False and job["render"] is True
@@ -155,7 +168,7 @@ def test_a_racket_hand_is_a_correction_too(store):
     wait_for(lambda: status(store, a) == "done")
     job = store.get(a)
     assert job["settings"] == {**S1, "handed": {"1": "left"}}
-    assert job["video_stale"] is True                              # forehands and backhands of the HUD changed
+    assert job["video_stale"] is True  # forehands and backhands of the HUD changed
 
 
 def test_a_correction_that_is_cancelled_leaves_the_result_and_its_settings(store, engine):
@@ -163,7 +176,7 @@ def test_a_correction_that_is_cancelled_leaves_the_result_and_its_settings(store
     store.enqueue(a, S1)
     wait_for(lambda: status(store, a) == "done")
     engine.hold(b)
-    store.enqueue(b, S1)                                           # another analysis runs: the correction waits
+    store.enqueue(b, S1)  # another analysis runs: the correction waits
     wait_for(lambda: status(store, b) == "processing")
     store.correct(a, {"rally_overrides": {"30": 0}})
     assert status(store, a) == "queued"
@@ -184,7 +197,7 @@ def test_a_correction_that_fails_leaves_the_result_shown(store, engine):
     assert job["settings"] == S1 and job["correct_error"] == "no player found" and not job.get("video_stale")
     assert (store.dir(a) / "output.mp4").read_bytes() == b"video doubles"
     engine.fail = False
-    store.correct(a, {"score_start": [3, 2]})                      # the next one forgets the error
+    store.correct(a, {"score_start": [3, 2]})  # the next one forgets the error
     wait_for(lambda: status(store, a) == "done" and store.get(a)["settings"] != S1)
     assert store.get(a)["correct_error"] is None
 
@@ -209,7 +222,7 @@ def test_a_cancelled_job_that_waited_leaves_the_queue_at_once(store, engine):
     assert b not in store.pending
     engine.release(a)
     wait_for(lambda: status(store, c) == "done")
-    assert engine.ran == [a, c]                    # b was never analysed
+    assert engine.ran == [a, c]  # b was never analysed
     assert status(store, b) == "cancelled"
 
 
@@ -220,15 +233,15 @@ def test_cancelling_the_job_being_analysed_stops_it_and_starts_the_next(store, e
     store.enqueue(b, S2)
     wait_for(lambda: status(store, a) == "processing")
     job = store.cancel(a)
-    assert job["status"] == "processing" and job["cancelling"]     # until the pipeline notices
+    assert job["status"] == "processing" and job["cancelling"]  # until the pipeline notices
     wait_for(lambda: status(store, a) == "cancelled")
     wait_for(lambda: status(store, b) == "done")
     job = store.get(a)
     assert job["error"] is None and not job["cancelling"] and not job["has_output"]
     assert job["cancelled_at"] and job["cancelled_settings"] == S1 and job["settings"] == S1
     d = store.dir(a)
-    assert (d / "detections.pkl").exists()                         # the cache of the finished step stays
-    assert sorted(p.name for p in d.iterdir()) == ["detections.pkl", "job.json"]    # no half result
+    assert (d / "detections.pkl").exists()  # the cache of the finished step stays
+    assert sorted(p.name for p in d.iterdir()) == ["detections.pkl", "job.json"]  # no half result
 
 
 def test_a_cancelled_job_can_be_started_again(store, engine):
@@ -253,14 +266,14 @@ def test_a_job_that_had_a_result_shows_it_again_when_a_new_run_is_cancelled(stor
     engine.hold(a)
     assert store.enqueue(a, S2)["result_settings"] == S1
     wait_for(lambda: status(store, a) == "processing")
-    wait_for(lambda: (store.dir(a) / "output.new.mp4").exists())   # the new run is rendering
+    wait_for(lambda: (store.dir(a) / "output.new.mp4").exists())  # the new run is rendering
     store.cancel(a)
     wait_for(lambda: status(store, a) == "done")
     job = store.get(a)
     assert job["settings"] == S1 and job["cancelled_settings"] == S2 and job["result_settings"] is None
     assert job["has_output"] and job["progress"] == 1.0 and job["finished_at"] == finished
     d = store.dir(a)
-    assert (d / "output.mp4").read_bytes() == b"video doubles"     # the result of the first run, whole
+    assert (d / "output.mp4").read_bytes() == b"video doubles"  # the result of the first run, whole
     assert json.loads((d / "stats.json").read_text(encoding="utf-8"))["settings"] == S1
     assert not list(d.glob("*.new.*"))
 
@@ -295,7 +308,7 @@ def test_deleting_the_job_being_analysed_cancels_it_first(store, engine):
     store.enqueue(a, S1)
     store.enqueue(b, S1)
     wait_for(lambda: status(store, a) == "processing")
-    assert store.delete(a) is False                # not yet: the pipeline still holds its files
+    assert store.delete(a) is False  # not yet: the pipeline still holds its files
     job = store.get(a)
     assert job["deleting"] and job["cancelling"]
     wait_for(lambda: not store.dir(a).exists())
@@ -334,7 +347,7 @@ def test_an_analysis_that_fails_is_an_error_not_a_cancel(store, engine):
     wait_for(lambda: status(store, a) == "error")
     assert store.get(a)["error"] == "no player found" and store.get(a).get("cancelled_at") is None
     engine.fail = False
-    store.enqueue(b, S1)                           # the worker goes on
+    store.enqueue(b, S1)  # the worker goes on
     wait_for(lambda: status(store, b) == "done")
 
 
@@ -342,12 +355,13 @@ def test_a_restart_resumes_the_queue_but_not_what_the_user_was_stopping(tmp_path
     engine, root = FakeEngine(), tmp_path
     waiting = add_job(root, "a1", status="queued", settings=S1, queued_at=20.0)
     running = add_job(root, "b2", status="processing", stage="render", progress=0.8, settings=S1, queued_at=30.0)
-    stopping = add_job(root, "c3", status="processing", cancelling=True, settings=S2, result_settings=S1,
-                       has_output=True)
+    stopping = add_job(
+        root, "c3", status="processing", cancelling=True, settings=S2, result_settings=S1, has_output=True
+    )
     removing = add_job(root, "d4", status="processing", cancelling=True, deleting=True, settings=S1)
     store = JobStore(root, engine)
     wait_for(lambda: status(store, waiting) == "done")
-    assert engine.ran == [running, waiting]        # the interrupted one first, then the queue
+    assert engine.ran == [running, waiting]  # the interrupted one first, then the queue
     job = store.get(stopping)
     assert job["status"] == "done" and job["settings"] == S1 and job["cancelled_settings"] == S2
     assert not store.dir(removing).exists()

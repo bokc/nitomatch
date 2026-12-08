@@ -15,22 +15,27 @@ nothing to take the distance from, and the bottom of the boxes puts the person u
 `place` knows the pitch: nobody stands behind a goal line but in the goal. Someone seen behind it is on it, where
 their line of sight crosses it; through the goal mouth, in the goal.
 """
+
 import numpy as np
 
 from .lens import CameraModel, heights
 
-SHORT, TALL = 0.8, 1.25   # a box this much shorter or taller than its track's usual height is not seen whole
-USUAL = 70                # the usual height of a track: this percentile of its boxes (hidden legs only shorten)
-EDGE_PX = 3               # a box touching the edge of the image (this close) is cut
-GOAL_SEEN_M = 0.5         # seen "through a goal mouth": the line of sight crosses the goal line this close to a post
-IN_GOAL_M = 0.4           # ...then the person stands in the goal, this far behind the line
+SHORT, TALL = 0.8, 1.25  # a box this much shorter or taller than its track's usual height is not seen whole
+USUAL = 70  # the usual height of a track: this percentile of its boxes (hidden legs only shorten)
+EDGE_PX = 3  # a box touching the edge of the image (this close) is cut
+GOAL_SEEN_M = 0.5  # seen "through a goal mouth": the line of sight crosses the goal line this close to a post
+IN_GOAL_M = 0.4  # ...then the person stands in the goal, this far behind the line
 
 
 def at_edge(model: CameraModel, boxes: np.ndarray) -> np.ndarray:
     """True for the boxes (x1, y1, x2, y2) the edge of the image cuts."""
     boxes = np.asarray(boxes, float).reshape(-1, 4)
-    return ((boxes[:, 0] <= EDGE_PX) | (boxes[:, 2] >= model.width - EDGE_PX)
-            | (boxes[:, 3] >= model.height - EDGE_PX) | (boxes[:, 1] <= EDGE_PX))
+    return (
+        (boxes[:, 0] <= EDGE_PX)
+        | (boxes[:, 2] >= model.width - EDGE_PX)
+        | (boxes[:, 3] >= model.height - EDGE_PX)
+        | (boxes[:, 1] <= EDGE_PX)
+    )
 
 
 def whole(model: CameraModel, boxes: np.ndarray, cut: np.ndarray | None = None) -> np.ndarray:
@@ -52,8 +57,9 @@ def whole(model: CameraModel, boxes: np.ndarray, cut: np.ndarray | None = None) 
         return known & (tall >= SHORT * usual) & (tall <= TALL * usual)
 
 
-def stand(model: CameraModel, times: np.ndarray, boxes: np.ndarray,
-          cut: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+def stand(
+    model: CameraModel, times: np.ndarray, boxes: np.ndarray, cut: np.ndarray | None = None
+) -> tuple[np.ndarray, np.ndarray]:
     """One track, in time order: where the person stands at each box, in pitch metres (N, 2), and whether the box
     showed them whole (N,). Boxes not seen whole keep their direction from the camera and get the distance of the
     whole ones around them in time (the nearest one before the first and after the last). `cut`: see `whole`."""
@@ -88,7 +94,7 @@ def place(calibration, times: np.ndarray, boxes: np.ndarray) -> tuple[np.ndarray
     out = metres.copy()
     for line, behind in ((0.0, metres[:, 0] < 0.0), (calibration.length_m, metres[:, 0] > calibration.length_m)):
         with np.errstate(invalid="ignore", divide="ignore"):
-            share = (line - camera[0]) / (metres[:, 0] - camera[0])     # where the line of sight meets the goal line
+            share = (line - camera[0]) / (metres[:, 0] - camera[0])  # where the line of sight meets the goal line
             y = camera[1] + share * (metres[:, 1] - camera[1])
             through = behind & (share > 0) & (share < 1) & (y >= 0.0) & (y <= calibration.width_m)
             mouth = through & (np.abs(y - half) <= calibration.goal_width_m / 2 + GOAL_SEEN_M)

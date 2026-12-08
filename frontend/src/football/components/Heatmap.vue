@@ -25,7 +25,12 @@ const colours = () => props.look ?? theme.value ?? DARK
 
 function draw() {
   if (!canvas.value || !props.pitch) return
-  view = topView({ length: props.pitch.length_m, width: props.pitch.width_m, goal: props.pitch.goal_width_m, widthPx: props.width })
+  view = topView({
+    length: props.pitch.length_m,
+    width: props.pitch.width_m,
+    goal: props.pitch.goal_width_m,
+    widthPx: props.width,
+  })
   const c = canvas.value
   c.width = view.width
   c.height = view.height
@@ -58,13 +63,22 @@ function move(e: MouseEvent) {
   const i = Math.floor((px - view.margin) / view.scale)
   const j = Math.floor((py - view.margin) / view.scale)
   const v = props.share[j]?.[i]
-  tip.value = v == null ? null : { x: e.clientX + 12, y: e.clientY + 12, text: t('football.heat.here', { pct: (v * 100).toFixed(1) }) }
+  tip.value =
+    v == null
+      ? null
+      : { x: e.clientX + 12, y: e.clientY + 12, text: t('football.heat.here', { pct: (v * 100).toFixed(1) }) }
 }
 </script>
 
 <template>
   <div class="heat">
-    <canvas ref="canvas" role="img" :aria-label="t('football.heat.title')" @mousemove="move" @mouseleave="tip = null"></canvas>
+    <canvas
+      ref="canvas"
+      role="img"
+      :aria-label="t('football.heat.title')"
+      @mousemove="move"
+      @mouseleave="tip = null"
+    ></canvas>
     <div class="legend">
       <small>{{ t('football.heat.little') }}</small>
       <span class="ramp" :style="{ background: `linear-gradient(90deg, ${colours().ramp.join(',')})` }"></span>

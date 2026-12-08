@@ -43,6 +43,7 @@ touchlines. People who stay on a short side away from the goal are put aside lik
 somebody in a goalkeeper's colour far from both goals is not a goalkeeper (the public in dark clothes on the far
 side, when a goalkeeper plays in black).
 """
+
 import csv
 import json
 import os
@@ -54,73 +55,106 @@ import numpy as np
 
 from .formats import FULL, PITCHES
 
-SAMPLE_S = 0.5                    # one torso crop every this many seconds of a track
+SAMPLE_S = 0.5  # one torso crop every this many seconds of a track
 TORSO = (0.15, 0.50, 0.25, 0.75)  # top, bottom (share of the box height), left, right (share of its width)
-HIDDEN_SHARE = 0.10               # torso more hidden than this by a box in front (lower feet): crop left out
+HIDDEN_SHARE = 0.10  # torso more hidden than this by a box in front (lower feet): crop left out
 WEIGHTS = np.array([0.5, 1.0, 1.0])  # colour distances count the lightness (L) for half, the hue (a, b) fully
-OTHER_SPREAD = 4.0                # a crop further than this many typical distances from every colour is `other`
-OTHER_MIN = 12.0                  # ...and at least this far (Lab units: ~2 = just noticeable, white-black ~ 50 here)
-EXTRA_HUE = 15.0                  # crops with a hue this far from the team colours may form a colour of their own...
-EXTRA_RADIUS = 10.0               # ...gathered within this distance...
+OTHER_SPREAD = 4.0  # a crop further than this many typical distances from every colour is `other`
+OTHER_MIN = 12.0  # ...and at least this far (Lab units: ~2 = just noticeable, white-black ~ 50 here)
+EXTRA_HUE = 15.0  # crops with a hue this far from the team colours may form a colour of their own...
+EXTRA_RADIUS = 10.0  # ...gathered within this distance...
 EXTRA_SHARE, EXTRA_MIN = 0.01, 25  # ...if at least 1 % of all crops (and 25): a goalkeeper, a referee
-TURF_NEAR = 8.0                   # a green pixel this close to the turf around the feet is turf (Lab, L for half)
-HUE_BINS = 12                     # colour histogram of a crop: 12 hues x 2 saturations, 4 greys (dark to light)
+TURF_NEAR = 8.0  # a green pixel this close to the turf around the feet is turf (Lab, L for half)
+HUE_BINS = 12  # colour histogram of a crop: 12 hues x 2 saturations, 4 greys (dark to light)
 HIST_SIZE = 2 * HUE_BINS + 4
-KNN = 5                           # a crop goes to the team whose 5 nearest shown crops look most like it...
-MIN_EXAMPLES = 20                 # ...when two teams (or a team and "not a player") have this many shown crops...
-MIN_SIMILAR = 0.55                # ...and they look this much like it (1 = the same colours); else the palette
-COLOUR_VERSION = 2                # colours.npz made otherwise (before the turf around the feet) is measured again
-BIB_SHARE = 0.05                  # one team in a colour, the other in anything: a crop with this share of vivid pixels
+KNN = 5  # a crop goes to the team whose 5 nearest shown crops look most like it...
+MIN_EXAMPLES = 20  # ...when two teams (or a team and "not a player") have this many shown crops...
+MIN_SIMILAR = 0.55  # ...and they look this much like it (1 = the same colours); else the palette
+COLOUR_VERSION = 2  # colours.npz made otherwise (before the turf around the feet) is measured again
+BIB_SHARE = 0.05  # one team in a colour, the other in anything: a crop with this share of vivid pixels
 #                                   of the colour's hue wears it (match of 23 Nov: 90 % of the crops of the players
 #                                   named in bibs, none of the others; a white shirt under warm light is pale yellow)
-BIB_CHROMA = 20.0                 # ...when that colour has a hue (white, black or grey: the palette tells them)
-BIB_STEADY = 12                   # fewer crops in a row than this (6 s) with or without the bib, between two runs of
+BIB_CHROMA = 20.0  # ...when that colour has a hue (white, black or grey: the palette tells them)
+BIB_STEADY = 12  # fewer crops in a row than this (6 s) with or without the bib, between two runs of
 #                                   the other kind on one track: a bib seen pale for a moment (back, blur), not a jump
 #                                   of the track to someone else and back
-EXAMPLE_S = 3.0                   # a player named at a moment: the crops of the track this close are examples
-MODES, MODE_SHARE = 3, 0.15       # a team's examples: up to this many colours (light, shade), each this share
-EXTRA_OWN = 25.0                  # a colour of its own this close to a team's shown colour belongs to that team
-CLOSE_CHROMA = 8.0                # two teams in colours of about the same hue: the crops coloured this much (Lab
-CLOSE_SPAN = 40.0                 # chroma), of a hue within this of the two colours' (degrees), are their players'.
-CLOSE_GAP = 8.0                   # Their hues must fall in two groups this far apart (degrees), each with this
+EXAMPLE_S = 3.0  # a player named at a moment: the crops of the track this close are examples
+MODES, MODE_SHARE = 3, 0.15  # a team's examples: up to this many colours (light, shade), each this share
+EXTRA_OWN = 25.0  # a colour of its own this close to a team's shown colour belongs to that team
+CLOSE_CHROMA = 8.0  # two teams in colours of about the same hue: the crops coloured this much (Lab
+CLOSE_SPAN = 40.0  # chroma), of a hue within this of the two colours' (degrees), are their players'.
+CLOSE_GAP = 8.0  # Their hues must fall in two groups this far apart (degrees), each with this
 CLOSE_SHARE, CLOSE_DIP = 0.15, 0.8  # share of them, and fewer crops between the groups than this share of the
 #                                   smaller group's middle (one group cut in two halves has more, not fewer)
-CLOSE_PIXELS = 0.08               # a crop with this share of its pixels in the hues of those two teams is a player
+CLOSE_PIXELS = 0.08  # a crop with this share of its pixels in the hues of those two teams is a player
 #                                   of one of them (first full-size match: 0.24 for the players of the far side,
 #                                   whose median colour is the ground behind them; 0.00 for the public, the
 #                                   assistant referees, the goalkeepers)
-CLOSE_BIN = 0.05                  # a hue is one of a team's when this share of its examples have it
+CLOSE_BIN = 0.05  # a hue is one of a team's when this share of its examples have it
 # (how far from a goal line a goalkeeper's colour is still a goalkeeper, and how far past a post the public
 # stands behind a goal line, depend on the kind of pitch: formats.py)
-CACHE = "colours.npz"             # the crops measured, next to teams.csv
-SMOOTH = 5                        # crops: majority vote over this many to ignore a single odd crop
-MIN_RUN = 3                       # crops in a row of one colour needed to cut a track there
-SIDELINE_M = 1.0                  # within this distance of a long side...
-SIDELINE_SHARE = 0.8              # ...for this share of the time...
-SIDELINE_SPEED = 0.8              # ...moving slower than this on average (m/s): not a player
-FIELDS = ["track_id", "first_frame", "last_frame", "team", "role", "group", "confidence", "colour", "L", "a", "b",
-          "samples"]
+CACHE = "colours.npz"  # the crops measured, next to teams.csv
+SMOOTH = 5  # crops: majority vote over this many to ignore a single odd crop
+MIN_RUN = 3  # crops in a row of one colour needed to cut a track there
+SIDELINE_M = 1.0  # within this distance of a long side...
+SIDELINE_SHARE = 0.8  # ...for this share of the time...
+SIDELINE_SPEED = 0.8  # ...moving slower than this on average (m/s): not a player
+FIELDS = [
+    "track_id",
+    "first_frame",
+    "last_frame",
+    "team",
+    "role",
+    "group",
+    "confidence",
+    "colour",
+    "L",
+    "a",
+    "b",
+    "samples",
+]
 
 # shirt colours in the match file (English or French), as sRGB
 NAMED = {
-    "white": (245, 245, 245), "blanc": (245, 245, 245), "black": (25, 25, 25), "noir": (25, 25, 25),
-    "grey": (128, 128, 128), "gray": (128, 128, 128), "gris": (128, 128, 128),
-    "red": (200, 30, 30), "rouge": (200, 30, 30), "blue": (30, 70, 200), "bleu": (30, 70, 200),
-    "navy": (20, 30, 90), "marine": (20, 30, 90), "sky blue": (110, 170, 230), "bleu ciel": (110, 170, 230),
-    "green": (30, 150, 60), "vert": (30, 150, 60), "yellow": (240, 220, 40), "jaune": (240, 220, 40),
-    "orange": (245, 130, 30), "purple": (110, 40, 150), "violet": (110, 40, 150), "pink": (240, 110, 170),
-    "rose": (240, 110, 170), "fluo": (200, 255, 40), "fluo yellow": (220, 255, 40), "jaune fluo": (220, 255, 40),
+    "white": (245, 245, 245),
+    "blanc": (245, 245, 245),
+    "black": (25, 25, 25),
+    "noir": (25, 25, 25),
+    "grey": (128, 128, 128),
+    "gray": (128, 128, 128),
+    "gris": (128, 128, 128),
+    "red": (200, 30, 30),
+    "rouge": (200, 30, 30),
+    "blue": (30, 70, 200),
+    "bleu": (30, 70, 200),
+    "navy": (20, 30, 90),
+    "marine": (20, 30, 90),
+    "sky blue": (110, 170, 230),
+    "bleu ciel": (110, 170, 230),
+    "green": (30, 150, 60),
+    "vert": (30, 150, 60),
+    "yellow": (240, 220, 40),
+    "jaune": (240, 220, 40),
+    "orange": (245, 130, 30),
+    "purple": (110, 40, 150),
+    "violet": (110, 40, 150),
+    "pink": (240, 110, 170),
+    "rose": (240, 110, 170),
+    "fluo": (200, 255, 40),
+    "fluo yellow": (220, 255, 40),
+    "jaune fluo": (220, 255, 40),
 }
 
 
 def lab_of(colour: str | None) -> np.ndarray | None:
     """Lab of a colour name ('white', 'jaune') or '#rrggbb'; None when unknown."""
     import cv2
+
     if not colour:
         return None
     text = str(colour).strip().lower()
     if text.startswith("#") and len(text) == 7:
-        rgb = tuple(int(text[i:i + 2], 16) for i in (1, 3, 5))
+        rgb = tuple(int(text[i : i + 2], 16) for i in (1, 3, 5))
     elif text in NAMED:
         rgb = NAMED[text]
     else:
@@ -131,6 +165,7 @@ def lab_of(colour: str | None) -> np.ndarray | None:
 
 def hex_of(lab) -> str:
     import cv2
+
     bgr = cv2.cvtColor(np.array([[lab]], np.float32), cv2.COLOR_Lab2BGR)[0, 0]
     r, g, b = (int(round(255 * float(np.clip(c, 0, 1)))) for c in bgr[::-1])
     return f"#{r:02x}{g:02x}{b:02x}"
@@ -144,6 +179,7 @@ def greenish(hsv: np.ndarray) -> np.ndarray:
 def turf_colour(image: np.ndarray, box) -> np.ndarray | None:
     """The Lab colour of the turf around a player's feet (beside the box, low down), None when too little is seen."""
     import cv2
+
     x1, y1, x2, y2 = (int(round(v)) for v in box)
     w, h = x2 - x1, y2 - y1
     r0, r1 = max(y2 - h // 4, 0), min(y2 + h // 6, image.shape[0])
@@ -152,7 +188,7 @@ def turf_colour(image: np.ndarray, box) -> np.ndarray | None:
         return None
     area = image[r0:r1, c0:c1]
     outside = np.ones(area.shape[:2], bool)
-    outside[max(y1 - r0, 0):max(y2 - r0, 0), max(x1 - c0, 0):max(x2 - c0, 0)] = False
+    outside[max(y1 - r0, 0) : max(y2 - r0, 0), max(x1 - c0, 0) : max(x2 - c0, 0)] = False
     grass = outside & greenish(cv2.cvtColor(area, cv2.COLOR_BGR2HSV))
     if grass.sum() < 20:
         return None
@@ -163,6 +199,7 @@ def torso_pixels(image: np.ndarray, box, turf: np.ndarray | None = None) -> tupl
     """Lab and HSV pixels (N, 3) of the torso in a box (x1, y1, x2, y2), grass left out: the green pixels close to
     the turf colour around the feet when it is given (a bright yellow-green bib stays), all green pixels otherwise."""
     import cv2
+
     x1, y1, x2, y2 = box
     w, h = x2 - x1, y2 - y1
     top, bottom, left, right = TORSO
@@ -200,6 +237,7 @@ def vivid_bins(lab) -> tuple[int, ...]:
     """The bins of colour_hist holding the vivid pixels of a colour's hue (and of the next hue when it is close to
     the edge between them)."""
     import cv2
+
     bgr = cv2.cvtColor(np.array([[lab]], np.float32), cv2.COLOR_Lab2BGR)
     hue = int(cv2.cvtColor((np.clip(bgr, 0, 1) * 255).astype(np.uint8), cv2.COLOR_BGR2HSV)[0, 0, 0])
     width = 180 // HUE_BINS
@@ -220,7 +258,7 @@ def hidden_share(box, others: list) -> float:
     area = max((t[2] - t[0]) * (t[3] - t[1]), 1e-9)
     worst = 0.0
     for o in others:
-        if o[3] <= y2:   # feet higher in the image: behind, does not hide this one
+        if o[3] <= y2:  # feet higher in the image: behind, does not hide this one
             continue
         iw = min(t[2], o[2]) - max(t[0], o[0])
         ih = min(t[3], o[3]) - max(t[1], o[1])
@@ -231,10 +269,10 @@ def hidden_share(box, others: list) -> float:
 
 @dataclass
 class TrackColour:
-    samples: list = field(default_factory=list)   # one median Lab per crop
-    frames: list = field(default_factory=list)    # the frame of each crop
-    crops: list = field(default_factory=list)     # (frame, small image) for the sheet
-    hists: list = field(default_factory=list)     # the colours of each crop (colour_hist)
+    samples: list = field(default_factory=list)  # one median Lab per crop
+    frames: list = field(default_factory=list)  # the frame of each crop
+    crops: list = field(default_factory=list)  # (frame, small image) for the sheet
+    hists: list = field(default_factory=list)  # the colours of each crop (colour_hist)
 
 
 def plan_samples(rows: dict[int, np.ndarray], frames: dict[int, list], keep: set[int]) -> dict[int, list]:
@@ -258,6 +296,7 @@ def read_colours(video: Path, plan: dict[int, list], crops_every: int = 20) -> d
     """Reads the video once and measures the torso colour of each planned crop (keeps one image every
     `crops_every` crops, for the sheet)."""
     import cv2
+
     colours = defaultdict(TrackColour)
     capture = cv2.VideoCapture(str(video))
     last = max(plan, default=-1)
@@ -278,7 +317,7 @@ def read_colours(video: Path, plan: dict[int, list], crops_every: int = 20) -> d
             colour = colours[tid]
             if len(colour.samples) % crops_every == 0:
                 x1, y1, x2, y2 = (int(round(v)) for v in box)
-                crop = image[max(y1, 0):y2, max(x1, 0):x2]
+                crop = image[max(y1, 0) : y2, max(x1, 0) : x2]
                 if crop.size:
                     colour.crops.append((frame_no, cv2.resize(crop, (32, 64))))
             colour.samples.append(np.median(pixels, axis=0))
@@ -306,8 +345,11 @@ def angle_gap(lab1, lab2) -> float:
 
 def same_hue(lab1, lab2, max_gap: float = 45.0, min_chroma: float = 10.0) -> bool:
     """Two coloured (not white, grey or black) colours of about the same hue: a dull blue and a bright blue."""
-    return (np.hypot(lab1[1], lab1[2]) > min_chroma and np.hypot(lab2[1], lab2[2]) > min_chroma
-            and angle_gap(lab1, lab2) < max_gap)
+    return (
+        np.hypot(lab1[1], lab1[2]) > min_chroma
+        and np.hypot(lab2[1], lab2[2]) > min_chroma
+        and angle_gap(lab1, lab2) < max_gap
+    )
 
 
 def close_hues(samples: np.ndarray, hists: np.ndarray, teams: list[tuple[str, np.ndarray | None]]) -> dict:
@@ -323,19 +365,19 @@ def close_hues(samples: np.ndarray, hists: np.ndarray, teams: list[tuple[str, np
     if lab1 is None or lab2 is None or not same_hue(lab1, lab2) or len(samples) != len(hists):
         return {}
     hue1, hue2 = (float(np.degrees(np.arctan2(lab[2], lab[1]))) for lab in (lab1, lab2))
-    half = ((hue2 - hue1 + 180.0) % 360.0 - 180.0) / 2   # from the first colour's hue to the middle of the two
+    half = ((hue2 - hue1 + 180.0) % 360.0 - 180.0) / 2  # from the first colour's hue to the middle of the two
     if abs(half) < 1.0:
         return {}
     hue = np.degrees(np.arctan2(samples[:, 2], samples[:, 1]))
-    offset = (hue - (hue1 + half) + 180.0) % 360.0 - 180.0   # of each crop from that middle, -180 to 180
+    offset = (hue - (hue1 + half) + 180.0) % 360.0 - 180.0  # of each crop from that middle, -180 to 180
     coloured = (np.hypot(samples[:, 1], samples[:, 2]) >= CLOSE_CHROMA) & (np.abs(offset) <= abs(half) + CLOSE_SPAN)
     if coloured.sum() < 2 * MIN_EXAMPLES:
         return {}
     among = offset[coloured]
     centres = np.array([-half, half])
-    for _ in range(30):   # two groups of hues, started from the hues of the two colours; each group's middle is its
-        nearer = np.abs(among[:, None] - centres[None]).argmin(axis=1)   # median: skin and other shirts make a
-        if not ((nearer == 0).any() and (nearer == 1).any()):            # long tail on one side, that pulls a mean
+    for _ in range(30):  # two groups of hues, started from the hues of the two colours; each group's middle is its
+        nearer = np.abs(among[:, None] - centres[None]).argmin(axis=1)  # median: skin and other shirts make a
+        if not ((nearer == 0).any() and (nearer == 1).any()):  # long tail on one side, that pulls a mean
             return {}
         moved = np.array([np.median(among[nearer == k]) for k in (0, 1)])
         if np.allclose(moved, centres):
@@ -344,14 +386,21 @@ def close_hues(samples: np.ndarray, hists: np.ndarray, teams: list[tuple[str, np
     gap, cut = abs(centres[1] - centres[0]), centres.mean()
     middles = [int((np.abs(among - c) < gap / 6).sum()) for c in centres]
     between = int((np.abs(among - cut) < gap / 6).sum())
-    if (gap < CLOSE_GAP or np.bincount(nearer, minlength=2).min() < CLOSE_SHARE * len(among)
-            or between > CLOSE_DIP * min(middles)):
+    if (
+        gap < CLOSE_GAP
+        or np.bincount(nearer, minlength=2).min() < CLOSE_SHARE * len(among)
+        or between > CLOSE_DIP * min(middles)
+    ):
         return {}
     import cv2
+
     out = {}
-    for k, team in enumerate((first, second)):   # clearly in a group: nearer to its middle than to the cut
-        sure = coloured & (np.abs(offset - centres[k]) < np.abs(offset - centres[1 - k])) & \
-            (np.abs(offset - cut) >= gap / 4)
+    for k, team in enumerate((first, second)):  # clearly in a group: nearer to its middle than to the cut
+        sure = (
+            coloured
+            & (np.abs(offset - centres[k]) < np.abs(offset - centres[1 - k]))
+            & (np.abs(offset - cut) >= gap / 4)
+        )
         bgr = cv2.cvtColor(samples[sure][None].astype(np.float32), cv2.COLOR_Lab2BGR)
         hsv = cv2.cvtColor((np.clip(bgr, 0, 1) * 255).astype(np.uint8), cv2.COLOR_BGR2HSV)[0]
         share = np.bincount(hsv[:, 0].astype(int) * HUE_BINS // 180, minlength=HUE_BINS) / max(len(hsv), 1)
@@ -368,8 +417,12 @@ def kmeans(points: np.ndarray, centres: np.ndarray, rounds: int = 30, fixed=0) -
     fixed = np.asarray(fixed, bool)
     for _ in range(rounds):
         label = np.argmin(distance(points, centres), axis=1)
-        moved = np.array([points[label == k].mean(axis=0) if (label == k).any() and not fixed[k] else centres[k]
-                          for k in range(len(centres))])
+        moved = np.array(
+            [
+                points[label == k].mean(axis=0) if (label == k).any() and not fixed[k] else centres[k]
+                for k in range(len(centres))
+            ]
+        )
         if np.allclose(moved, centres):
             break
         centres = moved
@@ -379,7 +432,7 @@ def kmeans(points: np.ndarray, centres: np.ndarray, rounds: int = 30, fixed=0) -
 def extra_colours(points: np.ndarray, min_size: int) -> list[np.ndarray]:
     """Compact groups of colour among crops that fit no known colour (goalkeepers in their own colour, a
     referee): the densest crop's neighbourhood, again and again, while big enough."""
-    if len(points) > 2000:   # the search compares every pair: keep it small on long matches
+    if len(points) > 2000:  # the search compares every pair: keep it small on long matches
         keep = np.random.default_rng(0).choice(len(points), 2000, replace=False)
         min_size = max(3, int(min_size * 2000 / len(points)))
         points = points[keep]
@@ -402,7 +455,7 @@ def modes(points: np.ndarray, most: int = MODES, share: float = MODE_SHARE) -> l
     if not len(points):
         return []
     starts = [np.median(points, axis=0)]
-    for _ in range(most - 1):   # each next start: the crop furthest from those chosen
+    for _ in range(most - 1):  # each next start: the crop furthest from those chosen
         far = distance(points, np.array(starts)).min(axis=1)
         if far.max() < EXTRA_RADIUS:
             break
@@ -427,13 +480,14 @@ class Palette:
     """The colours found: one per team, one per colour the match file gives (goalkeepers, referee), then the other
     colours seen often enough: `B-yellow` when team B has no colour of its own (odd shirts: everything that is not
     team A is team B), `other-yellow` otherwise."""
-    names: list          # (team, role, group) per colour
+
+    names: list  # (team, role, group) per colour
     centres: np.ndarray  # Lab per colour
-    spread: np.ndarray   # typical distance of a crop to its colour
-    mixed: str | None = None   # the team without a colour of its own, if any
-    bib: str | None = None     # the other team, when its colour has a hue: its bib tells its players
-    bib_bins: tuple = ()       # the colour_hist bins of the bib's hue (vivid)
-    given: frozenset = frozenset()   # the colours the owner gave for this camera (indices): never overruled
+    spread: np.ndarray  # typical distance of a crop to its colour
+    mixed: str | None = None  # the team without a colour of its own, if any
+    bib: str | None = None  # the other team, when its colour has a hue: its bib tells its players
+    bib_bins: tuple = ()  # the colour_hist bins of the bib's hue (vivid)
+    given: frozenset = frozenset()  # the colours the owner gave for this camera (indices): never overruled
 
     def classify(self, samples: np.ndarray) -> np.ndarray:
         """Index of the colour of each crop, -1 for a crop far from every colour."""
@@ -478,10 +532,14 @@ def steady(flags: np.ndarray, shortest: int) -> np.ndarray:
         flags[s:e] = ~flags[s:e]
 
 
-def palette(samples: np.ndarray, teams: list[tuple[str, np.ndarray | None]],
-            known: list[tuple[str, str, str, np.ndarray]] | None = None,
-            examples: dict[str, np.ndarray] | None = None, seen: dict[str, list] | None = None,
-            close: tuple = ()) -> Palette:
+def palette(
+    samples: np.ndarray,
+    teams: list[tuple[str, np.ndarray | None]],
+    known: list[tuple[str, str, str, np.ndarray]] | None = None,
+    examples: dict[str, np.ndarray] | None = None,
+    seen: dict[str, list] | None = None,
+    close: tuple = (),
+) -> Palette:
     """Finds the shirt colours from all the crops. teams = [(id, Lab from the match file or None)] x 2; known =
     other colours the match file gives, as (team or "other", role, group, Lab): goalkeepers, a referee.
     What the owner showed for this camera comes first and stays put: `seen` = {team id or "other": [Lab]}, colours
@@ -493,7 +551,7 @@ def palette(samples: np.ndarray, teams: list[tuple[str, np.ndarray | None]],
     seen = {t: [np.asarray(c, float) for c in v] for t, v in (seen or {}).items() if len(v)}
     examples = {t: np.asarray(v, float).reshape(-1, 3) for t, v in (examples or {}).items() if len(v)}
     samples = np.asarray(samples, float).reshape(-1, 3)
-    shown = {}   # team or "other" -> the colours shown: given ones, then the main colours of the examples
+    shown = {}  # team or "other" -> the colours shown: given ones, then the main colours of the examples
     for t in sorted(set(seen) | set(examples)):
         centres = list(seen.get(t, []))
         for c in modes(examples[t]) if t in examples else []:
@@ -536,7 +594,7 @@ def palette(samples: np.ndarray, teams: list[tuple[str, np.ndarray | None]],
             half = samples[far >= np.median(far)]
             found = extra_colours(half, max(3, len(half) // 20))
             lab = found[0] if found else np.median(half, axis=0)
-        elif lab is None:   # no colour at all: start from the lightest / darkest crops
+        elif lab is None:  # no colour at all: start from the lightest / darkest crops
             lab = np.percentile(samples, 90 if k == 0 else 10, axis=0) if len(samples) else np.zeros(3)
         names.append((t, "player", t))
         starts.append(lab)
@@ -547,36 +605,39 @@ def palette(samples: np.ndarray, teams: list[tuple[str, np.ndarray | None]],
         starts.append(lab)
         fixed.append(False)
     last_known = len(starts)
-    for c in shown.get("other", []):   # shown as "not a player": a referee, the public, the next pitch
+    for c in shown.get("other", []):  # shown as "not a player": a referee, the public, the next pitch
         names.append(("other", "outsider", unique_group("outsider", names)))
         starts.append(c)
         fixed.append(True)
     if not len(samples):
-        return Palette(names, np.array(starts, float), np.full(len(starts), OTHER_MIN), mixed, bib, bins,
-                       frozenset(given))
+        return Palette(
+            names, np.array(starts, float), np.full(len(starts), OTHER_MIN), mixed, bib, bins, frozenset(given)
+        )
     centres = kmeans(samples, np.array(starts), fixed=np.array(fixed))
     # a colour of the match file keeps its hue: k-means can carry the red of a goalkeeper, seen on few crops, onto
     # the yellow of the assistant referees, seen on many. Such a colour goes back where the match file puts it:
     # what it had gathered is then a colour seen often that fits no known one, found again below with the others,
     # and the named colour is looked for among them
     for k in range(first_known, last_known):
-        if (np.hypot(*starts[k][1:]) > 10 and np.hypot(*centres[k][1:]) > 10
-                and not same_hue(starts[k], centres[k])):
+        if np.hypot(*starts[k][1:]) > 10 and np.hypot(*centres[k][1:]) > 10 and not same_hue(starts[k], centres[k]):
             centres[k] = starts[k]
     stray = samples[hue_distance(samples, centres).min(axis=1) > EXTRA_HUE]
     min_size = max(EXTRA_MIN, int(EXTRA_SHARE * len(samples)))
     extras = extra_colours(stray, min_size)
-    if extras:   # the colours so far stay put; an extra colour that drifts back to one of them is dropped
+    if extras:  # the colours so far stay put; an extra colour that drifts back to one of them is dropped
         count = len(centres)
         moved = kmeans(samples, np.vstack([centres, extras]), fixed=count)[count:]
         members = np.argmin(distance(samples, np.vstack([centres, moved])), axis=1)
-        extras = [c for k, c in enumerate(moved) if hue_distance(c[None], centres).min() > EXTRA_HUE
-                  and (members == count + k).sum() >= min_size]
+        extras = [
+            c
+            for k, c in enumerate(moved)
+            if hue_distance(c[None], centres).min() > EXTRA_HUE and (members == count + k).sum() >= min_size
+        ]
         # a colour found with the hue of a colour of the match file (goalkeeper, referee) is that person: the camera
         # sees it washed out (a "blue" bib looks greyish blue), so its centre replaces the named colour
         for k in range(first_known, last_known):
             close = [i for i, c in enumerate(extras) if same_hue(c, centres[k])]
-            if close and (members == k).sum() < min_size:   # it found no crops of its own
+            if close and (members == k).sum() < min_size:  # it found no crops of its own
                 centres[k] = extras.pop(min(close, key=lambda i: angle_gap(extras[i], centres[k])))
         if extras:
             centres = np.vstack([centres, extras])
@@ -591,8 +652,9 @@ def palette(samples: np.ndarray, teams: list[tuple[str, np.ndarray | None]],
             names.append((owner, role, unique_group(f"{owner}-{colour_name(c)}", names)))
     d = distance(samples, centres)
     label = np.argmin(d, axis=1)
-    spread = np.array([np.median(d[label == k, k]) if (label == k).any() else OTHER_MIN / OTHER_SPREAD
-                       for k in range(len(centres))])
+    spread = np.array(
+        [np.median(d[label == k, k]) if (label == k).any() else OTHER_MIN / OTHER_SPREAD for k in range(len(centres))]
+    )
     return Palette(names, centres, spread, mixed, bib, bins, frozenset(given))
 
 
@@ -609,12 +671,12 @@ class Piece:
     track_id: int
     first_frame: int
     last_frame: int
-    team: str         # a team id of the match file, "other" or "unknown" (no crop could be measured)
-    role: str         # "player", "goalkeeper", "referee" (colours of the match file), "sideline" or "unknown"
+    team: str  # a team id of the match file, "other" or "unknown" (no crop could be measured)
+    role: str  # "player", "goalkeeper", "referee" (colours of the match file), "sideline" or "unknown"
     confidence: float  # share of the piece's crops that have its colour
     lab: np.ndarray | None
     samples: int
-    group: str = ""   # the colour: a team id, "<team>-goalkeeper", "referee", "other1", "other2"..., "other",
+    group: str = ""  # the colour: a team id, "<team>-goalkeeper", "referee", "other1", "other2"..., "other",
     #                   "sideline"
 
 
@@ -625,7 +687,7 @@ def vote(labels: np.ndarray, window: int = SMOOTH) -> np.ndarray:
     half = window // 2
     out = labels.copy()
     for i in range(len(labels)):
-        values, counts = np.unique(labels[max(0, i - half):i + half + 1], return_counts=True)
+        values, counts = np.unique(labels[max(0, i - half) : i + half + 1], return_counts=True)
         out[i] = values[np.argmax(counts)]
     return out
 
@@ -652,8 +714,9 @@ def cut(labels: np.ndarray) -> list[tuple[int, int, int]]:
     return [tuple(r) for r in merged]
 
 
-def pieces_of(tid: int, track_frames: np.ndarray, colour: TrackColour | None, pal: Palette,
-              shown: "Shown | None" = None) -> list[Piece]:
+def pieces_of(
+    tid: int, track_frames: np.ndarray, colour: TrackColour | None, pal: Palette, shown: "Shown | None" = None
+) -> list[Piece]:
     """Cuts a track where its colour changes for good; one Piece per run of one colour. With crops shown by the
     owner (`shown`), a crop that looks like those of a team goes to that team, whatever the palette says."""
     first, last = int(track_frames[0]), int(track_frames[-1])
@@ -678,17 +741,34 @@ def pieces_of(tid: int, track_frames: np.ndarray, colour: TrackColour | None, pa
         hi = last if n == len(runs) - 1 else (int(frames[j]) + int(frames[runs[n + 1][0]])) // 2
         if label >= 0:
             team, role, group = pal.names[label]
-        elif pal.mixed:   # like no colour seen often: not the team with a colour, so the one without
+        elif pal.mixed:  # like no colour seen often: not the team with a colour, so the one without
             team, role, group = pal.mixed, "player", pal.mixed
         else:
             team, role, group = "other", "unknown", "other"
-        out.append(Piece(tid, lo, hi, team, role, float((raw[i:j + 1] == label).mean()),
-                         np.median(samples[i:j + 1], axis=0), j - i + 1, group))
+        out.append(
+            Piece(
+                tid,
+                lo,
+                hi,
+                team,
+                role,
+                float((raw[i : j + 1] == label).mean()),
+                np.median(samples[i : j + 1], axis=0),
+                j - i + 1,
+                group,
+            )
+        )
     return out
 
 
-def on_sideline(metres: np.ndarray, times: np.ndarray, width_m: float, length_m: float | None = None,
-                goal_width_m: float = 0.0, beside_m: float | None = None) -> bool:
+def on_sideline(
+    metres: np.ndarray,
+    times: np.ndarray,
+    width_m: float,
+    length_m: float | None = None,
+    goal_width_m: float = 0.0,
+    beside_m: float | None = None,
+) -> bool:
     """Stands on a long side all along and hardly moves: a coach, a substitute, a spectator at the boards. With
     `length_m` (a pitch open all around: reduced or full-size), on a short side too, away from the goal and its
     area, where the goalkeeper stands (`beside_m` past a post: formats.py; a full-size pitch's by default): the
@@ -712,8 +792,20 @@ def write(path: Path, pieces: list[Piece]) -> Path:
         writer.writerow(FIELDS)
         for p in sorted(pieces, key=lambda p: (p.track_id, p.first_frame)):
             lab = [round(float(v), 1) for v in p.lab] if p.lab is not None else ["", "", ""]
-            writer.writerow([p.track_id, p.first_frame, p.last_frame, p.team, p.role, p.group, round(p.confidence, 3),
-                             hex_of(p.lab) if p.lab is not None else "", *lab, p.samples])
+            writer.writerow(
+                [
+                    p.track_id,
+                    p.first_frame,
+                    p.last_frame,
+                    p.team,
+                    p.role,
+                    p.group,
+                    round(p.confidence, 3),
+                    hex_of(p.lab) if p.lab is not None else "",
+                    *lab,
+                    p.samples,
+                ]
+            )
     return path
 
 
@@ -724,9 +816,15 @@ def read(path: Path) -> dict[int, list[dict]]:
     out = defaultdict(list)
     with path.open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            out[int(r["track_id"])].append({**r, "first_frame": int(r["first_frame"]),
-                                            "last_frame": int(r["last_frame"]),
-                                            "confidence": float(r["confidence"]), "samples": int(r["samples"])})
+            out[int(r["track_id"])].append(
+                {
+                    **r,
+                    "first_frame": int(r["first_frame"]),
+                    "last_frame": int(r["last_frame"]),
+                    "confidence": float(r["confidence"]),
+                    "samples": int(r["samples"]),
+                }
+            )
     return {t: sorted(v, key=lambda p: p["first_frame"]) for t, v in out.items()}
 
 
@@ -747,18 +845,20 @@ def main_team(pieces: list[dict]) -> str | None:
 def sheet(pieces: list[Piece], colours: dict[int, TrackColour], order: list[str], per_team: int = 30):
     """One row of crops per colour group (biggest pieces first), to check the split by eye."""
     import cv2
+
     rows = []
     for team in order:
         chosen = sorted((p for p in pieces if p.group == team), key=lambda p: -p.samples)
         crops = []
         for p in chosen:
-            crops += [img for f, img in colours.get(p.track_id, TrackColour()).crops
-                      if p.first_frame <= f <= p.last_frame][:1]
+            crops += [
+                img for f, img in colours.get(p.track_id, TrackColour()).crops if p.first_frame <= f <= p.last_frame
+            ][:1]
         crops = crops[:per_team]
         row = np.full((84, per_team * 34 + 90, 3), 30, np.uint8)
         cv2.putText(row, team, (6, 46), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (230, 230, 230), 1, cv2.LINE_AA)
         for i, crop in enumerate(crops):
-            row[10:74, 90 + i * 34:90 + i * 34 + 32] = crop
+            row[10:74, 90 + i * 34 : 90 + i * 34 + 32] = crop
         rows.append(row)
     return np.concatenate(rows) if rows else None
 
@@ -771,14 +871,25 @@ def load_people(tracks_csv: Path) -> tuple[dict[int, np.ndarray], dict[int, list
     for frame, box in zip(table[:, 0].astype(int).tolist(), table[:, 3:7].tolist()):
         frames[frame].append(box)
     followed = table[table[:, 2] >= 0]
-    followed = followed[np.lexsort((followed[:, 6], followed[:, 5], followed[:, 4], followed[:, 3], followed[:, 1],
-                                    followed[:, 0], followed[:, 2]))]
+    followed = followed[
+        np.lexsort(
+            (
+                followed[:, 6],
+                followed[:, 5],
+                followed[:, 4],
+                followed[:, 3],
+                followed[:, 1],
+                followed[:, 0],
+                followed[:, 2],
+            )
+        )
+    ]
     tracks, starts = np.unique(followed[:, 2], return_index=True)
     rows = {int(t): part[:, [0, 1, 3, 4, 5, 6]] for t, part in zip(tracks, np.split(followed, starts[1:]))}
     return rows, frames
 
 
-PEOPLE = "people.npz"   # the person rows of tracks.csv, quicker to read again (a match: 115 MB of text, 20 s)
+PEOPLE = "people.npz"  # the person rows of tracks.csv, quicker to read again (a match: 115 MB of text, 20 s)
 
 
 def people_table(tracks_csv: Path) -> np.ndarray:
@@ -801,7 +912,7 @@ def people_table(tracks_csv: Path) -> np.ndarray:
                 if r[kind] == "person":
                     found.append([float(r[frame]), float(r[time]), float(r[track]), *(float(r[k]) for k in box)])
     table = np.array(found, float).reshape(-1, 7)
-    try:   # written whole, then renamed: never half a file (two steps can read it at once)
+    try:  # written whole, then renamed: never half a file (two steps can read it at once)
         part = cache.with_name(f"people.{os.getpid()}.npz")
         np.savez(part, people=table)
         os.replace(part, cache)
@@ -815,13 +926,17 @@ def save_colours(path: Path, colours: dict[int, TrackColour], planned: set[int])
     tracks = [t for t, c in colours.items() for _ in c.samples]
     crops = [(t, f, img) for t, c in colours.items() for f, img in c.crops]
     np.savez_compressed(
-        path, version=np.array(COLOUR_VERSION), planned=np.array(sorted(planned), np.int64),
+        path,
+        version=np.array(COLOUR_VERSION),
+        planned=np.array(sorted(planned), np.int64),
         track=np.array(tracks, np.int64),
         hist=np.array([h for c in colours.values() for h in c.hists], np.float16).reshape(-1, HIST_SIZE),
         frame=np.array([f for c in colours.values() for f in c.frames], np.int64),
         lab=np.array([s for c in colours.values() for s in c.samples], np.float32).reshape(-1, 3),
-        crop_track=np.array([t for t, _, _ in crops], np.int64), crop_frame=np.array([f for _, f, _ in crops], np.int64),
-        crop=np.array([img for *_, img in crops], np.uint8).reshape(-1, 64, 32, 3))
+        crop_track=np.array([t for t, _, _ in crops], np.int64),
+        crop_frame=np.array([f for _, f, _ in crops], np.int64),
+        crop=np.array([img for *_, img in crops], np.uint8).reshape(-1, 64, 32, 3),
+    )
     return path
 
 
@@ -837,8 +952,9 @@ def load_colours(path: Path, tracks_csv: Path, wanted: set[int]) -> tuple[dict[i
             return None
         missing = wanted - set(data["planned"].tolist())
         colours = defaultdict(TrackColour)
-        for t, f, lab, hist in zip(data["track"].tolist(), data["frame"].tolist(), data["lab"].astype(float),
-                                   data["hist"].astype(float)):
+        for t, f, lab, hist in zip(
+            data["track"].tolist(), data["frame"].tolist(), data["lab"].astype(float), data["hist"].astype(float)
+        ):
             if t in wanted:
                 colours[t].samples.append(lab)
                 colours[t].frames.append(f)
@@ -847,12 +963,13 @@ def load_colours(path: Path, tracks_csv: Path, wanted: set[int]) -> tuple[dict[i
             if t in wanted:
                 colours[t].crops.append((f, img))
         return dict(colours), missing
-    except (OSError, KeyError, ValueError):   # an old or broken file: measured again
+    except (OSError, KeyError, ValueError):  # an old or broken file: measured again
         return None
 
 
-def examples_of(colours: dict[int, TrackColour], rows: dict[int, np.ndarray],
-                anchors: dict[str, list[tuple[int, float | None]]]) -> dict[str, dict[str, np.ndarray]]:
+def examples_of(
+    colours: dict[int, TrackColour], rows: dict[int, np.ndarray], anchors: dict[str, list[tuple[int, float | None]]]
+) -> dict[str, dict[str, np.ndarray]]:
     """The crops of the tracks the owner named: {team or "other": {"lab": (N, 3), "hist": (N, HIST_SIZE)}}. A track
     named at a moment gives its crops within EXAMPLE_S of it (a track can jump to someone else later), a bare track
     number all of them."""
@@ -869,8 +986,11 @@ def examples_of(colours: dict[int, TrackColour], rows: dict[int, np.ndarray],
                 near = np.abs(times - at) <= EXAMPLE_S
             labs[team] += [x for x, ok in zip(colour.samples, near) if ok]
             hists[team] += [x for x, ok in zip(colour.hists, near) if ok] if len(colour.hists) == len(near) else []
-    return {t: {"lab": np.array(labs[t]).reshape(-1, 3), "hist": np.array(hists[t]).reshape(-1, HIST_SIZE)}
-            for t in labs if labs[t]}
+    return {
+        t: {"lab": np.array(labs[t]).reshape(-1, 3), "hist": np.array(hists[t]).reshape(-1, HIST_SIZE)}
+        for t in labs
+        if labs[t]
+    }
 
 
 class Shown:
@@ -879,8 +999,9 @@ class Shown:
     own KNN best matches: a team shown 3 times does not outvote a team shown once. A crop like nothing shown goes to
     the team that wears everything else (`mixed`), if there is one."""
 
-    def __init__(self, examples: dict[str, dict[str, np.ndarray]], mixed: str | None = None,
-                 between: tuple | None = None):
+    def __init__(
+        self, examples: dict[str, dict[str, np.ndarray]], mixed: str | None = None, between: tuple | None = None
+    ):
         found = {t: e["hist"] for t, e in examples.items() if len(e["hist"]) >= MIN_EXAMPLES}
         self.classes = sorted(found)
         self.roots = [np.sqrt(np.clip(found[t], 0, None)) for t in self.classes]
@@ -891,7 +1012,7 @@ class Shown:
         self.hues = np.zeros(0, int)
         if between:
             hues = sorted({int(h) for t in between for h in examples[t].get("hues", [])})
-            self.hues = np.array([2 * h for h in hues] + [2 * h + 1 for h in hues], int)   # pale and vivid
+            self.hues = np.array([2 * h for h in hues] + [2 * h + 1 for h in hues], int)  # pale and vivid
 
     def wears(self, hists: np.ndarray) -> np.ndarray:
         """True for the crops that may be told apart: all of them when the owner showed the examples, those with
@@ -928,6 +1049,7 @@ def owner_anchors(names_yaml: Path, team_of, team_ids=("A", "B")) -> dict[str, l
     """What names.yaml says of teams: {team id or "other": [(track, time)]}. A first name gives its team in the
     match file (`team_of(name)`, None for a name it does not list), "@A" its team, "@none" "other"."""
     from .naming import read_names, read_tags
+
     out = defaultdict(list)
     for name, found in read_names(names_yaml, team_ids).items():
         team = team_of(name) if team_of else None
@@ -938,7 +1060,7 @@ def owner_anchors(names_yaml: Path, team_of, team_ids=("A", "B")) -> dict[str, l
     return dict(out)
 
 
-PLAY = "play.json"   # next to teams.csv: the time of play it was made for
+PLAY = "play.json"  # next to teams.csv: the time of play it was made for
 
 
 def played(folder: Path) -> tuple | None:
@@ -965,9 +1087,19 @@ def during(rows: dict[int, np.ndarray], play: tuple[float | None, float | None])
     return out
 
 
-def run(tracks_csv: Path, video: Path, calibration, teams: list, out_csv: Path | None = None,
-        referee_colour: str | None = None, seen: dict[str, list[str]] | None = None, team_of=None,
-        log=print, play: tuple[float | None, float | None] = (None, None), game=None) -> dict:
+def run(
+    tracks_csv: Path,
+    video: Path,
+    calibration,
+    teams: list,
+    out_csv: Path | None = None,
+    referee_colour: str | None = None,
+    seen: dict[str, list[str]] | None = None,
+    team_of=None,
+    log=print,
+    play: tuple[float | None, float | None] = (None, None),
+    game=None,
+) -> dict:
     """The whole step for one camera: teams.csv and teams.jpg next to tracks.csv. `teams` = the match file's
     teams (config.Team); `referee_colour` = the referee's shirt, when the match file gives one (and does not say
     there is no referee: formats.py); `game` = the game played (formats.Format: who is set aside around the pitch
@@ -982,21 +1114,27 @@ def run(tracks_csv: Path, video: Path, calibration, teams: list, out_csv: Path |
     from .ground import place
     from .formats import of as game_of
     from .stats import DEFINITIONS, on_pitch
-    calibration = follow(calibration, tracks_csv.parent)   # the camera may have turned since it was calibrated
+
+    calibration = follow(calibration, tracks_csv.parent)  # the camera may have turned since it was calibrated
     rows, frames = load_people(tracks_csv)
     rows = during(rows, play)
-    around = (game or game_of(None, calibration.goal_width_m)).pitch   # the kind of pitch: who stands around it
+    around = (game or game_of(None, calibration.goal_width_m)).pitch  # the kind of pitch: who stands around it
     keep, sideline, along = set(), set(), {}
     for tid, r in rows.items():
-        metres, _ = place(calibration, r[:, 1], r[:, 2:6])   # as identify and fuse will place them
+        metres, _ = place(calibration, r[:, 1], r[:, 2:6])  # as identify and fuse will place them
         inside = on_pitch(metres, calibration.length_m, calibration.width_m, goal_width_m=calibration.goal_width_m)
         if inside.mean() < DEFINITIONS["on_pitch_share"]:
             continue
         keep.add(tid)
         along[tid] = metres[:, 0]
-        if on_sideline(metres[inside], r[inside, 1], calibration.width_m,
-                       calibration.length_m if around.open_ends else None, calibration.goal_width_m or 0.0,
-                       around.keeper_beside_m):
+        if on_sideline(
+            metres[inside],
+            r[inside, 1],
+            calibration.width_m,
+            calibration.length_m if around.open_ends else None,
+            calibration.goal_width_m or 0.0,
+            around.keeper_beside_m,
+        ):
             sideline.add(tid)
     cache = tracks_csv.with_name(CACHE)
     before = load_colours(cache, tracks_csv, keep - sideline)
@@ -1013,33 +1151,50 @@ def run(tracks_csv: Path, video: Path, calibration, teams: list, out_csv: Path |
         log(f"colours measured before ({cache.name}): the video is not read again")
     every = [s for c in colours.values() for s in c.samples]
     team_labs = [(t.id, lab_of(t.colour)) for t in teams]
-    known = [(t.id, "goalkeeper", f"{t.id}-goalkeeper", lab_of(t.goalkeeper_colour)) for t in teams
-             if lab_of(t.goalkeeper_colour) is not None]
+    known = [
+        (t.id, "goalkeeper", f"{t.id}-goalkeeper", lab_of(t.goalkeeper_colour))
+        for t in teams
+        if lab_of(t.goalkeeper_colour) is not None
+    ]
     if lab_of(referee_colour) is not None:
         known.append(("other", "referee", "referee", lab_of(referee_colour)))
-    examples = examples_of(colours, rows, owner_anchors(tracks_csv.with_name("names.yaml"), team_of,
-                                                             [t.id for t in teams]))
+    examples = examples_of(
+        colours, rows, owner_anchors(tracks_csv.with_name("names.yaml"), team_of, [t.id for t in teams])
+    )
     given = {t: [lab_of(c) for c in found if lab_of(c) is not None] for t, found in (seen or {}).items()}
     close = {}
-    if not any(t.id in examples or given.get(t.id) for t in teams):   # what the owner showed comes first
-        close = close_hues(np.array(every).reshape(-1, 3),
-                           np.array([h for c in colours.values() for h in c.hists]).reshape(-1, HIST_SIZE), team_labs)
+    if not any(t.id in examples or given.get(t.id) for t in teams):  # what the owner showed comes first
+        close = close_hues(
+            np.array(every).reshape(-1, 3),
+            np.array([h for c in colours.values() for h in c.hists]).reshape(-1, HIST_SIZE),
+            team_labs,
+        )
         if close:
             examples = {**examples, **close}
-            log("the two teams wear colours of about the same hue: told apart by their hue ("
-                + ", ".join(f"{len(e['lab'])} crops clearly {t}" for t, e in close.items()) + ")")
-    pal = palette(np.array(every).reshape(-1, 3), team_labs, known, {t: e["lab"] for t, e in examples.items()},
-                  given, tuple(close))
+            log(
+                "the two teams wear colours of about the same hue: told apart by their hue ("
+                + ", ".join(f"{len(e['lab'])} crops clearly {t}" for t, e in close.items())
+                + ")"
+            )
+    pal = palette(
+        np.array(every).reshape(-1, 3),
+        team_labs,
+        known,
+        {t: e["lab"] for t, e in examples.items()},
+        given,
+        tuple(close),
+    )
     shown = Shown(examples, pal.mixed, tuple(close) or None)
     pieces = []
     for tid in sorted(keep):
         if tid in sideline:
-            pieces.append(Piece(tid, int(rows[tid][0, 0]), int(rows[tid][-1, 0]), "other", "sideline", 1.0,
-                                None, 0, "sideline"))
+            pieces.append(
+                Piece(tid, int(rows[tid][0, 0]), int(rows[tid][-1, 0]), "other", "sideline", 1.0, None, 0, "sideline")
+            )
         else:
             pieces += pieces_of(tid, rows[tid][:, 0], colours.get(tid), pal, shown)
     strangers = 0
-    if around.keeper_reach:   # in a goalkeeper's colour, far from both goals: somebody else
+    if around.keeper_reach:  # in a goalkeeper's colour, far from both goals: somebody else
         for p in pieces:
             if p.role != "goalkeeper":
                 continue
@@ -1061,8 +1216,16 @@ def run(tracks_csv: Path, video: Path, calibration, teams: list, out_csv: Path |
     counts = defaultdict(int)
     for p in pieces:
         counts[p.group] += 1
-    return {"pieces": pieces, "palette": pal, "counts": dict(counts), "tracks": len(keep),
-            "cut": sum(1 for t in keep if sum(p.track_id == t for p in pieces) > 1), "path": out_csv,
-            "examples": {t: len(v["lab"]) for t, v in examples.items() if t not in close},
-            "close_hues": {t: len(v["lab"]) for t, v in close.items()}, "strangers": strangers,
-            "given": {t: len(v) for t, v in given.items()}, "learnt": shown.classes if shown.ready else []}
+    return {
+        "pieces": pieces,
+        "palette": pal,
+        "counts": dict(counts),
+        "tracks": len(keep),
+        "cut": sum(1 for t in keep if sum(p.track_id == t for p in pieces) > 1),
+        "path": out_csv,
+        "examples": {t: len(v["lab"]) for t, v in examples.items() if t not in close},
+        "close_hues": {t: len(v["lab"]) for t, v in close.items()},
+        "strangers": strangers,
+        "given": {t: len(v) for t, v in given.items()},
+        "learnt": shown.classes if shown.ready else [],
+    }

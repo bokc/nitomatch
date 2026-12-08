@@ -53,12 +53,17 @@ const busy = ref(false)
 let stop: (() => void) | null = null
 
 async function load() {
-  const [m, list, results] = await Promise.allSettled([api.match(props.match), api.players(props.match), api.results(props.match)])
+  const [m, list, results] = await Promise.allSettled([
+    api.match(props.match),
+    api.players(props.match),
+    api.results(props.match),
+  ])
   if (m.status === 'rejected') throw m.reason
   if (list.status === 'rejected') throw list.reason
   info.value = m.value
   players.value = list.value as Found[]
-  stats.value = results.status === 'fulfilled' ? Object.fromEntries(results.value.match.players.map((p) => [p.id, p.stats])) : {}
+  stats.value =
+    results.status === 'fulfilled' ? Object.fromEntries(results.value.match.players.map((p) => [p.id, p.stats])) : {}
   pending.value = results.status === 'fulfilled' && !!results.value.pending
   for (const p of players.value) names[p.id] = p.name || ''
 }
@@ -70,7 +75,8 @@ onMounted(() =>
 onUnmounted(() => stop?.())
 
 const teams = computed(() => info.value?.teams || [])
-const colourOf = (id: string | null) => theme.value.series[teams.value.findIndex((x) => x.id === id)] || theme.value.muted
+const colourOf = (id: string | null) =>
+  theme.value.series[teams.value.findIndex((x) => x.id === id)] || theme.value.muted
 const roster = computed(() => info.value?.roster || [])
 const typed = (id: string) => (names[id] || '').trim()
 const changed = computed(() => (players.value || []).filter((p) => (p.name || '') !== typed(p.id)))
@@ -96,13 +102,24 @@ const groups = computed(() => {
   }))
   const rest = list.filter((p) => !teams.value.some((x) => x.id === p.team))
   if (rest.length) {
-    out.push({ id: '', name: t('football.noTeam'), colour: theme.value.muted, players: rest, total: rest.length, named: rest.filter((p) => typed(p.id)).length })
+    out.push({
+      id: '',
+      name: t('football.noTeam'),
+      colour: theme.value.muted,
+      players: rest,
+      total: rest.length,
+      named: rest.filter((p) => typed(p.id)).length,
+    })
   }
   return out.filter((g) => g.players.length || only.value === 'all')
 })
 // the first names of the match file not given yet, the player's team first
 function free(p: Found) {
-  const used = new Set(Object.values(names).map((v) => v.trim()).filter(Boolean))
+  const used = new Set(
+    Object.values(names)
+      .map((v) => v.trim())
+      .filter(Boolean),
+  )
   const left = roster.value.filter((r) => !used.has(r.name))
   return [...left.filter((r) => r.team === p.team), ...left.filter((r) => r.team !== p.team)].slice(0, 6)
 }
@@ -131,7 +148,8 @@ function follow(j: Job) {
 async function save() {
   error.value = ''
   try {
-    if (changed.value.length) follow(await api.names(props.match, Object.fromEntries(changed.value.map((p) => [p.id, typed(p.id)]))))
+    if (changed.value.length)
+      follow(await api.names(props.match, Object.fromEntries(changed.value.map((p) => [p.id, typed(p.id)]))))
     else follow(await api.recompute(props.match))
   } catch (e) {
     error.value = (e as Error).message
@@ -162,7 +180,8 @@ async function tagView(who: string) {
     const res = await api.tag(props.match, v.camera, v.track, v.time, who)
     pending.value = res.pending
     for (const p of players.value || []) {
-      for (const w of p.views || []) if (w.camera === v.camera && w.track === v.track && w.piece === v.piece) w.said = who || null
+      for (const w of p.views || [])
+        if (w.camera === v.camera && w.track === v.track && w.piece === v.piece) w.said = who || null
     }
     tagged.value++
     picking.value = null
@@ -187,11 +206,17 @@ const facts = (p: Found) => {
 }
 const saveSummary = computed(
   () =>
-    [changed.value.length && t('football.players.toSave', changed.value.length), tagged.value && t('football.players.said', tagged.value)]
+    [
+      changed.value.length && t('football.players.toSave', changed.value.length),
+      tagged.value && t('football.players.said', tagged.value),
+    ]
       .filter(Boolean)
       .join(' · ') || t('football.players.waiting'),
 )
-const tab = (name: string, arg?: string) => ({ name: 'football-match', params: { id: props.match, tab: name, ...(arg ? { arg } : {}) } })
+const tab = (name: string, arg?: string) => ({
+  name: 'football-match',
+  params: { id: props.match, tab: name, ...(arg ? { arg } : {}) },
+})
 </script>
 
 <template>
@@ -212,17 +237,22 @@ const tab = (name: string, arg?: string) => ({ name: 'football-match', params: {
         <b>{{ t('football.players.named', { n: named, total: players.length }) }}</b>
         <div class="seg sm" role="group" :aria-label="t('football.show')">
           <button :class="{ on: only === 'all' }" @click="only = 'all'">{{ t('football.all') }}</button>
-          <button :class="{ on: only === 'todo' }" @click="only = 'todo'">{{ t('football.players.todo', { n: players.length - named }) }}</button>
+          <button :class="{ on: only === 'todo' }" @click="only = 'todo'">
+            {{ t('football.players.todo', { n: players.length - named }) }}
+          </button>
         </div>
       </div>
       <div class="progress thin"><div :style="{ width: `${(100 * named) / players.length}%` }"></div></div>
       <small class="muted">
-        {{ t('football.players.doubt') }} <RouterLink :to="tab('questions')">{{ t('football.tabs.questions') }}</RouterLink>.
+        {{ t('football.players.doubt') }}
+        <RouterLink :to="tab('questions')">{{ t('football.tabs.questions') }}</RouterLink>.
         {{ t('football.players.mixed') }}
       </small>
     </div>
 
-    <p v-if="duplicates.length" class="notice">{{ t('football.players.duplicates', { names: duplicates.join(', ') }) }}</p>
+    <p v-if="duplicates.length" class="notice">
+      {{ t('football.players.duplicates', { names: duplicates.join(', ') }) }}
+    </p>
     <ColourGroups v-if="info" :match="match" :teams="info.teams" :busy="running" @started="follow" />
     <p v-if="error" class="error-box">{{ error }}</p>
     <div v-if="job" class="notice">
@@ -231,7 +261,8 @@ const tab = (name: string, arg?: string) => ({ name: 'football-match', params: {
         <button class="btn danger sm" @click="cancel">■ {{ t('football.analysis.stop') }}</button>
       </div>
       <template v-else-if="job.state === 'done'">
-        {{ t('football.players.done') }} <RouterLink :to="tab('questions')">{{ t('football.tabs.questions') }}</RouterLink>
+        {{ t('football.players.done') }}
+        <RouterLink :to="tab('questions')">{{ t('football.tabs.questions') }}</RouterLink>
       </template>
       <template v-else-if="job.state === 'cancelled'">{{ t('football.players.cancelled') }}</template>
       <template v-else>{{ t('football.failed', { msg: job.error }) }}</template>
@@ -245,12 +276,18 @@ const tab = (name: string, arg?: string) => ({ name: 'football-match', params: {
       <div class="spread">
         <h3><span class="dot" :style="{ background: g.colour }"></span> {{ g.name }}</h3>
         <small>
-          {{ t('football.players.namedShort', { n: g.named, total: g.total }) }}<template v-if="expected(g.id)"> · {{ t('football.players.expected', { n: expected(g.id) }) }}</template>
+          {{ t('football.players.namedShort', { n: g.named, total: g.total })
+          }}<template v-if="expected(g.id)"> · {{ t('football.players.expected', { n: expected(g.id) }) }}</template>
         </small>
       </div>
       <p v-if="!g.players.length" class="muted">{{ t('football.players.allNamed') }}</p>
       <div class="cards">
-        <article v-for="p in g.players" :key="p.id" class="panel player" :class="{ done: typed(p.id), changed: (p.name || '') !== typed(p.id) }">
+        <article
+          v-for="p in g.players"
+          :key="p.id"
+          class="panel player"
+          :class="{ done: typed(p.id), changed: (p.name || '') !== typed(p.id) }"
+        >
           <div class="thumbs">
             <button
               v-for="v in p.views"
@@ -266,41 +303,83 @@ const tab = (name: string, arg?: string) => ({ name: 'football-match', params: {
           </div>
           <div v-if="picking?.player === p.id" class="picker">
             <div class="spread">
-              <small><b>{{ t('football.players.whoIsThis') }}</b> ({{ clock(picking.view.time) }})</small>
-              <RouterLink class="small" :to="tab('tag', `${picking.view.camera}@${picking.view.time}@${picking.view.track}`)">
+              <small
+                ><b>{{ t('football.players.whoIsThis') }}</b> ({{ clock(picking.view.time) }})</small
+              >
+              <RouterLink
+                class="small"
+                :to="tab('tag', `${picking.view.camera}@${picking.view.time}@${picking.view.track}`)"
+              >
                 ▶ {{ t('football.players.seeOnVideo') }}
               </RouterLink>
             </div>
             <div v-for="x in byTeam(p)" :key="x.id" class="row quick">
               <span class="dot" :style="{ background: x.colour }"></span>
-              <button v-for="r in x.players" :key="r.name" class="btn sm" :disabled="busy" :class="{ primary: picking.view.said === r.name }" @click="tagView(r.name)">
+              <button
+                v-for="r in x.players"
+                :key="r.name"
+                class="btn sm"
+                :disabled="busy"
+                :class="{ primary: picking.view.said === r.name }"
+                @click="tagView(r.name)"
+              >
                 {{ r.name }}
               </button>
-              <button class="btn sm ghost" :disabled="busy" :class="{ primary: picking.view.said === `@${x.id}` }" @click="tagView(`@${x.id}`)">
+              <button
+                class="btn sm ghost"
+                :disabled="busy"
+                :class="{ primary: picking.view.said === `@${x.id}` }"
+                @click="tagView(`@${x.id}`)"
+              >
                 {{ t('football.tag.someoneOf', { team: x.name }) }}
               </button>
             </div>
             <div class="row quick">
-              <input v-model="other" type="text" class="grow" :placeholder="t('football.tag.otherName')" :aria-label="t('football.tag.otherName')" @keyup.enter="other.trim() && tagView(other.trim())" />
+              <input
+                v-model="other"
+                type="text"
+                class="grow"
+                :placeholder="t('football.tag.otherName')"
+                :aria-label="t('football.tag.otherName')"
+                @keyup.enter="other.trim() && tagView(other.trim())"
+              />
               <button class="btn sm" :disabled="busy || !other.trim()" @click="tagView(other.trim())">OK</button>
             </div>
             <div class="row quick">
-              <button class="btn sm" :disabled="busy" :class="{ primary: picking.view.said === '@none' }" @click="tagView('@none')">{{ t('football.tag.notAPlayer') }}</button>
-              <button v-if="picking.view.said" class="btn sm danger" :disabled="busy" @click="tagView('')">{{ t('football.tag.erase') }}</button>
+              <button
+                class="btn sm"
+                :disabled="busy"
+                :class="{ primary: picking.view.said === '@none' }"
+                @click="tagView('@none')"
+              >
+                {{ t('football.tag.notAPlayer') }}
+              </button>
+              <button v-if="picking.view.said" class="btn sm danger" :disabled="busy" @click="tagView('')">
+                {{ t('football.tag.erase') }}
+              </button>
               <button class="btn sm ghost" @click="picking = null">{{ t('football.close') }}</button>
             </div>
           </div>
           <div class="spread">
             <small>
-              <b>{{ p.id }}</b><template v-if="p.role === 'goalkeeper'"> · {{ t('football.card.goalkeeper') }}</template><template v-if="facts(p)"> · {{ facts(p) }}</template>
+              <b>{{ p.id }}</b><template v-if="p.role === 'goalkeeper'"> · {{ t('football.card.goalkeeper') }}</template
+              ><template v-if="facts(p)"> · {{ facts(p) }}</template>
             </small>
             <small class="muted">{{ p.cameras.join(' + ') }}</small>
           </div>
-          <input v-model="names[p.id]" type="text" :placeholder="t('football.players.firstNameOf', { id: p.id })" autocomplete="off" :aria-label="t('football.players.firstNameOf', { id: p.id })" />
+          <input
+            v-model="names[p.id]"
+            type="text"
+            :placeholder="t('football.players.firstNameOf', { id: p.id })"
+            autocomplete="off"
+            :aria-label="t('football.players.firstNameOf', { id: p.id })"
+          />
           <!-- the room of the suggested names is kept once a name is typed: the cards below do not jump -->
           <div class="row quick names">
             <template v-if="!typed(p.id)">
-              <button v-for="r in free(p)" :key="r.name" class="btn sm" @click="names[p.id] = r.name">{{ r.name }}</button>
+              <button v-for="r in free(p)" :key="r.name" class="btn sm" @click="names[p.id] = r.name">
+                {{ r.name }}
+              </button>
             </template>
           </div>
         </article>
@@ -310,7 +389,13 @@ const tab = (name: string, arg?: string) => ({ name: 'football-match', params: {
     <div v-if="changed.length || tagged || pending || running" class="savebar">
       <span>{{ saveSummary }}</span>
       <button class="btn primary go" :disabled="running" @click="save">
-        {{ running ? t('football.players.recomputingShort') : changed.length ? t('football.colourGroups.save') : t('football.players.recompute') }}
+        {{
+          running
+            ? t('football.players.recomputingShort')
+            : changed.length
+              ? t('football.colourGroups.save')
+              : t('football.players.recompute')
+        }}
       </button>
     </div>
   </div>

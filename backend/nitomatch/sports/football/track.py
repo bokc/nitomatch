@@ -15,6 +15,7 @@ first full-size match, 1063 pieces of track for 5 minutes, half of them shorter 
 the camera is known for every frame (drift.py, `measure_following`): before each frame, every track the tracker
 holds is moved to where the new frame shows it (`carry`), and only the players' own movement is left to follow.
 """
+
 import csv
 import math
 from collections import defaultdict
@@ -27,10 +28,10 @@ import numpy as np
 DETECTION_FIELDS = ["frame", "time", "kind", "conf", "x1", "y1", "x2", "y2"]
 TRACK_FIELDS = ["frame", "time", "track_id", "kind", "conf", "x1", "y1", "x2", "y2"]
 DETECT_MIN_CONF = 0.1  # detect keeps boxes down to this score in detections.csv (the ball, later experiments)
-KEEP_CONF = 0.25       # score needed to start a track, or to be written alone (ball, person not followed)
+KEEP_CONF = 0.25  # score needed to start a track, or to be written alone (ball, person not followed)
 WEAK_CONF = KEEP_CONF  # boxes from this score may only extend a track (ByteTrack's second pass); off, see above
-LOST_S = 1.2           # how long a hidden player's track waits to be found again (ByteTrack: 30 frames at 25 fps)
-MATCH_THRESH = 0.8     # ByteTrack default: a box joins a track when 1 - IoU (with the score) is below this
+LOST_S = 1.2  # how long a hidden player's track waits to be found again (ByteTrack: 30 frames at 25 fps)
+MATCH_THRESH = 0.8  # ByteTrack default: a box joins a track when 1 - IoU (with the score) is below this
 
 
 class Boxes:
@@ -62,12 +63,19 @@ class Boxes:
 def bytetrack(lost_frames: int, keep_conf: float = KEEP_CONF, weak_conf: float = WEAK_CONF):
     """Ultralytics' ByteTrack, set up for players."""
     from ultralytics.trackers.byte_tracker import BYTETracker
-    args = SimpleNamespace(track_high_thresh=keep_conf, track_low_thresh=weak_conf, new_track_thresh=keep_conf,
-                           track_buffer=lost_frames, match_thresh=MATCH_THRESH, fuse_score=True)
+
+    args = SimpleNamespace(
+        track_high_thresh=keep_conf,
+        track_low_thresh=weak_conf,
+        new_track_thresh=keep_conf,
+        track_buffer=lost_frames,
+        match_thresh=MATCH_THRESH,
+        fuse_score=True,
+    )
     try:
         return BYTETracker(args, frame_rate=30)  # Ultralytics 8.3: frames kept = frame_rate / 30 * track_buffer
     except TypeError:
-        return BYTETracker(args)                 # Ultralytics 8.4: frames kept = track_buffer
+        return BYTETracker(args)  # Ultralytics 8.4: frames kept = track_buffer
 
 
 def read_detections(path: Path) -> tuple[dict[int, list[tuple]], float, int]:
@@ -75,8 +83,17 @@ def read_detections(path: Path) -> tuple[dict[int, list[tuple]], float, int]:
     frames = defaultdict(list)
     with path.open(encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            frames[int(row["frame"])].append((float(row["time"]), row["kind"], float(row["conf"]), float(row["x1"]),
-                                              float(row["y1"]), float(row["x2"]), float(row["y2"])))
+            frames[int(row["frame"])].append(
+                (
+                    float(row["time"]),
+                    row["kind"],
+                    float(row["conf"]),
+                    float(row["x1"]),
+                    float(row["y1"]),
+                    float(row["x2"]),
+                    float(row["y2"]),
+                )
+            )
     last = max(frames, default=0)
     fps = last / frames[last][0][0] if last and frames[last][0][0] > 0 else 25.0
     stride = reduce(math.gcd, frames, 0) or 1
@@ -107,8 +124,16 @@ def carry(tracker, step: np.ndarray):
         track.mean, track.covariance = moved, move @ track.covariance @ move.T
 
 
-def follow(frames: dict[int, list[tuple]], stride: int, lost_frames: int, keep_conf: float = KEEP_CONF,
-           weak_conf: float = WEAK_CONF, tracker=None, motion=None, fps: float = 25.0) -> list[list]:
+def follow(
+    frames: dict[int, list[tuple]],
+    stride: int,
+    lost_frames: int,
+    keep_conf: float = KEEP_CONF,
+    weak_conf: float = WEAK_CONF,
+    tracker=None,
+    motion=None,
+    fps: float = 25.0,
+) -> list[list]:
     """tracks.csv rows. Persons the tracker follows get their track id; balls, and persons it does not follow, are
     kept with track_id -1 when their score is at least keep_conf. Frames without any box still go through the
     tracker, so a hidden player's waiting time runs on. `motion`: how a camera that follows play moved (a
@@ -130,8 +155,19 @@ def follow(frames: dict[int, list[tuple]], stride: int, lost_frames: int, keep_c
         followed = set()
         for x1, y1, x2, y2, track_id, score, _cls, index in tracks:
             followed.add(int(index))
-            out.append([frame, people[int(index)][0], int(track_id), "person", round(float(score), 3),
-                        round(float(x1), 1), round(float(y1), 1), round(float(x2), 1), round(float(y2), 1)])
+            out.append(
+                [
+                    frame,
+                    people[int(index)][0],
+                    int(track_id),
+                    "person",
+                    round(float(score), 3),
+                    round(float(x1), 1),
+                    round(float(y1), 1),
+                    round(float(x2), 1),
+                    round(float(y2), 1),
+                ]
+            )
         person = 0
         for time, kind, conf, x1, y1, x2, y2 in boxes:
             alone = True
@@ -145,6 +181,7 @@ def follow(frames: dict[int, list[tuple]], stride: int, lost_frames: int, keep_c
 def camera_motion(folder: Path):
     """How the camera of this folder moved, when it follows play and that was measured (drift.json); else None."""
     from .drift import FILE, Drift
+
     try:
         found = Drift.load(Path(folder) / FILE)
     except (OSError, ValueError, KeyError, IndexError):
@@ -152,8 +189,14 @@ def camera_motion(folder: Path):
     return found if found.follows else None
 
 
-def track_file(detections_csv: Path, tracks_csv: Path, lost_s: float = LOST_S, keep_conf: float = KEEP_CONF,
-               weak_conf: float = WEAK_CONF, tracker=None) -> dict:
+def track_file(
+    detections_csv: Path,
+    tracks_csv: Path,
+    lost_s: float = LOST_S,
+    keep_conf: float = KEEP_CONF,
+    weak_conf: float = WEAK_CONF,
+    tracker=None,
+) -> dict:
     """Reads detections.csv, writes tracks.csv; returns what was done (frames, tracks, frames a track waits, and
     whether the tracks followed a camera that follows play: its drift.json next to the detections)."""
     frames, fps, stride = read_detections(detections_csv)
@@ -161,13 +204,19 @@ def track_file(detections_csv: Path, tracks_csv: Path, lost_s: float = LOST_S, k
     motion = camera_motion(detections_csv.parent)
     rows = follow(frames, stride, lost_frames, keep_conf, weak_conf, tracker, motion, fps)
     tracks_csv.parent.mkdir(parents=True, exist_ok=True)
-    part = tracks_csv.with_name(tracks_csv.name + ".part")   # renamed at the end: a stopped run leaves the old file
+    part = tracks_csv.with_name(tracks_csv.name + ".part")  # renamed at the end: a stopped run leaves the old file
     with part.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(TRACK_FIELDS)
         writer.writerows(rows)
     part.replace(tracks_csv)
     ids = {r[2] for r in rows if r[2] >= 0}
-    return {"frames": len(range(min(frames, default=0), max(frames, default=0) + 1, stride)), "fps": fps,
-            "stride": stride, "lost_frames": lost_frames, "tracks": len(ids), "followed": motion is not None,
-            "balls": sum(r[3] == "ball" for r in rows)}
+    return {
+        "frames": len(range(min(frames, default=0), max(frames, default=0) + 1, stride)),
+        "fps": fps,
+        "stride": stride,
+        "lost_frames": lost_frames,
+        "tracks": len(ids),
+        "followed": motion is not None,
+        "balls": sum(r[3] == "ball" for r in rows),
+    }

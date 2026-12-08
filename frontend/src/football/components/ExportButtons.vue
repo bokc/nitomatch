@@ -5,7 +5,9 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { download, shareOrDownload } from '../../lib/exporting'
 
-const props = withDefaults(defineProps<{ make: () => Promise<Blob>; filename: string; title?: string }>(), { title: 'NitoMatch' })
+const props = withDefaults(defineProps<{ make: () => Promise<Blob>; filename: string; title?: string }>(), {
+  title: 'NitoMatch',
+})
 const { t } = useI18n()
 const busy = ref(false)
 const said = ref('')

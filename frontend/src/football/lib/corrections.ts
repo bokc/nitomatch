@@ -6,7 +6,14 @@ import type { MatchEvent } from './api'
 
 export type ActionKind = 'goal' | 'shot' | 'pass' | 'interception' | 'save'
 export const ACTION_KINDS: ActionKind[] = ['goal', 'shot', 'pass', 'interception', 'save']
-export const ICON: Record<string, string> = { goal: '⚽', shot: '🎯', save: '🧤', interception: '✋', pass: '→', none: '✕' }
+export const ICON: Record<string, string> = {
+  goal: '⚽',
+  shot: '🎯',
+  save: '🧤',
+  interception: '✋',
+  pass: '→',
+  none: '✕',
+}
 
 /** A correction: the fields of the engine's `Correction` (backend config.py). Players are given by their name. */
 export interface Correction {
@@ -76,7 +83,11 @@ export function describe(c: Correction, t: Say, teamName: (id: string | null | u
     case 'goal':
       return (
         t(c.new ? 'football.fix.say.goalAdded' : 'football.fix.say.goal', { who }) +
-        (c.assist ? t('football.actionText.assist', { who: c.assist }) : c.no_assist ? t('football.fix.say.noAssist') : '')
+        (c.assist
+          ? t('football.actionText.assist', { who: c.assist })
+          : c.no_assist
+            ? t('football.fix.say.noAssist')
+            : '')
       )
     case 'shot': {
       const stopped = c.saved_by
@@ -90,7 +101,9 @@ export function describe(c: Correction, t: Say, teamName: (id: string | null | u
       return t(`football.fix.say.${target}`, { who }) + stopped
     }
     case 'pass':
-      return c.to ? t('football.actionText.pass', { from: who, to: c.to }) : t('football.actionText.passMissed', { who })
+      return c.to
+        ? t('football.actionText.pass', { from: who, to: c.to })
+        : t('football.actionText.passMissed', { who })
     case 'interception':
       return t('football.actionText.interception', { who })
     default:

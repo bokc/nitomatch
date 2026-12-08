@@ -9,7 +9,17 @@ import CutPanel from '../components/CutPanel.vue'
 import KnownFacts from '../components/KnownFacts.vue'
 import TimingReport from '../components/TimingReport.vue'
 import VideoPicker from '../components/VideoPicker.vue'
-import { api, followJob, isRunning, type Camera, type Job, type MatchInfo, type Rate, type Stage, type Step } from '../lib/api'
+import {
+  api,
+  followJob,
+  isRunning,
+  type Camera,
+  type Job,
+  type MatchInfo,
+  type Rate,
+  type Stage,
+  type Step,
+} from '../lib/api'
 import { clock, duration } from '../lib/format'
 import { jobShare, remaining } from '../lib/progress'
 
@@ -57,9 +67,12 @@ async function askNotify() {
 function told(j: Job) {
   if (!notify.value || !info.value) return
   const ok = j.state === 'done'
-  new Notification(t(ok ? 'football.analysis.notify.ready' : 'football.analysis.notify.stopped', { name: info.value.name }), {
-    body: ok ? t('football.analysis.notify.readyBody') : j.error || t('football.analysis.notify.stoppedBody'),
-  })
+  new Notification(
+    t(ok ? 'football.analysis.notify.ready' : 'football.analysis.notify.stopped', { name: info.value.name }),
+    {
+      body: ok ? t('football.analysis.notify.readyBody') : j.error || t('football.analysis.notify.stoppedBody'),
+    },
+  )
 }
 const loadRates = () =>
   api
@@ -174,13 +187,29 @@ async function cut(part: { camera: string; start: number; end: number | null }) 
     error.value = (e as Error).message
   }
 }
-const kept = (c: Camera) => (c.cut ? `${clock(c.cut[0])} → ${c.cut[1] == null ? t('football.cut.theEnd') : clock(c.cut[1])}` : '')
+const kept = (c: Camera) =>
+  c.cut ? `${clock(c.cut[0])} → ${c.cut[1] == null ? t('football.cut.theEnd') : clock(c.cut[1])}` : ''
 const fileName = (c: Camera) => (c.source || c.file).split(/[\\/]/).pop()
-const KINDS = ['sync', 'detect', 'drift', 'teams', 'identify', 'scoreboard', 'fuse', 'events', 'stats', 'minimap', 'cut']
+const KINDS = [
+  'sync',
+  'detect',
+  'drift',
+  'teams',
+  'identify',
+  'scoreboard',
+  'fuse',
+  'events',
+  'stats',
+  'minimap',
+  'cut',
+]
 /** a step named in the language of the interface, from its kind; the server's own label otherwise */
 const stepName = (s: Pick<Step, 'kind' | 'camera' | 'label'>) =>
   KINDS.includes(s.kind) ? t(`football.kind.${s.kind}`) + (s.camera ? ` (${s.camera})` : '') : s.label
-const jobName = (kind: string) => (['analyse', 'names', 'answers', 'minimap', 'cut', 'calibrate', 'motion'].includes(kind) ? t(`football.job.${kind}`) : t('football.job.analyse'))
+const jobName = (kind: string) =>
+  ['analyse', 'names', 'answers', 'minimap', 'cut', 'calibrate', 'motion'].includes(kind)
+    ? t(`football.job.${kind}`)
+    : t('football.job.analyse')
 const stepState = (s: Step) => {
   if (s.state === 'waiting' && job.value && !running.value) return t('football.state.notDone')
   return t(`football.state.${s.state}`) + (s.duration_s != null ? ` · ${duration(s.duration_s)}` : '')
@@ -199,7 +228,11 @@ const yesNo = (v: boolean) => t(v ? 'football.yes' : 'football.no')
           <small>{{ t('football.analysis.help') }}</small>
         </div>
         <div class="row">
-          <RouterLink v-if="info.results" class="btn" :to="{ name: 'football-match', params: { id: match, tab: 'results' } }">
+          <RouterLink
+            v-if="info.results"
+            class="btn"
+            :to="{ name: 'football-match', params: { id: match, tab: 'results' } }"
+          >
             {{ t('football.next.results') }}
           </RouterLink>
           <!-- one place, one width: "stop" takes the place of "start" without moving -->
@@ -214,20 +247,29 @@ const yesNo = (v: boolean) => t(v ? 'football.yes' : 'football.no')
         <header>
           <h3>{{ jobName(job.kind) }}</h3>
           <span class="badge" :class="jobBadge">
-            {{ running ? t('football.state.running') : t(`football.state.${job.state}`) }} · {{ duration(job.duration_s) }}
+            {{ running ? t('football.state.running') : t(`football.state.${job.state}`) }} ·
+            {{ duration(job.duration_s) }}
           </span>
         </header>
         <div v-if="running" class="overall">
           <div class="spread">
             <div class="big-pct">{{ Math.round(share * 100) }}<span>%</span></div>
             <small>
-              {{ left ? t(left.sure ? 'football.analysis.left' : 'football.analysis.leftAtLeast', { time: duration(left.seconds) }) : t('football.analysis.measuring') }}
+              {{
+                left
+                  ? t(left.sure ? 'football.analysis.left' : 'football.analysis.leftAtLeast', {
+                      time: duration(left.seconds),
+                    })
+                  : t('football.analysis.measuring')
+              }}
             </small>
           </div>
           <div class="progress"><div :style="{ width: `${share * 100}%` }"></div></div>
           <div class="spread">
             <small>{{ t('football.analysis.canClose') }}</small>
-            <button v-if="canNotify && !notify" class="btn sm" @click="askNotify">🔔 {{ t('football.analysis.notify.ask') }}</button>
+            <button v-if="canNotify && !notify" class="btn sm" @click="askNotify">
+              🔔 {{ t('football.analysis.notify.ask') }}
+            </button>
             <small v-else-if="notify">🔔 {{ t('football.analysis.notify.on') }}</small>
           </div>
         </div>
@@ -236,20 +278,32 @@ const yesNo = (v: boolean) => t(v ? 'football.yes' : 'football.no')
             <div class="spread">
               <span>{{ stepName(s) }}</span><small>{{ stepState(s) }}</small>
             </div>
-            <div v-if="s.state === 'running' && s.progress != null" class="progress thin"><div :style="{ width: s.progress * 100 + '%' }"></div></div>
+            <div v-if="s.state === 'running' && s.progress != null" class="progress thin">
+              <div :style="{ width: s.progress * 100 + '%' }"></div>
+            </div>
           </li>
         </ol>
         <pre v-if="job.error" class="error-box err">{{ job.error }}</pre>
         <p v-if="['cancelled', 'failed'].includes(job.state)" class="notice">{{ t('football.analysis.kept') }}</p>
         <p v-if="job.state === 'done' && job.kind === 'cut'" class="notice">{{ t('football.analysis.afterCut') }}</p>
-        <p v-else-if="job.state === 'done' && job.kind === 'motion'" class="notice">{{ t('football.analysis.afterMotion') }}</p>
+        <p v-else-if="job.state === 'done' && job.kind === 'motion'" class="notice">
+          {{ t('football.analysis.afterMotion') }}
+        </p>
         <div v-else-if="job.state === 'done'" class="row">
-          <RouterLink class="btn primary" :to="{ name: 'football-match', params: { id: match, tab: 'players' } }">{{ t('football.next.names') }}</RouterLink>
-          <RouterLink class="btn" :to="{ name: 'football-match', params: { id: match, tab: 'tag' } }">{{ t('football.analysis.tagOnVideo') }}</RouterLink>
-          <RouterLink class="btn" :to="{ name: 'football-match', params: { id: match, tab: 'results' } }">{{ t('football.steps.results') }}</RouterLink>
+          <RouterLink class="btn primary" :to="{ name: 'football-match', params: { id: match, tab: 'players' } }">{{
+            t('football.next.names')
+          }}</RouterLink>
+          <RouterLink class="btn" :to="{ name: 'football-match', params: { id: match, tab: 'tag' } }">{{
+            t('football.analysis.tagOnVideo')
+          }}</RouterLink>
+          <RouterLink class="btn" :to="{ name: 'football-match', params: { id: match, tab: 'results' } }">{{
+            t('football.steps.results')
+          }}</RouterLink>
         </div>
         <div class="row">
-          <button class="btn ghost sm" @click="showLog = !showLog">{{ showLog ? t('football.analysis.hideLog') : t('football.analysis.showLog') }}</button>
+          <button class="btn ghost sm" @click="showLog = !showLog">
+            {{ showLog ? t('football.analysis.hideLog') : t('football.analysis.showLog') }}
+          </button>
         </div>
         <pre v-if="showLog" class="log">{{ job.log.join('\n') }}</pre>
       </section>
@@ -271,33 +325,64 @@ const yesNo = (v: boolean) => t(v ? 'football.yes' : 'football.no')
             </thead>
             <tbody>
               <tr v-for="c in info.cameras" :key="c.id">
-                <td><b>{{ c.id }}</b></td>
+                <td>
+                  <b>{{ c.id }}</b>
+                </td>
                 <td class="file">
                   {{ fileName(c) }}
                   <span v-if="!c.video_found" class="badge error">{{ t('football.analysis.notFound') }}</span>
                   <span v-if="c.cut" class="badge">{{ kept(c) }}</span>
                 </td>
-                <td>{{ c.offset_s == null ? t('football.analysis.offsetAuto') : `${c.offset_s >= 0 ? '+' : ''}${c.offset_s} s` }}</td>
+                <td>
+                  {{
+                    c.offset_s == null
+                      ? t('football.analysis.offsetAuto')
+                      : `${c.offset_s >= 0 ? '+' : ''}${c.offset_s} s`
+                  }}
+                </td>
                 <td>
                   <span class="badge" :class="c.calibrated ? 'done' : 'uploaded'">{{ yesNo(c.calibrated) }}</span>
-                  <span v-if="c.follows" class="badge" :title="t('football.analysis.followsHelp')">{{ t('football.analysis.follows') }}</span>
+                  <span v-if="c.follows" class="badge" :title="t('football.analysis.followsHelp')">{{
+                    t('football.analysis.follows')
+                  }}</span>
                   <span
                     v-else-if="c.drift?.moved"
                     class="badge"
-                    :title="t('football.analysis.movedHelp', { turns: c.drift.turns, deg: c.drift.max_deg, shakes: c.drift.shakes })"
+                    :title="
+                      t('football.analysis.movedHelp', {
+                        turns: c.drift.turns,
+                        deg: c.drift.max_deg,
+                        shakes: c.drift.shakes,
+                      })
+                    "
                   >
                     {{ t('football.analysis.moved', { px: Math.round(c.drift.max_px ?? 0) }) }}
                   </span>
                 </td>
-                <td><span class="badge" :class="c.detected ? 'done' : 'uploaded'">{{ yesNo(c.detected) }}</span></td>
-                <td><span class="badge" :class="c.identified ? 'done' : 'uploaded'">{{ yesNo(c.identified) }}</span></td>
+                <td>
+                  <span class="badge" :class="c.detected ? 'done' : 'uploaded'">{{ yesNo(c.detected) }}</span>
+                </td>
+                <td>
+                  <span class="badge" :class="c.identified ? 'done' : 'uploaded'">{{ yesNo(c.identified) }}</span>
+                </td>
                 <td>
                   <div class="row actions">
-                    <button class="btn sm" :class="{ primary: !c.video_found }" :disabled="running" @click="picking = picking === c.id ? null : c.id">
+                    <button
+                      class="btn sm"
+                      :class="{ primary: !c.video_found }"
+                      :disabled="running"
+                      @click="picking = picking === c.id ? null : c.id"
+                    >
                       {{ c.video_found ? t('football.analysis.col.video') : t('football.analysis.locate') }}
                     </button>
-                    <button class="btn sm" :disabled="running" @click="cutting = cutting === c.id ? '' : c.id">{{ t('football.cut.do') }}</button>
-                    <RouterLink class="btn sm" :class="{ primary: !c.calibrated }" :to="{ name: 'football-match', params: { id: match, tab: 'calibrate', arg: c.id } }">
+                    <button class="btn sm" :disabled="running" @click="cutting = cutting === c.id ? '' : c.id">
+                      {{ t('football.cut.do') }}
+                    </button>
+                    <RouterLink
+                      class="btn sm"
+                      :class="{ primary: !c.calibrated }"
+                      :to="{ name: 'football-match', params: { id: match, tab: 'calibrate', arg: c.id } }"
+                    >
                       {{ c.calibrated ? t('football.analysis.recalibrate') : t('football.analysis.calibrate') }}
                     </RouterLink>
                   </div>
@@ -307,15 +392,32 @@ const yesNo = (v: boolean) => t(v ? 'football.yes' : 'football.no')
           </table>
         </div>
         <div class="row">
-          <button class="btn sm" :disabled="running" @click="picking = picking === '' ? null : ''">+ {{ t('football.picker.add') }}</button>
+          <button class="btn sm" :disabled="running" @click="picking = picking === '' ? null : ''">
+            + {{ t('football.picker.add') }}
+          </button>
         </div>
         <p v-for="w in info.warnings || []" :key="w" class="notice warn">{{ w }}</p>
         <p v-if="uncalibrated.length" class="notice">{{ t('football.analysis.calibrateHelp') }}</p>
         <small class="muted">{{ t('football.analysis.cutHelp') }}</small>
       </section>
 
-      <VideoPicker v-if="picking !== null" :key="picking" :match="match" :camera="pickCamera" :locate="locating" @chosen="picked" @close="picking = null" />
-      <CutPanel v-if="cutCamera" :key="cutCamera.id" :camera="cutCamera" :busy="running" @cut="cut" @close="cutting = ''" />
+      <VideoPicker
+        v-if="picking !== null"
+        :key="picking"
+        :match="match"
+        :camera="pickCamera"
+        :locate="locating"
+        @chosen="picked"
+        @close="picking = null"
+      />
+      <CutPanel
+        v-if="cutCamera"
+        :key="cutCamera.id"
+        :camera="cutCamera"
+        :busy="running"
+        @cut="cut"
+        @close="cutting = ''"
+      />
 
       <Composition :key="`c${refresh}`" :match="match" :info="info" :busy="running" @saved="factsSaved" />
       <KnownFacts :match="match" :info="info" :busy="running" @saved="factsSaved" />
@@ -339,7 +441,11 @@ const yesNo = (v: boolean) => t(v ? 'football.yes' : 'football.no')
             <tbody>
               <tr v-for="s in stages" :key="s.key">
                 <td>{{ stepName(s) }}</td>
-                <td><span class="badge" :class="s.state === 'done' ? 'done' : 'uploaded'">{{ t(`football.stage.${s.state}`) }}</span></td>
+                <td>
+                  <span class="badge" :class="s.state === 'done' ? 'done' : 'uploaded'">{{
+                    t(`football.stage.${s.state}`)
+                  }}</span>
+                </td>
                 <td>
                   <input
                     type="checkbox"

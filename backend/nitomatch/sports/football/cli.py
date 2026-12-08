@@ -23,6 +23,7 @@ With several cameras (detect, teams, identify for each one in <r>/<camera>/):
     football events <r> --match <m>/match.yaml
     football stats <r>/positions.csv --calib <m>/calib/cam1.json -o <r>/match.json
 """
+
 import argparse
 import json
 import sys
@@ -31,6 +32,7 @@ from pathlib import Path
 
 def cmd_doctor(a):
     from .hardware import pick_profile, system_info
+
     info = system_info()
     print(f"python   {info['python']}  ({info['os']}, {info['cpu_threads']} CPU threads)")
     print(f"ffmpeg   {info['ffmpeg'] or 'NOT FOUND: install it and add it to the PATH'}")
@@ -39,14 +41,18 @@ def cmd_doctor(a):
     else:
         print(f"torch    {info['torch']}")
         memory = f" ({info['vram_gb']} GB)" if info["vram_gb"] else ""
-        print(f"gpu      {info['gpu']}{memory}" if info["accelerated"] else
-              "gpu      none usable by PyTorch: detection runs on the CPU (fine for short tests)")
+        print(
+            f"gpu      {info['gpu']}{memory}"
+            if info["accelerated"]
+            else "gpu      none usable by PyTorch: detection runs on the CPU (fine for short tests)"
+        )
     p = pick_profile(info["accelerated"], info["vram_gb"])
     print(f"profile  {p.name}: {p.model}, {p.imgsz} px, 1 frame out of {p.stride} ({p.note})")
 
 
 def cmd_match(a):
     from .config import ConfigError, load, new, summary
+
     try:
         if a.new:
             print(f"created {new(Path(a.file))}: fill it in, then run `football match {a.file}`")
@@ -59,21 +65,36 @@ def cmd_match(a):
 def cmd_check(a):
     from .check import report
     from .video import probe
+
     for video in a.videos:
         print(report(Path(video).name, probe(Path(video))))
 
 
 def cmd_prepare(a):
     from .video import prepare
+
     try:
-        print(prepare([Path(v) for v in a.video], Path(a.output), size_gb=a.size_gb, height=a.height or None,
-                      fps=a.fps, crf=a.crf, audio=not a.no_audio, gpu=a.gpu, start=a.start, duration=a.duration))
+        print(
+            prepare(
+                [Path(v) for v in a.video],
+                Path(a.output),
+                size_gb=a.size_gb,
+                height=a.height or None,
+                fps=a.fps,
+                crf=a.crf,
+                audio=not a.no_audio,
+                gpu=a.gpu,
+                start=a.start,
+                duration=a.duration,
+            )
+        )
     except ValueError as error:
         raise SystemExit(str(error)) from None
 
 
 def cmd_cut(a):
     from .video import cut
+
     print(cut(Path(a.video), Path(a.output), a.start, a.duration))
 
 
@@ -84,22 +105,28 @@ def cmd_sync(a):
         raise SystemExit("two videos are needed (or --match with --clock)")
     from .sync import find_offset
     from .video import audio, probe
+
     for video in (a.video_a, a.video_b):
         if not probe(Path(video))["has_audio"]:
-            raise SystemExit(f"{Path(video).name} has no sound: try --clock (the clock shown on the video), "
-                             "or set offset_s by hand in match.yaml")
+            raise SystemExit(
+                f"{Path(video).name} has no sound: try --clock (the clock shown on the video), "
+                "or set offset_s by hand in match.yaml"
+            )
     rate = 8000
-    if a.window:   # a clap at the start of both videos: the first seconds only (quick)
+    if a.window:  # a clap at the start of both videos: the first seconds only (quick)
         first = audio(Path(a.video_a), rate, duration=a.window)
         second = audio(Path(a.video_b), rate, duration=a.window)
         offset = find_offset(first, second, rate, max_offset=a.window / 2)
-    else:          # the whole recordings, wherever each camera was started
+    else:  # the whole recordings, wherever each camera was started
         from .sync import sound_offset
+
         found = sound_offset(audio(Path(a.video_a), rate), audio(Path(a.video_b), rate), rate)
         if found is None or not found.sure:
             said = "" if found is None else f" ({found.agreeing} of {found.pieces} five-minute pieces agree)"
-            raise SystemExit(f"the two soundtracks do not seem to be of the same match{said}: try --clock, or set "
-                             "offset_s by hand in match.yaml")
+            raise SystemExit(
+                f"the two soundtracks do not seem to be of the same match{said}: try --clock, or set "
+                "offset_s by hand in match.yaml"
+            )
         offset = found.offset_s
         print(f"{found.agreeing} of {found.pieces} five-minute pieces agree, to {found.spread_s:.3f} s")
     print(f"offset: {offset:+.3f} s  (time in {Path(a.video_b).name} + offset = time in {Path(a.video_a).name})")
@@ -108,8 +135,10 @@ def cmd_sync(a):
 def _sync_clock(a):
     """Offsets from the clock shown on the videos: two videos, or every camera of a match file (against the first)."""
     from .sync import clock_offset_anywhere
+
     if a.match:
         from .config import ConfigError, load
+
         try:
             config = load(Path(a.match))
         except ConfigError as error:
@@ -121,32 +150,41 @@ def _sync_clock(a):
             raise SystemExit("two videos are needed (or --match)")
         pairs = [(Path(a.video_a), Path(a.video_b), Path(a.video_b).name)]
     for first, other, name in pairs:
-        if not a.clock:   # the sound first, when both cameras have some: it needs no clock on the picture
+        if not a.clock:  # the sound first, when both cameras have some: it needs no clock on the picture
             from .sync import sound_offset_of
+
             heard = sound_offset_of(Path(first), Path(other))
             if heard is not None and heard.sure:
-                print(f"{name}: offset_s {heard.offset_s:+.3f}  (the sound: {heard.agreeing} of {heard.pieces} "
-                      f"five-minute pieces agree, to {heard.spread_s:.3f} s; time in {name} + offset = time in "
-                      f"{Path(first).name})")
+                print(
+                    f"{name}: offset_s {heard.offset_s:+.3f}  (the sound: {heard.agreeing} of {heard.pieces} "
+                    f"five-minute pieces agree, to {heard.spread_s:.3f} s; time in {name} + offset = time in "
+                    f"{Path(first).name})"
+                )
                 continue
         found = clock_offset_anywhere(Path(first), Path(other), window_s=a.window or 120)
         if found is None:
             print(f"{name}: no clock found on both videos (from the start, then further in): set offset_s by hand")
         elif found.margin < 0.05:
-            print(f"{name}: offset_s {found.offset_s:+.2f} ?? the clocks look alike at several offsets "
-                  f"(margin {found.margin:.2f}): check by eye")
+            print(
+                f"{name}: offset_s {found.offset_s:+.2f} ?? the clocks look alike at several offsets "
+                f"(margin {found.margin:.2f}): check by eye"
+            )
         else:
-            print(f"{name}: offset_s {found.offset_s:+.2f}  (clocks alike at {found.score:.0%} over "
-                  f"{found.seconds} s; time in {name} + offset = time in {Path(first).name})")
+            print(
+                f"{name}: offset_s {found.offset_s:+.2f}  (clocks alike at {found.score:.0%} over "
+                f"{found.seconds} s; time in {name} + offset = time in {Path(first).name})"
+            )
     if a.match:
         print("put these values in the match file (cameras[].offset_s)")
 
 
 def cmd_calibrate(a):
     from .calibrate import PitchSize, calibrate, report
+
     size, video, output, height = PitchSize(), a.video, a.output, None
     if a.match:
         from .config import ConfigError, load
+
         try:
             config = load(Path(a.match))
         except ConfigError as error:
@@ -163,17 +201,28 @@ def cmd_calibrate(a):
         raise SystemExit("which video? give it, or --match with a camera that has a file")
     output = Path(output or Path("data/calib") / f"{a.camera}.json")
     motion = None
-    if a.match and camera.follows is not False:   # a camera that follows play, once its movement is measured
+    if a.match and camera.follows is not False:  # a camera that follows play, once its movement is measured
         from .review import run_dir_of
         from .track import camera_motion
+
         motion = camera_motion(run_dir_of(config) / a.camera)
         if motion is None and camera.follows:
-            raise SystemExit(f"calibrate: the match file says {a.camera} follows play: measure its movement first "
-                             "(`football detect`, then `football drift`)")
+            raise SystemExit(
+                f"calibrate: the match file says {a.camera} follows play: measure its movement first "
+                "(`football detect`, then `football drift`)"
+            )
     try:
-        done = calibrate(Path(video), a.camera, output, size, at_s=a.at,
-                         points_path=Path(a.points) if a.points else None, window=not a.no_window,
-                         camera_height=height, motion=motion)
+        done = calibrate(
+            Path(video),
+            a.camera,
+            output,
+            size,
+            at_s=a.at,
+            points_path=Path(a.points) if a.points else None,
+            window=not a.no_window,
+            camera_height=height,
+            motion=motion,
+        )
     except ValueError as error:
         raise SystemExit(f"calibrate: {error}") from None
     if done is None:
@@ -181,13 +230,16 @@ def cmd_calibrate(a):
         return
     for line in report(done[1], None if done[0].estimate else height, done[2], follows=done[0].reference is not None):
         print(line)
-    print(f"saved {output}; check the images {output.stem}.check.jpg (lines on the video) and "
-          f"{output.stem}.top.jpg (seen from above)")
+    print(
+        f"saved {output}; check the images {output.stem}.check.jpg (lines on the video) and "
+        f"{output.stem}.top.jpg (seen from above)"
+    )
 
 
 def cmd_detect(a):
     from .detect import detect, preview
     from .hardware import resolve
+
     p = resolve(a.profile)
     output = Path(a.output)
     detections = output.with_name("detections.csv")
@@ -197,8 +249,15 @@ def cmd_detect(a):
     if a.preview and (len(a.video) > 1 or Path(a.video[0]).is_dir()):
         raise SystemExit("--preview draws on one video: give the joined copy (`football prepare`), not its pieces")
     try:
-        detect([Path(v) for v in a.video], detections, model=a.model or p.model, imgsz=a.imgsz or p.imgsz,
-               stride=a.stride or p.stride, device=a.device or p.device, half=p.half)
+        detect(
+            [Path(v) for v in a.video],
+            detections,
+            model=a.model or p.model,
+            imgsz=a.imgsz or p.imgsz,
+            stride=a.stride or p.stride,
+            device=a.device or p.device,
+            half=p.half,
+        )
     except ValueError as error:
         raise SystemExit(str(error)) from None
     print(f"{detections}: every box, before tracking")
@@ -209,12 +268,15 @@ def cmd_detect(a):
 
 def _track(detections: Path, output: Path, lost_s: float, conf: float):
     from .track import track_file
+
     if output.resolve() == detections.resolve():
         raise SystemExit(f"{output} would overwrite the detections: name the output tracks.csv")
     done = track_file(detections, output, lost_s=lost_s, keep_conf=conf)
-    print(f"{output}: {done['tracks']} tracks over {done['frames']} frames (a hidden player is waited for "
-          f"{lost_s:g} s = {done['lost_frames']} frames), {done['balls']} ball boxes"
-          + (", following the camera's movement" if done.get("followed") else ""))
+    print(
+        f"{output}: {done['tracks']} tracks over {done['frames']} frames (a hidden player is waited for "
+        f"{lost_s:g} s = {done['lost_frames']} frames), {done['balls']} ball boxes"
+        + (", following the camera's movement" if done.get("followed") else "")
+    )
 
 
 def cmd_track(a):
@@ -223,6 +285,7 @@ def cmd_track(a):
     _track(Path(a.detections), Path(a.output), a.lost, a.conf)
     if a.preview:
         from .detect import preview
+
         print(f"preview: {preview(Path(a.video), Path(a.output), Path(a.preview))}")
 
 
@@ -231,6 +294,7 @@ def _match_camera(match: str, camera_id: str, calibrated: bool = True):
     camera not calibrated yet, instead of stopping."""
     from .config import ConfigError, load
     from .pitch import Calibration
+
     try:
         config = load(Path(match))
     except ConfigError as error:
@@ -251,55 +315,82 @@ def _match_camera(match: str, camera_id: str, calibrated: bool = True):
 
 def cmd_drift(a):
     from .drift import MOVED_PX, run
+
     config, camera, calibration = _match_camera(a.match, a.camera, calibrated=False)
     path = camera.calibration or Path(a.match).parent / "calib" / f"{a.camera}.json"
     output = Path(a.output) if a.output else Path(a.tracks).with_name("drift.json")
     try:
-        done = run(Path(camera.file), calibration, output, Path(path), every_s=a.every, log=print,
-                   follows=camera.follows)
+        done = run(
+            Path(camera.file), calibration, output, Path(path), every_s=a.every, log=print, follows=camera.follows
+        )
     except ValueError as error:
         raise SystemExit(f"drift: {error} (`football calibrate --match {a.match} --camera {a.camera}`)") from None
     looks = len(done["drift"].times)
     if done.get("follows"):
-        print(f"{output}: this camera follows play: where it looks is known for each of its {looks} frames "
-              f"({done['keyframes']} keyframes)")
+        print(
+            f"{output}: this camera follows play: where it looks is known for each of its {looks} frames "
+            f"({done['keyframes']} keyframes)"
+        )
         detections = Path(a.tracks).with_name("detections.csv")
-        if detections.exists():   # the players are followed again, the camera's movement taken off
+        if detections.exists():  # the players are followed again, the camera's movement taken off
             from .track import KEEP_CONF, LOST_S
+
             _track(detections, Path(a.tracks), LOST_S, KEEP_CONF)
         if calibration is None:
-            print(f"next: its marks, clicked on several frames, then `football calibrate --match {a.match} "
-                  f"--camera {a.camera} --no-window`")
+            print(
+                f"next: its marks, clicked on several frames, then `football calibrate --match {a.match} "
+                f"--camera {a.camera} --no-window`"
+            )
         return
     if done["note"]:
-        print(f"{output}: the camera's movement could not be measured ({done['note']}): the calibration is used "
-              f"as it is")
+        print(
+            f"{output}: the camera's movement could not be measured ({done['note']}): the calibration is used as it is"
+        )
     elif not done["moved"]:
         print(f"{output}: the camera did not move (less than {MOVED_PX:g} pixel over {looks} looks at the video)")
     if done["note"] or not done["moved"]:
         return
-    print(f"{output}: the camera turned by up to {done['max_deg']:.2f} degrees since the calibration frame "
-          f"({done['at_s']:g} s): {done['max_px']:.0f} pixels in the middle of the picture, {done['end_px']:.0f} at "
-          f"the end ({looks} looks at the video)")
+    print(
+        f"{output}: the camera turned by up to {done['max_deg']:.2f} degrees since the calibration frame "
+        f"({done['at_s']:g} s): {done['max_px']:.0f} pixels in the middle of the picture, {done['end_px']:.0f} at "
+        f"the end ({looks} looks at the video)"
+    )
     for turn in done["turns"]:
-        print(f"  turned at {int(turn['t'] // 60)}:{turn['t'] % 60:04.1f}: {turn['px']:.0f} pixels "
-              f"({turn['deg']:.2f} degrees)")
+        print(
+            f"  turned at {int(turn['t'] // 60)}:{turn['t'] % 60:04.1f}: {turn['px']:.0f} pixels "
+            f"({turn['deg']:.2f} degrees)"
+        )
     if done["shakes"]:
-        print(f"  shaken {len(done['shakes'])} times without turning (a ball in its net?): "
-              + ", ".join(f"{int(s['t'] // 60)}:{s['t'] % 60:02.0f}" for s in done["shakes"]))
+        print(
+            f"  shaken {len(done['shakes'])} times without turning (a ball in its net?): "
+            + ", ".join(f"{int(s['t'] // 60)}:{s['t'] % 60:02.0f}" for s in done["shakes"])
+        )
     print("the steps that follow (teams, identify, fuse, stats) place everything as if it had not moved")
 
 
 def cmd_teams(a):
     from .teams import run
+
     config, camera, calibration = _match_camera(a.match, a.camera)
     from .formats import of as game_of
-    game = game_of(config, calibration.goal_width_m)   # no referee said: their colour is not looked for
-    done = run(Path(a.tracks), camera.file, calibration, config.teams, referee_colour=game.referee_colour,
-               seen=camera.colours, team_of=config.team_of, play=config.play_of(camera.id), game=game)
+
+    game = game_of(config, calibration.goal_width_m)  # no referee said: their colour is not looked for
+    done = run(
+        Path(a.tracks),
+        camera.file,
+        calibration,
+        config.teams,
+        referee_colour=game.referee_colour,
+        seen=camera.colours,
+        team_of=config.team_of,
+        play=config.play_of(camera.id),
+        game=game,
+    )
     names = {t.id: t.name for t in config.teams}
-    print(f"{done['path']}: {done['tracks']} tracks on the pitch, {done['cut']} cut where the colour changes "
-          f"(the tracker jumped to another player)")
+    print(
+        f"{done['path']}: {done['tracks']} tracks on the pitch, {done['cut']} cut where the colour changes "
+        f"(the tracker jumped to another player)"
+    )
     for team in sorted(set(done["given"]) | set(done["examples"])):
         what = [f"{done['given'][team]} colours given"] if done["given"].get(team) else []
         what += [f"{done['examples'][team]} crops of named players"] if done["examples"].get(team) else []
@@ -308,37 +399,52 @@ def cmd_teams(a):
         print(f"  {names.get(team, team)}: {n} pieces")
     pal = done["palette"]
     for (team, role, group), centre in zip(pal.names, pal.centres):
-        who = (f"{names[team]}, {group} ({role})" if team in names else "the referee" if role == "referee" else
-               f"{group} (a colour of no team: goalkeeper? referee? say it in the match file)")
+        who = (
+            f"{names[team]}, {group} ({role})"
+            if team in names
+            else "the referee"
+            if role == "referee"
+            else f"{group} (a colour of no team: goalkeeper? referee? say it in the match file)"
+        )
         print(f"  colour {who}: L {centre[0]:.0f}, a {centre[1]:.0f}, b {centre[2]:.0f}")
     print(f"check by eye: {done['path'].with_suffix('.jpg')}")
 
 
 def cmd_identify(a):
     from .identify import run
+
     config, camera, calibration = _match_camera(a.match, a.camera)
     try:
         done = run(Path(a.tracks), calibration, config, a.camera, camera.file, log=print)
     except FileNotFoundError as error:
         raise SystemExit(str(error)) from None
     left = sum(p.seen_s for p in done["left_out"])
-    print(f"{done['path']}: {len(done['players'])} players from {done['pieces']} pieces "
-          f"({len(done['left_out'])} pieces left out, {left:.0f} s)")
+    print(
+        f"{done['path']}: {len(done['players'])} players from {done['pieces']} pieces "
+        f"({len(done['left_out'])} pieces left out, {left:.0f} s)"
+    )
     if done["names"] or done["tags"]:
         said = sum(len(v) for k, v in done["tags"].items() if k != "none")
-        print(f"names.yaml: {len(done['names'])} names used" + (f", {said} pieces with only their team" if said else "")
-              + (f", {len(done['tags']['none'])} not players" if done["tags"].get("none") else ""))
+        print(
+            f"names.yaml: {len(done['names'])} names used"
+            + (f", {said} pieces with only their team" if said else "")
+            + (f", {len(done['tags']['none'])} not players" if done["tags"].get("none") else "")
+        )
     for name, track, at in done["missing"]:
         print(f"  !! {name}: track {track}{'' if at is None else f'@{at:g}'} matches no piece (run detect again?)")
     numbers = done["numbers"]
     if numbers["numbered"]:
-        print(f"shirt numbers: read on {numbers['numbered']} of {numbers['pieces']} pieces ({numbers['views']} views "
-              f"big enough to read)")
+        print(
+            f"shirt numbers: read on {numbers['numbered']} of {numbers['pieces']} pieces ({numbers['views']} views "
+            f"big enough to read)"
+        )
     print("    id           name        number  team  pieces   seen   height")
     for p in done["players"]:
         height = f"{p.height:.2f} m" if p.height else "  ?"
-        print(f"  {p.id:<12} {p.name or '-':<12} {'-' if p.number is None else p.number:>5}  {p.team or '-':>3}  "
-              f"{len(p.pieces):>6}  {p.seen_s:>4.0f} s  {height}")
+        print(
+            f"  {p.id:<12} {p.name or '-':<12} {'-' if p.number is None else p.number:>5}  {p.team or '-':>3}  "
+            f"{len(p.pieces):>6}  {p.seen_s:>4.0f} s  {height}"
+        )
     if not done["names"]:
         print("next: `football name` to put a first name on each player")
 
@@ -346,6 +452,7 @@ def cmd_identify(a):
 def cmd_numbers_train(a):
     from .numbers import reader_path
     from .numbers_train import train
+
     out = Path(a.output) if a.output else reader_path()
     train(out, a.thousands, a.workers)
     print(f"{out}: the reader of shirt numbers; `football identify` uses it from now on")
@@ -357,6 +464,7 @@ def cmd_name(a):
     from .detect import preview
     from .identify import read
     from .naming import labeller, sheet, template
+
     config, camera, _ = _match_camera(a.match, a.camera)
     tracks = Path(a.tracks)
     found = read(tracks.with_name("players.json"))
@@ -381,60 +489,84 @@ def cmd_name(a):
 def cmd_fuse(a):
     from .config import ConfigError, load
     from .fuse import run
+
     try:
         config = load(Path(a.match))
         done = run(Path(a.folder), config)
     except (ConfigError, ValueError, FileNotFoundError) as error:
         raise SystemExit(f"fuse: {error}") from None
     cams = [v.camera for v in done["views"]]
-    print(f"{Path(a.folder) / 'positions.csv'}: {len(done['fused'])} players, {len(done['times'])} instants "
-          f"({len(done['times']) / 10:.0f} s)")
+    print(
+        f"{Path(a.folder) / 'positions.csv'}: {len(done['fused'])} players, {len(done['times'])} instants "
+        f"({len(done['times']) / 10:.0f} s)"
+    )
     print("    player       name         team  " + "  ".join(f"{c:<12}" for c in cams))
     for f in done["fused"]:
-        print(f"  {f.id:<14} {f.name or '-':<12} {f.team or '-':>3}   "
-              + "  ".join(f"{f.views.get(c, '-'):<12}" for c in cams))
+        print(
+            f"  {f.id:<14} {f.name or '-':<12} {f.team or '-':>3}   "
+            + "  ".join(f"{f.views.get(c, '-'):<12}" for c in cams)
+        )
     for camera, pid in done["alone"]:
-        print(f"  !! {camera} {pid}: seen with nobody of the other cameras long enough, its pieces stay out "
-              f"unless a nearer camera claims them")
+        print(
+            f"  !! {camera} {pid}: seen with nobody of the other cameras long enough, its pieces stay out "
+            f"unless a nearer camera claims them"
+        )
     if done["counts"].get("tracks cut"):
-        print(f"tracks cut where a nearer camera saw them go from one player to another: "
-              f"{done['counts']['tracks cut']}")
+        print(
+            f"tracks cut where a nearer camera saw them go from one player to another: {done['counts']['tracks cut']}"
+        )
     if done["counts"].get("taken back"):
-        print(f"stretches taken from a player because one camera followed someone else under his name (the other "
-              f"camera's version joins up with before and after): {done['counts']['taken back']}")
+        print(
+            f"stretches taken from a player because one camera followed someone else under his name (the other "
+            f"camera's version joins up with before and after): {done['counts']['taken back']}"
+        )
     print(f"pieces of track given to another player because a nearer camera saw someone else: {done['moved']}")
     seen = done["seen"]
-    print("players seen at each instant, on average: "
-          + ", ".join(f"{c} alone {n:.1f}" for c, n in seen.items() if c != "fused") + f", fused {seen['fused']:.1f}")
+    print(
+        "players seen at each instant, on average: "
+        + ", ".join(f"{c} alone {n:.1f}" for c, n in seen.items() if c != "fused")
+        + f", fused {seen['fused']:.1f}"
+    )
     counts = done["counts"]
     seen = max(counts.get("seen", 0), 1)
-    print(f"positions from several cameras {counts.get('several cameras', 0) / seen:.0%}, one camera "
-          f"{counts.get('one camera', 0) / seen:.0%}, cameras disagreeing (nearest kept) "
-          f"{counts.get('conflict', 0) / seen:.0%}")
+    print(
+        f"positions from several cameras {counts.get('several cameras', 0) / seen:.0%}, one camera "
+        f"{counts.get('one camera', 0) / seen:.0%}, cameras disagreeing (nearest kept) "
+        f"{counts.get('conflict', 0) / seen:.0%}"
+    )
     instants = max(len(done["times"]), 1)
-    print(f"ball known {counts.get('ball', 0) / instants:.0%} of the time (followed, short holes filled), "
-          + ", ".join(f"{c} alone {n / instants:.0%}" for c, n in counts.get("ball by camera", {}).items()))
+    print(
+        f"ball known {counts.get('ball', 0) / instants:.0%} of the time (followed, short holes filled), "
+        + ", ".join(f"{c} alone {n / instants:.0%}" for c, n in counts.get("ball by camera", {}).items())
+    )
     for camera, late in counts.get("sync", {}).items():
         if late:
             print(f"clocks lined up with the ball: {camera} {late:+.3f} s on top of the match file's offset")
     for camera, (near, further) in counts.get("depth", {}).items():
-        print(f"{camera} put right by the other cameras: people were placed {near + further * 100:+.2f} m off at "
-              f"10 m from it, {near + further * 900:+.2f} m at 30 m (along its line of sight)")
+        print(
+            f"{camera} put right by the other cameras: people were placed {near + further * 100:+.2f} m off at "
+            f"10 m from it, {near + further * 900:+.2f} m at 30 m (along its line of sight)"
+        )
     if counts.get("ball crossed"):
-        print(f"ball placed where the lines of sight of two cameras cross: {counts['ball crossed'] / instants:.0%} "
-              f"of the time (its height is then known)")
+        print(
+            f"ball placed where the lines of sight of two cameras cross: {counts['ball crossed'] / instants:.0%} "
+            f"of the time (its height is then known)"
+        )
     shaky = counts.get("steps faster than 10 m/s")
     if shaky:
         print(f"steadier positions: steps faster than 10 m/s {shaky['before']:.1%} -> {shaky['after']:.1%}")
     names_of = {f.id: f.name for f in done["fused"]}
     for pid, by_colour, by_goal in done["keepers"]:
-        print(f"  goalkeeper {names_of.get(pid) or pid}: in the goal team {by_goal} defends most of the time, so "
-              f"team {by_goal} (his shirt looked like team {by_colour})")
+        print(
+            f"  goalkeeper {names_of.get(pid) or pid}: in the goal team {by_goal} defends most of the time, so "
+            f"team {by_goal} (his shirt looked like team {by_colour})"
+        )
     for pid, names in done["name_conflicts"].items():
         print(f"  !! {pid} has two names in two cameras: {', '.join(sorted(names))}")
-    if a.preview:   # each camera's video with the players of the match (fused) on the boxes
+    if a.preview:  # each camera's video with the players of the match (fused) on the boxes
         from .detect import preview
         from .naming import labeller
+
         files = {c.id: c.file for c in config.cameras}
         for camera in cams:
             players = [{"id": f.id, "name": f.name, "pieces": f.pieces.get(camera, [])} for f in done["fused"]]
@@ -445,51 +577,74 @@ def cmd_fuse(a):
 def cmd_events(a):
     from .config import ConfigError, load
     from .events import run
+
     try:
         config = load(Path(a.match))
         found = run(Path(a.folder), config)
     except (ConfigError, ValueError, FileNotFoundError) as error:
         raise SystemExit(f"events: {error}") from None
     check = found["check"]
-    print(f"{found['path']}: {len(found['events'])} actions; ball known {check['ball_known']:.0%} of the time, "
-          f"held by a player {check['ball_held']:.0%}, {check['possessions']} possessions")
+    print(
+        f"{found['path']}: {len(found['events'])} actions; ball known {check['ball_known']:.0%} of the time, "
+        f"held by a player {check['ball_held']:.0%}, {check['possessions']} possessions"
+    )
     for team, t in found["teams"].items():
         share = f"{t['possession_share']:.0%}" if t["possession_share"] is not None else "-"
-        print(f"  team {team}: {t['goals']} goal(s), possession {share}, passes {t['passes_completed']}/{t['passes']}"
-              f", shots {t['shots_on_target']}/{t['shots']} on target")
-    print(f"  goals from: {check['goals_from']}"
-          + (f" (sides of the score on the video: {' | '.join(t or '?' for t in check['scoreboard_sides'])})"
-             if check.get("scoreboard_sides") else ""))
+        print(
+            f"  team {team}: {t['goals']} goal(s), possession {share}, passes {t['passes_completed']}/{t['passes']}"
+            f", shots {t['shots_on_target']}/{t['shots']} on target"
+        )
+    print(
+        f"  goals from: {check['goals_from']}"
+        + (
+            f" (sides of the score on the video: {' | '.join(t or '?' for t in check['scoreboard_sides'])})"
+            if check.get("scoreboard_sides")
+            else ""
+        )
+    )
     for e in found["events"]:
         if e["type"] == "goal":
             who = e.get("name") or e.get("player") or "?"
-            print(f"  goal {e['team']} at {int(e['t'] // 60)}:{int(e['t'] % 60):02d} by {who}"
-                  + (" (own goal)" if e.get("own_goal") else "") + (f", assist {e['assist']}" if e.get("assist") else ""))
+            print(
+                f"  goal {e['team']} at {int(e['t'] // 60)}:{int(e['t'] % 60):02d} by {who}"
+                + (" (own goal)" if e.get("own_goal") else "")
+                + (f", assist {e['assist']}" if e.get("assist") else "")
+            )
     for team, n in (check.get("goals_not_found") or {}).items():
-        print(f"  team {team}: {n} goal(s) of the known score not found in the video (ball not seen going in): "
-              "give their time in the match file (known.goals) to place them")
+        print(
+            f"  team {team}: {n} goal(s) of the known score not found in the video (ball not seen going in): "
+            "give their time in the match file (known.goals) to place them"
+        )
     if check["goals_without_kickoff"]:
-        print(f"  ball in a goal mouth, not counted as a goal: "
-              f"{', '.join(f'{t:.0f} s' for t in check['goals_without_kickoff'][:30])}"
-              + (" ..." if len(check["goals_without_kickoff"]) > 30 else ""))
+        print(
+            f"  ball in a goal mouth, not counted as a goal: "
+            f"{', '.join(f'{t:.0f} s' for t in check['goals_without_kickoff'][:30])}"
+            + (" ..." if len(check["goals_without_kickoff"]) > 30 else "")
+        )
     for t, reason in check.get("kickoffs_without_goal") or []:
         print(f"  kick-off at {int(t // 60)}:{int(t % 60):02d} follows no goal: {reason}")
     if check.get("corrections"):
-        print(f"  corrections of the owner (match file, known.corrections): {check['corrections']} applied"
-              if not check.get("corrections_not_applied") else
-              f"  corrections of the owner (match file, known.corrections): {check['corrections']}, "
-              f"{len(check['corrections_not_applied'])} not applied")
+        print(
+            f"  corrections of the owner (match file, known.corrections): {check['corrections']} applied"
+            if not check.get("corrections_not_applied")
+            else f"  corrections of the owner (match file, known.corrections): {check['corrections']}, "
+            f"{len(check['corrections_not_applied'])} not applied"
+        )
     for t, why in check.get("corrections_not_applied") or []:
         print(f"    not applied, {int(t // 60)}:{int(t % 60):02d}: {why}")
     for t, team in check.get("nets_without_kickoff") or []:
-        print(f"  ball in a net at {int(t // 60)}:{int(t % 60):02d} (a goal for team {team or '?'} if it was given), "
-              "no kick-off after it: not counted")
+        print(
+            f"  ball in a net at {int(t // 60)}:{int(t % 60):02d} (a goal for team {team or '?'} if it was given), "
+            "no kick-off after it: not counted"
+        )
 
 
 def cmd_scoreboard(a):
     from .scoreboard import read, write
-    if a.match:   # every camera of the match file in turn, until one shows a score (not every camera has a banner)
+
+    if a.match:  # every camera of the match file in turn, until one shows a score (not every camera has a banner)
         from .config import ConfigError, load
+
         try:
             config = load(Path(a.match))
         except ConfigError as error:
@@ -512,27 +667,41 @@ def cmd_scoreboard(a):
         raise SystemExit("scoreboard: no video found")
     out = write(Path(a.output) if a.output else video.with_name("scoreboard.json"), board, video, camera)
     if not board.found:
-        print(f"{out}: no score shown on the video (the goals will come from the match file, else from the ball: to check)")
+        print(
+            f"{out}: no score shown on the video (the goals will come from the match file, else from the ball: to check)"
+        )
         return
     print(f"{out}: score shown on the video {' - '.join(map(str, board.score))}")
     for n, side in enumerate(board.sides):
-        print(f"  side {n + 1} at x {side.box[0]}-{side.box[2]} px: changes at "
-              + ", ".join(f"{int(t // 60)}:{int(t % 60):02d}" for t in side.changes))
+        print(
+            f"  side {n + 1} at x {side.box[0]}-{side.box[2]} px: changes at "
+            + ", ".join(f"{int(t // 60)}:{int(t % 60):02d}" for t in side.changes)
+        )
     for start, end in board.gaps:
-        print(f"  banner away from {start:.0f} s to {end:.0f} s (advert, replay...): a goal then is counted when "
-              f"it comes back")
+        print(
+            f"  banner away from {start:.0f} s to {end:.0f} s (advert, replay...): a goal then is counted when "
+            f"it comes back"
+        )
 
 
 def cmd_minimap(a):
     from .config import ConfigError, load
     from .i18n import set_lang
     from .minimap import render
+
     if a.lang:
-        set_lang(a.lang)   # the video's own language, not necessarily the one of who asked for it
+        set_lang(a.lang)  # the video's own language, not necessarily the one of who asked for it
     try:
         config = load(Path(a.match))
-        out = render(Path(a.folder), config, a.camera, Path(a.output) if a.output else None, size=a.size,
-                     start_s=a.start, duration_s=a.duration)
+        out = render(
+            Path(a.folder),
+            config,
+            a.camera,
+            Path(a.output) if a.output else None,
+            size=a.size,
+            start_s=a.start,
+            duration_s=a.duration,
+        )
     except (ConfigError, ValueError, FileNotFoundError) as error:
         raise SystemExit(f"minimap: {error}") from None
     print(f"{out}: the video with the top view of the match in the bottom right corner")
@@ -541,16 +710,19 @@ def cmd_minimap(a):
 def _app(a):
     """The football application over a data folder: NitoMatch's own (data/football) unless --data says another."""
     from .app import App
+
     if a.data:
         return App(Path(a.data), a.videos or [])
     import os
 
     from nitobad.config import DATA_DIR, env_raw
+
     return App(DATA_DIR / "football", (a.videos or []) + [f for f in (env_raw("VIDEOS") or "").split(os.pathsep) if f])
 
 
 def cmd_export(a):
     from .exchange import export_match
+
     try:
         print(export_match(_app(a), a.match, a.kind, Path(a.output) if a.output else None))
     except (LookupError, ValueError) as error:
@@ -562,27 +734,41 @@ def _report(done):
     if done.get("aside"):
         print(f"  the match that was there is kept in replaced/{done['aside']}")
     for video in done["videos"]:
-        print(f"  {video['camera']}: {video['name']}" + ("" if video["found"] else "  !! not found on this computer: put "
-              "it in a folder NitoMatch sees (NITOMATCH_VIDEOS), then point the camera at it in the Analysis tab"))
+        print(
+            f"  {video['camera']}: {video['name']}"
+            + (
+                ""
+                if video["found"]
+                else "  !! not found on this computer: put "
+                "it in a folder NitoMatch sees (NITOMATCH_VIDEOS), then point the camera at it in the Analysis tab"
+            )
+        )
 
 
 def cmd_import(a):
     from .exchange import import_match
+
     try:
         _report(import_match(_app(a), Path(a.bundle), "replace" if a.replace else "copy" if a.copy else "new"))
     except FileExistsError as error:
-        raise SystemExit(f"{error}: --replace to take its place (it is put aside), --copy to import next to it") from None
+        raise SystemExit(
+            f"{error}: --replace to take its place (it is put aside), --copy to import next to it"
+        ) from None
     except (LookupError, ValueError, RuntimeError) as error:
         raise SystemExit(str(error)) from None
 
 
 def cmd_adopt(a):
     from .exchange import adopt_nitofoot
+
     try:
-        done = adopt_nitofoot(_app(a), Path(a.project), a.match, link=a.link,
-                              mode="replace" if a.replace else "copy" if a.copy else "new")
+        done = adopt_nitofoot(
+            _app(a), Path(a.project), a.match, link=a.link, mode="replace" if a.replace else "copy" if a.copy else "new"
+        )
     except FileExistsError as error:
-        raise SystemExit(f"{error}: --replace to take its place (it is put aside), --copy to import next to it") from None
+        raise SystemExit(
+            f"{error}: --replace to take its place (it is put aside), --copy to import next to it"
+        ) from None
     except (LookupError, ValueError, RuntimeError) as error:
         raise SystemExit(str(error)) from None
     _report(done)
@@ -595,6 +781,7 @@ def cmd_stats(a):
     from .export import match_document, write
     from .pitch import Calibration
     from .stats import DEFINITIONS, compute, draw_heatmaps
+
     try:
         calibration = Calibration.load(Path(a.calib))
     except ValueError as error:
@@ -603,59 +790,97 @@ def cmd_stats(a):
     from .identify import read as read_players
     from .stats import compute_players
     from .teams import main_team, read
+
     config = None
     if a.match:
         from .config import load
+
         config = load(Path(a.match))
     game = game_of(config, calibration.goal_width_m)
-    definitions = game.stat_definitions(DEFINITIONS)   # "in goal" is that of the game played
+    definitions = game.stat_definitions(DEFINITIONS)  # "in goal" is that of the game played
     tracks = Path(a.tracks)
     sources = [{"camera": calibration.camera, "file": tracks.name, "offset_s": 0.0}]
-    found = read_players(tracks.with_name("players.json"))   # written by `football identify`, if run
-    fused = tracks.open(encoding="utf-8").readline().startswith("time,player")   # positions.csv from `fuse`
-    stats, counts = ({}, {}) if fused else compute(tracks, calibration, min_seen_s=a.min_seen,
-                                                   definitions=definitions)
+    found = read_players(tracks.with_name("players.json"))  # written by `football identify`, if run
+    fused = tracks.open(encoding="utf-8").readline().startswith("time,player")  # positions.csv from `fuse`
+    stats, counts = ({}, {}) if fused else compute(tracks, calibration, min_seen_s=a.min_seen, definitions=definitions)
     identified = None
     if fused:
         from .fuse import read_positions
         from .stats import track_stats
+
         offsets = (found or {}).get("offsets_s", {})
-        sources = [{"camera": c, "file": f"{c}/tracks.csv", "offset_s": float(offsets.get(c) or 0.0)}
-                   for c in (found or {}).get("cameras", [])]
-        worn = {p["id"]: p.get("number") for p in (found or {}).get("players", [])}   # the shirt numbers read
-        identified = [{"id": pid, "name": p["name"], "number": worn.get(pid), "team": p["team"], "track_ids": [],
-                       "stats": track_stats(p["rows"][:, 0], p["rows"][:, 1:3], calibration.length_m,
-                                            calibration.width_m, definitions)}
-                      for pid, p in sorted(read_positions(tracks).items(), key=lambda kv: (kv[1]["team"] or "~",
-                                                                                          kv[0]))]
+        sources = [
+            {"camera": c, "file": f"{c}/tracks.csv", "offset_s": float(offsets.get(c) or 0.0)}
+            for c in (found or {}).get("cameras", [])
+        ]
+        worn = {p["id"]: p.get("number") for p in (found or {}).get("players", [])}  # the shirt numbers read
+        identified = [
+            {
+                "id": pid,
+                "name": p["name"],
+                "number": worn.get(pid),
+                "team": p["team"],
+                "track_ids": [],
+                "stats": track_stats(
+                    p["rows"][:, 0], p["rows"][:, 1:3], calibration.length_m, calibration.width_m, definitions
+                ),
+            }
+            for pid, p in sorted(read_positions(tracks).items(), key=lambda kv: (kv[1]["team"] or "~", kv[0]))
+        ]
     elif found:
         per_player = compute_players(tracks, calibration, found["players"], definitions)
-        identified = [{"id": p["id"], "name": p.get("name"), "number": p.get("number"), "team": p.get("team"),
-                       "track_ids": sorted({tid for tid, *_ in p["pieces"]}), "stats": per_player[p["id"]]}
-                      for p in found["players"] if p["id"] in per_player]
-    pieces = read(tracks.with_name("teams.csv"))   # written by `football teams`, if run
+        identified = [
+            {
+                "id": p["id"],
+                "name": p.get("name"),
+                "number": p.get("number"),
+                "team": p.get("team"),
+                "track_ids": sorted({tid for tid, *_ in p["pieces"]}),
+                "stats": per_player[p["id"]],
+            }
+            for p in found["players"]
+            if p["id"] in per_player
+        ]
+    pieces = read(tracks.with_name("teams.csv"))  # written by `football teams`, if run
     teams = {tid: main_team(pieces[tid]) for tid in stats if tid in pieces}
-    actions_path = tracks.with_name("events.json")   # written by `football events`, if run (after fuse)
+    actions_path = tracks.with_name("events.json")  # written by `football events`, if run (after fuse)
     actions = json.loads(actions_path.read_text(encoding="utf-8")) if fused and actions_path.exists() else None
     team_names, match_date = None, None
     if config:
-        team_names, match_date = {t.id: t.name for t in config.teams}, config.date   # the day it was played
-    document = match_document(stats, calibration.length_m, calibration.width_m, sources, definitions=definitions,
-                              goal_width_m=calibration.goal_width_m, size_estimated=bool(calibration.estimate),
-                              teams=teams, identified=identified, actions=actions, team_names=team_names,
-                              match_date=match_date, game=game.public())
+        team_names, match_date = {t.id: t.name for t in config.teams}, config.date  # the day it was played
+    document = match_document(
+        stats,
+        calibration.length_m,
+        calibration.width_m,
+        sources,
+        definitions=definitions,
+        goal_width_m=calibration.goal_width_m,
+        size_estimated=bool(calibration.estimate),
+        teams=teams,
+        identified=identified,
+        actions=actions,
+        team_names=team_names,
+        match_date=match_date,
+        game=game.public(),
+    )
     output = write(document, Path(a.output))
     if actions:
-        print(f"actions from {actions_path.name}: " + ", ".join(
-            f"{t['id']} {t['goals']} goal(s), {t['passes_completed']}/{t['passes']} passes, {t['shots']} shots"
-            for t in document["teams"]))
+        print(
+            f"actions from {actions_path.name}: "
+            + ", ".join(
+                f"{t['id']} {t['goals']} goal(s), {t['passes_completed']}/{t['passes']} passes, {t['shots']} shots"
+                for t in document["teams"]
+            )
+        )
     if fused:
         print(f"{output}: {len(identified)} players, all cameras fused ({', '.join(s['camera'] for s in sources)})")
     elif identified is not None:
         print(f"{output}: {len(identified)} players found by identify (players.json)")
     else:
-        print(f"{output}: {counts['kept']} tracks kept, {counts['off_pitch']} off the pitch (neighbouring pitches, "
-              f"benches), {counts['short']} too short (run `football identify` to get players instead of tracks)")
+        print(
+            f"{output}: {counts['kept']} tracks kept, {counts['off_pitch']} off the pitch (neighbouring pitches, "
+            f"benches), {counts['short']} too short (run `football identify` to get players instead of tracks)"
+        )
     image = draw_heatmaps(document["players"], calibration.length_m, calibration.width_m)
     if image is not None:
         cv2.imwrite(str(output.with_name("heatmaps.png")), image)
@@ -664,17 +889,22 @@ def cmd_stats(a):
     for p in document["players"]:
         s = p["stats"]
         who = p["name"] or (p["id"] if identified is not None else f"{p['id']} (track {p['track_ids'][0]})")
-        print(f"  {who:<14} {p['team'] or '-':>3}  {s['distance_m']:>6.0f} m"
-              f"  {s['top_speed_kmh']:>5.1f} km/h  {s['sprints']:>7}  {s['high_intensity_distance_m']:>6.0f} m"
-              f"  {s['time_in_goal_s']:>5.0f} s  {s['time_seen_s']:>4.0f} s")
+        print(
+            f"  {who:<14} {p['team'] or '-':>3}  {s['distance_m']:>6.0f} m"
+            f"  {s['top_speed_kmh']:>5.1f} km/h  {s['sprints']:>7}  {s['high_intensity_distance_m']:>6.0f} m"
+            f"  {s['time_in_goal_s']:>5.0f} s  {s['time_seen_s']:>4.0f} s"
+        )
     if calibration.estimate:
-        print(f"(pitch size estimated by calibrate: {calibration.length_m:.1f} x {calibration.width_m:.1f} m; "
-              "distances are as good as that estimate)")
+        print(
+            f"(pitch size estimated by calibrate: {calibration.length_m:.1f} x {calibration.width_m:.1f} m; "
+            "distances are as good as that estimate)"
+        )
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="football", description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        prog="football", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = parser.add_subparsers(dest="step", required=True)
 
     p = sub.add_parser("doctor", help="what this PC can do: ffmpeg, PyTorch, GPU, chosen detection profile")
@@ -689,21 +919,33 @@ def main(argv=None):
     p.add_argument("videos", nargs="+")
     p.set_defaults(run=cmd_check)
 
-    p = sub.add_parser("prepare", help="lighter working copy: H.264, fixed frame rate, 1080p max; the chapters "
-                                       "of an action camera joined into one file")
-    p.add_argument("video", nargs="+", help="a video, or the pieces of one recording in order (a folder = the "
-                                            "videos in it, sorted by name): joined into one file")
+    p = sub.add_parser(
+        "prepare",
+        help="lighter working copy: H.264, fixed frame rate, 1080p max; the chapters "
+        "of an action camera joined into one file",
+    )
+    p.add_argument(
+        "video",
+        nargs="+",
+        help="a video, or the pieces of one recording in order (a folder = the "
+        "videos in it, sorted by name): joined into one file",
+    )
     p.add_argument("-o", "--output", required=True)
     p.add_argument("--height", type=int, default=1080, help="max height in pixels (0 = keep)")
     p.add_argument("--fps", type=float, help="fixed frame rate (default: keep)")
     p.add_argument("--crf", type=int, default=20, help="quality: lower = better and heavier (18-23)")
-    p.add_argument("--size-gb", type=float, help="weight to aim at instead of a quality, in GB (e.g. 2): slower "
-                                                 "encoding, the best picture that weight allows")
+    p.add_argument(
+        "--size-gb",
+        type=float,
+        help="weight to aim at instead of a quality, in GB (e.g. 2): slower "
+        "encoding, the best picture that weight allows",
+    )
     p.add_argument("--start", type=float, help="seconds")
     p.add_argument("--duration", type=float, help="seconds")
     p.add_argument("--no-audio", action="store_true", help="drop the sound (only once the cameras are synced)")
-    p.add_argument("--gpu", action="store_true", help="encode on the graphics card when it has an encoder "
-                                                      "that works (much faster)")
+    p.add_argument(
+        "--gpu", action="store_true", help="encode on the graphics card when it has an encoder that works (much faster)"
+    )
     p.set_defaults(run=cmd_prepare)
 
     p = sub.add_parser("cut", help="extract a clip (e.g. 5 minutes) from a long video, without re-encoding")
@@ -716,13 +958,23 @@ def main(argv=None):
     p = sub.add_parser("sync", help="time offset between cameras, from their sound or the clock shown on them")
     p.add_argument("video_a", nargs="?")
     p.add_argument("video_b", nargs="?")
-    p.add_argument("--clock", action="store_true", help="use the clock shown on the videos (complex cameras, "
-                                                         "no sound) instead of the sound")
-    p.add_argument("--match", help="every camera of this match file against the first one (with the sound when "
-                                   "they have some, else with the clock)")
-    p.add_argument("--window", type=float, help="with the sound: only the first seconds, this many (a clap at the "
-                                                "start); default: the whole recordings, wherever each camera was "
-                                                "started. With --clock: seconds of clock compared (default 120)")
+    p.add_argument(
+        "--clock",
+        action="store_true",
+        help="use the clock shown on the videos (complex cameras, no sound) instead of the sound",
+    )
+    p.add_argument(
+        "--match",
+        help="every camera of this match file against the first one (with the sound when "
+        "they have some, else with the clock)",
+    )
+    p.add_argument(
+        "--window",
+        type=float,
+        help="with the sound: only the first seconds, this many (a clap at the "
+        "start); default: the whole recordings, wherever each camera was "
+        "started. With --clock: seconds of clock compared (default 120)",
+    )
     p.set_defaults(run=cmd_sync)
 
     p = sub.add_parser("calibrate", help="click pitch marks on the video: pixels -> metres, lens corrected")
@@ -735,16 +987,23 @@ def main(argv=None):
     p.add_argument("--at", type=float, default=5.0, help="second of the video to show (first time only)")
     p.add_argument("--points", help="clicks file (default: <calibration>.points.yaml)")
     p.add_argument("--no-window", action="store_true", help="no window: fit from the clicks file as it is")
-    p.add_argument("-o", "--output", help="calibration file (default: from the match file, else "
-                                          "data/calib/<camera>.json)")
+    p.add_argument(
+        "-o", "--output", help="calibration file (default: from the match file, else data/calib/<camera>.json)"
+    )
     p.set_defaults(run=cmd_calibrate)
 
     from .track import KEEP_CONF, LOST_S
+
     p = sub.add_parser("detect", help="detect players and ball (GPU, or CPU for short tests), then track them")
-    p.add_argument("video", nargs="+", help="the video, or the pieces of one recording in order (a folder = the "
-                                            "videos in it): the camera's own files while they are there")
-    p.add_argument("-o", "--output", required=True,
-                                            help="tracks.csv (every box is also kept next to it in detections.csv)")
+    p.add_argument(
+        "video",
+        nargs="+",
+        help="the video, or the pieces of one recording in order (a folder = the "
+        "videos in it): the camera's own files while they are there",
+    )
+    p.add_argument(
+        "-o", "--output", required=True, help="tracks.csv (every box is also kept next to it in detections.csv)"
+    )
     p.add_argument("--preview", help="also write an annotated video")
     p.add_argument("--profile", default="auto", help="auto (default), cpu, gpu-small or gpu: see football doctor")
     p.add_argument("--model", help="weights (default: from the profile)")
@@ -752,22 +1011,27 @@ def main(argv=None):
     p.add_argument("--stride", type=int, help="analyse 1 frame out of N (default: from the profile)")
     p.add_argument("--device", help="cpu or 0 (default: from the profile)")
     p.add_argument("--conf", type=float, default=KEEP_CONF, help="score needed to start a track or be kept alone")
-    p.add_argument("--lost", type=float, default=LOST_S, help="seconds a hidden player's track waits (default: "
-                                                              f"{LOST_S:g})")
+    p.add_argument(
+        "--lost", type=float, default=LOST_S, help=f"seconds a hidden player's track waits (default: {LOST_S:g})"
+    )
     p.set_defaults(run=cmd_detect)
 
     p = sub.add_parser("track", help="redo the tracking from detections.csv, in seconds, without a GPU")
     p.add_argument("detections", help="detections.csv written by detect")
     p.add_argument("-o", "--output", required=True, help="tracks.csv")
     p.add_argument("--conf", type=float, default=KEEP_CONF, help="score needed to start a track or be kept alone")
-    p.add_argument("--lost", type=float, default=LOST_S, help=f"seconds a hidden player's track waits "
-                                                              f"(default: {LOST_S:g})")
+    p.add_argument(
+        "--lost", type=float, default=LOST_S, help=f"seconds a hidden player's track waits (default: {LOST_S:g})"
+    )
     p.add_argument("--preview", help="also write an annotated video (needs --video)")
     p.add_argument("--video", help="the video detect read, for --preview")
     p.set_defaults(run=cmd_track)
 
-    p = sub.add_parser("drift", help="has the camera moved since it was calibrated? (a ball in its net): measured "
-                                     "all along the video, then every position is corrected")
+    p = sub.add_parser(
+        "drift",
+        help="has the camera moved since it was calibrated? (a ball in its net): measured "
+        "all along the video, then every position is corrected",
+    )
     p.add_argument("tracks", help="tracks.csv of that camera (drift.json is written next to it)")
     p.add_argument("--match", required=True, help="match.yaml: the camera's video and calibration")
     p.add_argument("--camera", required=True, help="camera id, as in the match file")
@@ -787,8 +1051,11 @@ def main(argv=None):
     p.add_argument("--camera", required=True, help="camera id, as in the match file")
     p.set_defaults(run=cmd_identify)
 
-    p = sub.add_parser("numbers-train", help="teach the reader of shirt numbers, on drawn shirts (a few minutes on "
-                                             "a graphics card; `identify` then reads the numbers)")
+    p = sub.add_parser(
+        "numbers-train",
+        help="teach the reader of shirt numbers, on drawn shirts (a few minutes on "
+        "a graphics card; `identify` then reads the numbers)",
+    )
     p.add_argument("--output", help="where to write the weights (default: shirt-numbers.pt in the models folder)")
     p.add_argument("--thousands", type=int, default=600, help="thousands of drawn shirts to learn from (default 600)")
     p.add_argument("--workers", type=int, default=6, help="processes drawing the shirts (default 6)")
@@ -803,25 +1070,40 @@ def main(argv=None):
     p.set_defaults(run=cmd_name)
 
     p = sub.add_parser("fuse", help="all the cameras together: one position per player, positions.csv")
-    p.add_argument("folder", help="the run folder: one sub-folder per camera of the match file (tracks.csv, "
-                               "players.json); positions.csv and players.json are written in it")
+    p.add_argument(
+        "folder",
+        help="the run folder: one sub-folder per camera of the match file (tracks.csv, "
+        "players.json); positions.csv and players.json are written in it",
+    )
     p.add_argument("--match", required=True, help="match.yaml: the cameras, their time offsets and calibrations")
-    p.add_argument("--preview", action="store_true",
-                   help="also write each camera's video with the players of the match on the boxes (fused.mp4)")
+    p.add_argument(
+        "--preview",
+        action="store_true",
+        help="also write each camera's video with the players of the match on the boxes (fused.mp4)",
+    )
     p.set_defaults(run=cmd_fuse)
 
-    p = sub.add_parser("scoreboard", help="the score shown on the video (banner of a five-a-side complex): when it "
-                                          "changes, without reading it; `events` counts a goal at each change")
+    p = sub.add_parser(
+        "scoreboard",
+        help="the score shown on the video (banner of a five-a-side complex): when it "
+        "changes, without reading it; `events` counts a goal at each change",
+    )
     p.add_argument("video", nargs="?", help="a camera's video (the banner is the same on every camera of the complex)")
-    p.add_argument("-o", "--output", help="scoreboard.json to write (default: next to the video); put it in the "
-                                          "run folder for `events`")
+    p.add_argument(
+        "-o",
+        "--output",
+        help="scoreboard.json to write (default: next to the video); put it in the run folder for `events`",
+    )
     p.add_argument("--camera", help="the camera id of that video in the match file (its time offset is used)")
     p.add_argument("--match", help="match.yaml: tries its cameras in turn (not every camera shows the score)")
     p.set_defaults(run=cmd_scoreboard)
 
     p = sub.add_parser("events", help="the actions from positions.csv: passes, shots, goals, interceptions, saves")
-    p.add_argument("folder", help="the run folder (positions.csv and players.json written by fuse); events.json "
-                               "is written in it, then `stats` puts it in match.json")
+    p.add_argument(
+        "folder",
+        help="the run folder (positions.csv and players.json written by fuse); events.json "
+        "is written in it, then `stats` puts it in match.json",
+    )
     p.add_argument("--match", required=True, help="match.yaml: calibration (pitch, goals), known score")
     p.set_defaults(run=cmd_events)
 
@@ -833,20 +1115,32 @@ def main(argv=None):
     p.add_argument("--duration", type=float, help="seconds to write (default: to the end)")
     p.add_argument("--size", type=float, default=0.32, help="width of the top view, share of the video width")
     p.add_argument("-o", "--output", help="video file (default: <folder>/<camera>/minimap.mp4)")
-    p.add_argument("--lang", choices=["en", "fr"],
-                   help="language of the texts drawn on the video (default: NITOMATCH_LANG, else English)")
+    p.add_argument(
+        "--lang",
+        choices=["en", "fr"],
+        help="language of the texts drawn on the video (default: NITOMATCH_LANG, else English)",
+    )
     p.set_defaults(run=cmd_minimap)
 
     def data_options(p):
         p.add_argument("--data", help="the football data folder (default: NitoMatch's data/football)")
-        p.add_argument("--videos", action="append", default=[], metavar="FOLDER",
-                       help="a folder of videos of this computer (besides those of NITOMATCH_VIDEOS); can be repeated")
+        p.add_argument(
+            "--videos",
+            action="append",
+            default=[],
+            metavar="FOLDER",
+            help="a folder of videos of this computer (besides those of NITOMATCH_VIDEOS); can be repeated",
+        )
 
     p = sub.add_parser("export", help="a match as one file for another computer (never its videos)")
     p.add_argument("match", help="the match, as in its address in the app")
-    p.add_argument("--kind", choices=["setup", "results", "analysis"], default="setup",
-                   help="setup: what is prepared before the analysis; results: what it found; analysis: everything "
-                        "it wrote, to keep working on it")
+    p.add_argument(
+        "--kind",
+        choices=["setup", "results", "analysis"],
+        default="setup",
+        help="setup: what is prepared before the analysis; results: what it found; analysis: everything "
+        "it wrote, to keep working on it",
+    )
     p.add_argument("-o", "--output", help="the file to write (default: in the data folder's exports/)")
     data_options(p)
     p.set_defaults(run=cmd_export)

@@ -17,7 +17,14 @@ defineEmits<{ pick: [id: string] }>()
       <RouterLink v-if="x.to" :to="x.to" role="tab" :aria-selected="x.id === active" :class="{ on: x.id === active }">
         {{ x.label }}<span v-if="x.count" class="count">{{ x.count }}</span>
       </RouterLink>
-      <button v-else type="button" role="tab" :aria-selected="x.id === active" :class="{ on: x.id === active }" @click="$emit('pick', x.id)">
+      <button
+        v-else
+        type="button"
+        role="tab"
+        :aria-selected="x.id === active"
+        :class="{ on: x.id === active }"
+        @click="$emit('pick', x.id)"
+      >
         {{ x.label }}<span v-if="x.count" class="count">{{ x.count }}</span>
       </button>
     </template>

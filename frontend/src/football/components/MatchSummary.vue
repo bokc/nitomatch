@@ -77,16 +77,29 @@ const pct = (v: number | null) => Math.round((v ?? 0) * 100)
         <text x="36" y="35" font-size="15" font-weight="600">{{ two[0].name }}</text>
         <circle :cx="W - 22" cy="30" r="6" :fill="c.series[1]" />
         <text :x="W - 36" y="35" font-size="15" font-weight="600" text-anchor="end">{{ two[1].name }}</text>
-        <text :x="mid" y="42" font-size="34" font-weight="700" text-anchor="middle">{{ show(two[0].goals) }} – {{ show(two[1].goals) }}</text>
+        <text :x="mid" y="42" font-size="34" font-weight="700" text-anchor="middle">
+          {{ show(two[0].goals) }} – {{ show(two[1].goals) }}
+        </text>
       </g>
       <!-- possession -->
       <g
         v-if="possession[0] != null"
-        @mousemove="hover($event, `${t('football.summary.possession')}: ${pct(possession[0])} % – ${pct(possession[1])} %`)"
+        @mousemove="
+          hover($event, `${t('football.summary.possession')}: ${pct(possession[0])} % – ${pct(possession[1])} %`)
+        "
         @mouseleave="tip = null"
       >
-        <text :x="mid" y="70" font-size="12" text-anchor="middle" :fill="c.ink2">{{ t('football.summary.possession') }}</text>
-        <rect x="16" y="78" :width="Math.max(0, (W - 32) * (possession[0] ?? 0) - 1)" height="14" rx="4" :fill="c.series[0]" />
+        <text :x="mid" y="70" font-size="12" text-anchor="middle" :fill="c.ink2">
+          {{ t('football.summary.possession') }}
+        </text>
+        <rect
+          x="16"
+          y="78"
+          :width="Math.max(0, (W - 32) * (possession[0] ?? 0) - 1)"
+          height="14"
+          rx="4"
+          :fill="c.series[0]"
+        />
         <rect
           :x="16 + (W - 32) * (possession[0] ?? 0) + 1"
           y="78"
@@ -96,7 +109,9 @@ const pct = (v: number | null) => Math.round((v ?? 0) * 100)
           :fill="c.series[1]"
         />
         <text x="16" y="70" font-size="13" font-weight="600" :fill="c.ink">{{ pct(possession[0]) }} %</text>
-        <text :x="W - 16" y="70" font-size="13" font-weight="600" text-anchor="end" :fill="c.ink">{{ pct(possession[1]) }} %</text>
+        <text :x="W - 16" y="70" font-size="13" font-weight="600" text-anchor="end" :fill="c.ink">
+          {{ pct(possession[1]) }} %
+        </text>
       </g>
       <!-- team against team -->
       <g
@@ -106,12 +121,30 @@ const pct = (v: number | null) => Math.round((v ?? 0) * 100)
         @mouseleave="tip = null"
       >
         <rect x="0" :y="TOP + i * ROW - 14" :width="W" :height="ROW" fill="transparent" />
-        <text x="16" :y="TOP + i * ROW + 4" font-size="15" font-weight="600" :fill="c.ink">{{ show(r.a, r.unit) }}</text>
+        <text x="16" :y="TOP + i * ROW + 4" font-size="15" font-weight="600" :fill="c.ink">
+          {{ show(r.a, r.unit) }}
+        </text>
         <text :x="mid" :y="TOP + i * ROW + 4" font-size="13" text-anchor="middle" :fill="c.ink2">{{ label(r) }}</text>
-        <text :x="W - 16" :y="TOP + i * ROW + 4" font-size="15" font-weight="600" text-anchor="end" :fill="c.ink">{{ show(r.b, r.unit) }}</text>
+        <text :x="W - 16" :y="TOP + i * ROW + 4" font-size="15" font-weight="600" text-anchor="end" :fill="c.ink">
+          {{ show(r.b, r.unit) }}
+        </text>
         <rect :x="16" :y="TOP + i * ROW + 12" :width="W - 32" height="6" rx="3" :fill="c.grid" />
-        <rect :x="mid - 1 - half * share(r.a, r.b)" :y="TOP + i * ROW + 12" :width="half * share(r.a, r.b)" height="6" rx="3" :fill="c.series[0]" />
-        <rect :x="mid + 1" :y="TOP + i * ROW + 12" :width="half * share(r.b, r.a)" height="6" rx="3" :fill="c.series[1]" />
+        <rect
+          :x="mid - 1 - half * share(r.a, r.b)"
+          :y="TOP + i * ROW + 12"
+          :width="half * share(r.a, r.b)"
+          height="6"
+          rx="3"
+          :fill="c.series[0]"
+        />
+        <rect
+          :x="mid + 1"
+          :y="TOP + i * ROW + 12"
+          :width="half * share(r.b, r.a)"
+          height="6"
+          rx="3"
+          :fill="c.series[1]"
+        />
       </g>
     </svg>
     <div v-if="tip" class="tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">{{ tip.text }}</div>

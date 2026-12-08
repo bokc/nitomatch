@@ -41,7 +41,11 @@ const { t } = useI18n()
 
 let uid = 0
 const fromInfo = (info: MatchInfo): { game: GameForm; teams: TeamForm[]; players: PlayerForm[] } => ({
-  game: { players_per_side: info.game.players_per_side ?? '', referee: info.game.referee, referee_colour: info.game.referee_colour || '' },
+  game: {
+    players_per_side: info.game.players_per_side ?? '',
+    referee: info.game.referee,
+    referee_colour: info.game.referee_colour || '',
+  },
   teams: info.teams.map((x) => ({
     id: x.id,
     name: x.name,
@@ -92,8 +96,12 @@ function touch() {
   saved.value = false
 }
 function add(team: string) {
-  for (const name of typing[team].split(/[,\n]/).map((n) => n.trim()).filter(Boolean)) {
-    if (!names.value.includes(name)) form.players.push({ key: uid++, name, was: '', team, number: '', goalkeeper: false, note: '' })
+  for (const name of typing[team]
+    .split(/[,\n]/)
+    .map((n) => n.trim())
+    .filter(Boolean)) {
+    if (!names.value.includes(name))
+      form.players.push({ key: uid++, name, was: '', team, number: '', goalkeeper: false, note: '' })
   }
   typing[team] = ''
   touch()
@@ -124,7 +132,14 @@ async function save() {
       teams: form.teams.map((x) => ({ ...x, size: x.size === '' ? null : Number(x.size) })),
       players: form.players
         .filter((p) => p.name.trim())
-        .map((p) => ({ name: p.name.trim(), was: p.was, team: p.team, number: p.number === '' ? null : Number(p.number), goalkeeper: p.goalkeeper, note: p.note })),
+        .map((p) => ({
+          name: p.name.trim(),
+          was: p.was,
+          team: p.team,
+          number: p.number === '' ? null : Number(p.number),
+          goalkeeper: p.goalkeeper,
+          note: p.note,
+        })),
     })
     Object.assign(form, fromInfo(info))
     saved.value = true
@@ -148,12 +163,15 @@ async function save() {
     </header>
     <div v-if="!open" class="row summary">
       <span class="badge">
-        {{ t('football.game.aSide', { n: perSide || info.game.players }) }} · {{ referee ? t('football.game.withReferee') : t('football.game.noReferee') }}
+        {{ t('football.game.aSide', { n: perSide || info.game.players }) }} ·
+        {{ referee ? t('football.game.withReferee') : t('football.game.noReferee') }}
       </span>
       <span v-for="x in form.teams" :key="x.id" class="badge">
         <span class="dot" :style="{ background: swatch(x.colour) || 'var(--dim)' }"></span>
         {{ x.name }}: {{ t('football.nPlayers', count(x)) }}
-        <template v-if="listed(x.id).length < count(x)"> ({{ t('football.composition.named', listed(x.id).length) }})</template>
+        <template v-if="listed(x.id).length < count(x)">
+          ({{ t('football.composition.named', listed(x.id).length) }})</template
+        >
       </span>
     </div>
     <fieldset v-if="open" class="team game">
@@ -161,7 +179,15 @@ async function save() {
       <div class="row">
         <label class="field per-side">
           {{ t('football.game.players') }}
-          <input v-model="form.game.players_per_side" type="number" :min="info.game.min" :max="info.game.max" inputmode="numeric" :placeholder="String(info.game.players)" @input="touch" />
+          <input
+            v-model="form.game.players_per_side"
+            type="number"
+            :min="info.game.min"
+            :max="info.game.max"
+            inputmode="numeric"
+            :placeholder="String(info.game.players)"
+            @input="touch"
+          />
         </label>
         <label class="field grow">
           {{ t('football.game.referee') }}
@@ -174,13 +200,20 @@ async function save() {
           {{ t('football.game.refereeColour') }}
           <select v-model="form.game.referee_colour" @change="touch">
             <option value="">{{ t('football.game.refereeColourUnknown') }}</option>
-            <option v-if="form.game.referee_colour && !isKnownColour(form.game.referee_colour)" :value="form.game.referee_colour">{{ form.game.referee_colour }}</option>
+            <option
+              v-if="form.game.referee_colour && !isKnownColour(form.game.referee_colour)"
+              :value="form.game.referee_colour"
+            >
+              {{ form.game.referee_colour }}
+            </option>
             <option v-for="[v] in COLOURS" :key="v" :value="v">{{ t(`football.colour.${colourKey(v)}`) }}</option>
           </select>
         </label>
       </div>
       <small class="muted">{{ t('football.game.playersHelp', { min: info.game.min, max: info.game.max }) }}</small>
-      <small v-if="referee" class="muted">{{ form.game.referee_colour ? t('football.game.refereeHelp') : t('football.game.refereeNoColourHelp') }}</small>
+      <small v-if="referee" class="muted">{{
+        form.game.referee_colour ? t('football.game.refereeHelp') : t('football.game.refereeNoColourHelp')
+      }}</small>
     </fieldset>
     <div v-if="open" class="cards">
       <fieldset v-for="x in form.teams" :key="x.id" class="team">
@@ -208,7 +241,9 @@ async function save() {
             </button>
           </div>
           <small class="muted">
-            <template v-if="x.colour === ''">{{ t('football.composition.mixedHelp') }} </template>{{ t('football.composition.colourHelp') }}
+            <template v-if="x.colour === ''">{{ t('football.composition.mixedHelp') }} </template>{{
+              t('football.composition.colourHelp')
+            }}
           </small>
         </div>
         <div class="row">
@@ -220,23 +255,67 @@ async function save() {
           </label>
           <label class="field size">
             {{ t('football.composition.size') }}
-            <input v-model="x.size" type="number" min="1" max="30" inputmode="numeric" :placeholder="String(squad(x, ''))" @input="touch" />
+            <input
+              v-model="x.size"
+              type="number"
+              min="1"
+              max="30"
+              inputmode="numeric"
+              :placeholder="String(squad(x, ''))"
+              @input="touch"
+            />
           </label>
         </div>
         <small class="muted">{{ t('football.composition.sizeHelp') }}</small>
         <div class="stack tight">
-          <small class="label">{{ t('football.composition.playersOf', { n: listed(x.id).length, total: count(x) }) }}</small>
+          <small class="label">{{
+            t('football.composition.playersOf', { n: listed(x.id).length, total: count(x) })
+          }}</small>
           <div v-for="p in listed(x.id)" :key="p.key" class="row player">
-            <input v-model="p.name" type="text" class="name" :aria-label="t('football.composition.firstName')" @input="touch" />
-            <input v-model="p.number" class="number" type="number" min="0" :placeholder="t('football.composition.numberShort')" inputmode="numeric" :aria-label="t('football.composition.number')" @input="touch" />
+            <input
+              v-model="p.name"
+              type="text"
+              class="name"
+              :aria-label="t('football.composition.firstName')"
+              @input="touch"
+            />
+            <input
+              v-model="p.number"
+              class="number"
+              type="number"
+              min="0"
+              :placeholder="t('football.composition.numberShort')"
+              inputmode="numeric"
+              :aria-label="t('football.composition.number')"
+              @input="touch"
+            />
             <label v-if="x.goalkeeper === 'fixed'" class="keeper">
               <input v-model="p.goalkeeper" type="checkbox" @change="touch" /> {{ t('football.composition.keeper') }}
             </label>
-            <button class="btn ghost sm" :title="t('football.composition.swap')" :aria-label="t('football.composition.swap')" @click="move(p)">⇄</button>
-            <button class="btn ghost sm" :aria-label="t('football.composition.remove', { name: p.name })" @click="remove(p)">✕</button>
+            <button
+              class="btn ghost sm"
+              :title="t('football.composition.swap')"
+              :aria-label="t('football.composition.swap')"
+              @click="move(p)"
+            >
+              ⇄
+            </button>
+            <button
+              class="btn ghost sm"
+              :aria-label="t('football.composition.remove', { name: p.name })"
+              @click="remove(p)"
+            >
+              ✕
+            </button>
           </div>
           <div class="row">
-            <input v-model="typing[x.id]" type="text" class="grow" :placeholder="t('football.composition.addHelp')" @keyup.enter="add(x.id)" />
+            <input
+              v-model="typing[x.id]"
+              type="text"
+              class="grow"
+              :placeholder="t('football.composition.addHelp')"
+              @keyup.enter="add(x.id)"
+            />
             <button class="btn sm" :disabled="!typing[x.id].trim()" @click="add(x.id)">{{ t('football.add') }}</button>
           </div>
         </div>

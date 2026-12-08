@@ -1,4 +1,5 @@
 """HTTP API (FastAPI). Run with:  uvicorn nitobad.api:app --port 8000"""
+
 from __future__ import annotations
 
 import hashlib
@@ -50,10 +51,14 @@ SERVICE_TOKEN = service.token()
 @app.middleware("http")
 async def service_only(request: Request, call_next):
     path = request.url.path
-    if path.startswith("/api/") and path != "/api/health" and not service.allowed(
-            request.headers.get("authorization"), SERVICE_TOKEN):
+    if (
+        path.startswith("/api/")
+        and path != "/api/health"
+        and not service.allowed(request.headers.get("authorization"), SERVICE_TOKEN)
+    ):
         return JSONResponse({"detail": "service token required"}, status_code=401)
     return await call_next(request)
+
 
 # ---------------------------------------------------------------- other sports
 # Football has its own engine and its own routes (/api/football/...). Its videos are used
@@ -86,6 +91,7 @@ Corner = Literal["TL", "TR", "BL", "BR"]
 
 class HudSettings(BaseModel):
     """Mirror of hud.HudOptions (same names and defaults)."""
+
     lang: Literal["fr", "en"] = "fr"
     # style
     theme: Literal["esport", "broadcast", "minimal"] = "esport"
@@ -146,7 +152,7 @@ class HudPreviewRequest(BaseModel):
     team_names: list[str] = Field(default_factory=lambda: ["", ""], max_length=2)
     player_names: list[str] = Field(default_factory=list, max_length=4)
     scene: Literal["rally", "point"] = "rally"
-    player_boxes: list[Box] = Field(default_factory=list, max_length=4)   # as in StartRequest
+    player_boxes: list[Box] = Field(default_factory=list, max_length=4)  # as in StartRequest
 
 
 class HudTemplate(BaseModel):
@@ -154,12 +160,28 @@ class HudTemplate(BaseModel):
     hud: HudSettings
 
 
-ShotName = Literal["serve_short", "serve_long", "smash", "half_smash", "net_kill", "clear", "drop", "slice",
-                   "reverse_slice", "drive", "push", "block", "lift", "net_shot", "net_spin"]   # events.SHOT_NAMES
+ShotName = Literal[
+    "serve_short",
+    "serve_long",
+    "smash",
+    "half_smash",
+    "net_kill",
+    "clear",
+    "drop",
+    "slice",
+    "reverse_slice",
+    "drive",
+    "push",
+    "block",
+    "lift",
+    "net_shot",
+    "net_spin",
+]  # events.SHOT_NAMES
 
 
 class HitOverride(BaseModel):
     """What the owner says of a shot: its name, who played it (a field left out stays as found)."""
+
     shot: ShotName | None = None
     pid: int | None = Field(default=None, ge=0, le=3)
 
@@ -189,6 +211,7 @@ class StartRequest(BaseModel):
 class CorrectRequest(BaseModel):
     """What the owner corrects once the analysis is done (jobs.CORRECTABLE). A field left out stays as it is;
     a field sent replaces the one of the result, whole."""
+
     rally_overrides: dict[str, Literal[-1, 0, 1]] | None = None
     hit_overrides: dict[str, HitOverride] | None = None
     team_names: list[str] | None = Field(default=None, max_length=2)
@@ -327,8 +350,9 @@ def court_camera(job_id: str, req: CameraRequest) -> dict:
     given), camera position and the projected net, to check the calibration."""
     job = _job(job_id)
     meta = job.get("meta") or {}
-    cam = calibrate_camera(store.video_path(job_id), req.corners, int(meta["width"]), int(meta["height"]),
-                           req.focal, store.dir(job_id))
+    cam = calibrate_camera(
+        store.video_path(job_id), req.corners, int(meta["width"]), int(meta["height"]), req.focal, store.dir(job_id)
+    )
     return cam.to_json()
 
 
@@ -337,8 +361,18 @@ def hud_preview_frame(job_id: str, req: HudPreviewRequest):
     """The real HUD drawn on a frame of the video, with a simulated rally (live preview)."""
     job = _job(job_id)
     fps = float((job.get("meta") or {}).get("fps") or 30.0)
-    img = hud_preview.render(store.video_path(job_id), fps, req.corners, req.mode, req.t, req.team_names,
-                             req.player_names, req.hud.model_dump(), req.scene, req.player_boxes)
+    img = hud_preview.render(
+        store.video_path(job_id),
+        fps,
+        req.corners,
+        req.mode,
+        req.t,
+        req.team_names,
+        req.player_names,
+        req.hud.model_dump(),
+        req.scene,
+        req.player_boxes,
+    )
     ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
     if not ok:
         raise HTTPException(500, "encoding failed")
@@ -534,8 +568,9 @@ def match_file(job_id: str, download: bool = False):
     path = store.dir(job_id) / "stats.json"
     if not path.exists():
         raise HTTPException(404, "no stats yet")
-    document = match_document(json.loads(path.read_text(encoding="utf-8")), job.get("filename"),
-                              job.get("created_at"), app.version)
+    document = match_document(
+        json.loads(path.read_text(encoding="utf-8")), job.get("filename"), job.get("created_at"), app.version
+    )
     headers = {"Content-Disposition": f'attachment; filename="nitomatch-badminton-{job_id}.json"'} if download else None
     return JSONResponse(document, headers=headers)
 
@@ -549,8 +584,12 @@ def job_bundle(job_id: str, kind: Literal["setup", "results", "analysis"] = "set
         path = exchange.export_job(store, job_id, kind, app.version)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
-    return FileResponse(path, filename=f"nitomatch-badminton-{job_id}-{kind}.zip", media_type="application/zip",
-                        background=BackgroundTask(path.unlink, missing_ok=True))
+    return FileResponse(
+        path,
+        filename=f"nitomatch-badminton-{job_id}-{kind}.zip",
+        media_type="application/zip",
+        background=BackgroundTask(path.unlink, missing_ok=True),
+    )
 
 
 @app.put("/api/jobs/{job_id}/import")
@@ -567,7 +606,7 @@ async def job_import(job_id: str, request: Request) -> dict:
         return await run_in_threadpool(exchange.import_into, store, job_id, received)
     except RuntimeError as exc:
         raise HTTPException(409, str(exc))
-    except ValueError as exc:   # not a bundle, another sport, another video
+    except ValueError as exc:  # not a bundle, another sport, another video
         raise HTTPException(400, str(exc))
     finally:
         received.unlink(missing_ok=True)

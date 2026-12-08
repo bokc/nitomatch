@@ -69,7 +69,9 @@ export function playerCard({ player, teamName, teamColour, matchName, matchDate,
     tiles.push(
       keeper ? [t('saves'), `${num(s.saves, 0)}`] : [t('goals'), `${num(s.goals, 0)}`],
       [t('passes'), `${num(s.passes_completed, 0)}/${num(s.passes, 0)}`],
-      keeper ? [t('conceded'), `${num(s.goals_conceded, 0)}`] : [t('shots'), `${num(s.shots, 0)} (${num(s.shots_on_target, 0)})`],
+      keeper
+        ? [t('conceded'), `${num(s.goals_conceded, 0)}`]
+        : [t('shots'), `${num(s.shots, 0)} (${num(s.shots_on_target, 0)})`],
     )
   }
   const tileH = ball ? 140 : 190

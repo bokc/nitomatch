@@ -291,7 +291,10 @@ export interface Positions {
   teams: { id: string; name: string }[]
   colours: Record<string, string>
   cameras: Record<string, { offset_s: number; position: [number, number]; video_url: string }>
-  players: Record<string, { name: string | null; number?: number | null; team: string | null; role: string | null; rows: Row[] }>
+  players: Record<
+    string,
+    { name: string | null; number?: number | null; team: string | null; role: string | null; rows: Row[] }
+  >
   ball: Row[]
   events: MatchEvent[]
 }
@@ -338,7 +341,11 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 /** `detail` is a sentence for what the application refuses, a list for a malformed request. */
 function reason(data: { detail?: unknown }): string {
   if (typeof data.detail === 'string') return data.detail
-  if (Array.isArray(data.detail)) return data.detail.map((d) => d?.msg ?? '').filter(Boolean).join(' · ')
+  if (Array.isArray(data.detail))
+    return data.detail
+      .map((d) => d?.msg ?? '')
+      .filter(Boolean)
+      .join(' · ')
   return ''
 }
 
@@ -361,10 +368,12 @@ export const api = {
   saveCalibration: (id: string, camera: string, clicks: Loose) => call<Job>('POST', cam(id, camera), clicks),
   // a camera that follows play (it turns and zooms): said by the owner (null: the video tells), then its movement
   // is measured (a job) before its marks are clicked, on several frames
-  setFollows: (id: string, camera: string, follows: boolean | null) => call<Loose>('POST', `${cam(id, camera)}/follows`, { follows }),
+  setFollows: (id: string, camera: string, follows: boolean | null) =>
+    call<Loose>('POST', `${cam(id, camera)}/follows`, { follows }),
   measureMotion: (id: string, camera: string) => call<Job>('POST', `${cam(id, camera)}/motion`, {}),
   /** {camera, start, end (null = to the end)} */
-  cut: (id: string, part: { camera: string; start: number; end: number | null }) => call<Job>('POST', `${m(id)}/cut`, part),
+  cut: (id: string, part: { camera: string; start: number; end: number | null }) =>
+    call<Job>('POST', `${m(id)}/cut`, part),
   /** {score: {A, B}, goals: [{t, team, scorer}], start, end} */
   known: (id: string, facts: Loose) => call<MatchInfo>('POST', `${m(id)}/known`, facts),
   /** the teams (name, colour, goalkeeper, size) and players (name, team, number, was = old name) of the match */
@@ -379,7 +388,8 @@ export const api = {
   saveColours: (id: string, camera: string, groups: Record<string, string>) =>
     call<Job>('POST', `${m(id)}/colours`, { camera, groups }),
   /** camera '' = a new one */
-  replaceVideo: (id: string, camera: string, path: string) => call<{ camera: string }>('POST', `${m(id)}/video`, { camera, path }),
+  replaceVideo: (id: string, camera: string, path: string) =>
+    call<{ camera: string }>('POST', `${m(id)}/video`, { camera, path }),
   /** the camera's own video, found on this computer: only its place changes, the results stay */
   locateVideo: (id: string, camera: string, path: string) =>
     call<{ camera: string }>('POST', `${m(id)}/video`, { camera, path, locate: true }),
@@ -396,12 +406,14 @@ export const api = {
     call<{ saved: number }>('POST', `${m(id)}/answers`, { answers: [{ question, choice }], recompute: false }),
   undo: (id: string, question: Loose, choice: unknown) =>
     call<{ ok: boolean; pending: boolean }>('POST', `${m(id)}/answers/undo`, { question, choice }),
-  skip: (id: string, questionId: string, back = false) => call<{ ok: boolean }>('POST', `${m(id)}/questions/skip`, { id: questionId, back }),
+  skip: (id: string, questionId: string, back = false) =>
+    call<{ ok: boolean }>('POST', `${m(id)}/questions/skip`, { id: questionId, back }),
   recompute: (id: string) => call<Job>('POST', `${m(id)}/recompute`, {}),
   // the owner's corrections of the actions: saved in the match file, then the actions and the statistics alone
   // are computed again (seconds)
   corrections: (id: string) => call<Corrections>('GET', `${m(id)}/corrections`),
-  saveCorrections: (id: string, corrections: Correction[]) => call<Corrections>('PUT', `${m(id)}/corrections`, { corrections }),
+  saveCorrections: (id: string, corrections: Correction[]) =>
+    call<Corrections>('PUT', `${m(id)}/corrections`, { corrections }),
   actions: (id: string) => call<Job>('POST', `${m(id)}/actions`, {}),
   events: (id: string) => call<{ events: MatchEvent[] }>('GET', `${m(id)}/actions`),
   positions: (id: string) => call<Positions>('GET', `${m(id)}/positions`),
@@ -423,7 +435,11 @@ export const api = {
    * A bundle sent to this computer. `mode`: 'new', or what to do when the match is already here ('replace' or
    * 'copy'). A refusal for that reason is an `ImportConflict`.
    */
-  importBundle(file: File, mode: 'new' | 'replace' | 'copy' = 'new', onProgress?: (share: number) => void): Promise<Imported> {
+  importBundle(
+    file: File,
+    mode: 'new' | 'replace' | 'copy' = 'new',
+    onProgress?: (share: number) => void,
+  ): Promise<Imported> {
     return new Promise((resolve, reject) => {
       const request = new XMLHttpRequest()
       request.open('PUT', `${API}/import?mode=${mode}`)
@@ -488,8 +504,19 @@ export function followJob(jobId: string, onUpdate: (job: Job) => void, every = 1
       onUpdate(job)
       if (!isRunning(job)) return
     } catch (error) {
-      onUpdate({ id: jobId, match: '', kind: '', state: 'failed', error: (error as Error).message, result: null,
-        log: [], started: 0, finished: null, duration_s: 0, steps: [] })
+      onUpdate({
+        id: jobId,
+        match: '',
+        kind: '',
+        state: 'failed',
+        error: (error as Error).message,
+        result: null,
+        log: [],
+        started: 0,
+        finished: null,
+        duration_s: 0,
+        steps: [],
+      })
       return
     }
     setTimeout(tick, every)

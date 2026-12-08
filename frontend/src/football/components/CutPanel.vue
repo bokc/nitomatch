@@ -91,12 +91,21 @@ function cut() {
         <div class="row">
           <button class="btn sm" @click="setEnd(here())">{{ t('football.cut.endHere') }}</button>
           <button class="btn ghost sm" @click="setEnd(length)">{{ t('football.cut.toTheEnd') }}</button>
-          <button v-if="end != null" class="btn ghost sm" @click="go(Math.max(0, (end ?? 0) - 3))">{{ t('football.cut.see') }}</button>
+          <button v-if="end != null" class="btn ghost sm" @click="go(Math.max(0, (end ?? 0) - 3))">
+            {{ t('football.cut.see') }}
+          </button>
         </div>
       </div>
     </div>
     <p class="muted">
-      {{ t('football.cut.kept', { from: clock(start), to: endText, kept: clock(Math.max(0, kept)), total: clock(length) }) }}
+      {{
+        t('football.cut.kept', {
+          from: clock(start),
+          to: endText,
+          kept: clock(Math.max(0, kept)),
+          total: clock(length),
+        })
+      }}
     </p>
     <p v-if="camera.detected" class="notice warn">{{ t('football.cut.redo') }}</p>
     <p v-if="error" class="error-box">{{ error }}</p>

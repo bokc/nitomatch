@@ -103,7 +103,9 @@ const sequenceError = computed(() => {
   const prev = k ? p.scores[k - 1] : draft.value.scoreStart
   return t('setup.score.badStep', { s: p.scores[k].join('-'), prev: prev.join('-') })
 })
-const halfFinal = computed(() => (String(draft.value.scoreFinal[0]).trim() === '') !== (String(draft.value.scoreFinal[1]).trim() === ''))
+const halfFinal = computed(
+  () => (String(draft.value.scoreFinal[0]).trim() === '') !== (String(draft.value.scoreFinal[1]).trim() === ''),
+)
 </script>
 
 <template>
@@ -113,12 +115,19 @@ const halfFinal = computed(() => (String(draft.value.scoreFinal[0]).trim() === '
         {{ t('rallies.rallies') }} <span class="n">{{ rallies.length }}</span>
       </button>
       <button type="button" :class="{ on: pane === 'facts' }" @click="pane = 'facts'">
-        {{ t('rallies.review.facts') }}<span v-if="changed.facts" class="n dot" :title="t('review.mark.pending')">●</span>
+        {{ t('rallies.review.facts')
+        }}<span v-if="changed.facts" class="n dot" :title="t('review.mark.pending')">●</span>
       </button>
     </div>
     <h3 v-else>{{ t('rallies.table') }}</h3>
     <small class="muted">
-      {{ pane === 'facts' ? t('rallies.review.factsHelp') : editable ? t('rallies.review.help') : t('rallies.review.helpRead') }}
+      {{
+        pane === 'facts'
+          ? t('rallies.review.factsHelp')
+          : editable
+            ? t('rallies.review.help')
+            : t('rallies.review.helpRead')
+      }}
     </small>
   </div>
 
@@ -141,7 +150,15 @@ const halfFinal = computed(() => (String(draft.value.scoreFinal[0]).trim() === '
       {{ r.winner_side >= 0 ? stats.teams[r.winner_side]?.name : t('rallies.review.noPoint') }}
       <small class="muted">· {{ t('rallies.review.nShots', r.shots) }}</small>
       <template v-if="canReplay" #after>
-        <button type="button" class="b3d" :title="t('replay.open')" :aria-label="t('replay.open')" @click="emit('replay', r)">3D</button>
+        <button
+          type="button"
+          class="b3d"
+          :title="t('replay.open')"
+          :aria-label="t('replay.open')"
+          @click="emit('replay', r)"
+        >
+          3D
+        </button>
       </template>
       <template v-if="editing === r.key" #editor>
         <RallyEditor
@@ -164,11 +181,25 @@ const halfFinal = computed(() => (String(draft.value.scoreFinal[0]).trim() === '
     <template v-for="team in stats.teams" :key="team.side">
       <label class="field">
         <span>{{ t(team.side === 0 ? 'setup.teamA' : 'setup.teamB') }}</span>
-        <input type="text" maxlength="24" :value="draft.teams[team.side]" :placeholder="team.name" :disabled="busy" @input="setTeam(team.side, text($event))" />
+        <input
+          type="text"
+          maxlength="24"
+          :value="draft.teams[team.side]"
+          :placeholder="team.name"
+          :disabled="busy"
+          @input="setTeam(team.side, text($event))"
+        />
       </label>
       <label v-for="p in stats.players.filter((x) => x.side === team.side)" :key="p.pid" class="field player">
         <span><i class="pdot" :style="{ background: p.color }"></i>{{ t('setup.playerName', { n: p.pid + 1 }) }}</span>
-        <input type="text" maxlength="24" :value="draft.players[p.pid]" :placeholder="p.name" :disabled="busy" @input="setPlayer(p.pid, text($event))" />
+        <input
+          type="text"
+          maxlength="24"
+          :value="draft.players[p.pid]"
+          :placeholder="p.name"
+          :disabled="busy"
+          @input="setPlayer(p.pid, text($event))"
+        />
       </label>
     </template>
 
@@ -176,19 +207,47 @@ const halfFinal = computed(() => (String(draft.value.scoreFinal[0]).trim() === '
     <div class="field">
       <span>{{ t('rallies.review.scoreStart') }}</span>
       <div class="pair">
-        <input v-for="k in [0, 1]" :key="k" type="number" min="0" max="30" :value="draft.scoreStart[k]" :disabled="busy" :aria-label="stats.teams[k]?.name" @input="setStart(k, text($event))" />
+        <input
+          v-for="k in [0, 1]"
+          :key="k"
+          type="number"
+          min="0"
+          max="30"
+          :value="draft.scoreStart[k]"
+          :disabled="busy"
+          :aria-label="stats.teams[k]?.name"
+          @input="setStart(k, text($event))"
+        />
       </div>
     </div>
     <div class="field">
       <span>{{ t('rallies.review.scoreFinal') }}</span>
       <div class="pair">
-        <input v-for="k in [0, 1]" :key="k" type="number" min="0" max="30" placeholder="?" :value="draft.scoreFinal[k]" :disabled="busy" :aria-label="stats.teams[k]?.name" @input="setFinal(k, text($event))" />
+        <input
+          v-for="k in [0, 1]"
+          :key="k"
+          type="number"
+          min="0"
+          max="30"
+          placeholder="?"
+          :value="draft.scoreFinal[k]"
+          :disabled="busy"
+          :aria-label="stats.teams[k]?.name"
+          @input="setFinal(k, text($event))"
+        />
       </div>
     </div>
     <small v-if="halfFinal" class="warn">{{ t('rallies.review.halfFinal') }}</small>
     <label class="sequence">
       <span>{{ t('setup.score.sequence') }}</span>
-      <textarea rows="4" spellcheck="false" :value="draft.sequence" :placeholder="t('setup.score.placeholder')" :disabled="busy" @input="draft = { ...draft, sequence: text($event) }"></textarea>
+      <textarea
+        rows="4"
+        spellcheck="false"
+        :value="draft.sequence"
+        :placeholder="t('setup.score.placeholder')"
+        :disabled="busy"
+        @input="draft = { ...draft, sequence: text($event) }"
+      ></textarea>
     </label>
     <small v-if="sequenceError" class="warn">{{ sequenceError }}</small>
     <small class="muted">{{ t('setup.score.help') }}</small>

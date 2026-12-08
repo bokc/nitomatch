@@ -133,7 +133,9 @@ async function cancel() {
   }
 }
 const said = (g: { choice: Choice }) =>
-  ['yes', 'no', 'skip'].includes(g.choice) ? t(`football.questions.said.${g.choice}`) : t('football.questions.said.other', { name: g.choice })
+  ['yes', 'no', 'skip'].includes(g.choice)
+    ? t(`football.questions.said.${g.choice}`)
+    : t('football.questions.said.other', { name: g.choice })
 </script>
 
 <template>
@@ -144,7 +146,13 @@ const said = (g: { choice: Choice }) =>
         <small>{{ t('football.questions.help') }}</small>
       </div>
       <button v-if="list && named.length" class="btn primary main" :disabled="running" @click="finish">
-        {{ running ? t('football.players.recomputingShort') : current ? t('football.questions.stopHere') : t('football.next.results') }}
+        {{
+          running
+            ? t('football.players.recomputingShort')
+            : current
+              ? t('football.questions.stopHere')
+              : t('football.next.results')
+        }}
       </button>
     </div>
     <p v-if="error" class="error-box">{{ error }}</p>
@@ -164,7 +172,9 @@ const said = (g: { choice: Choice }) =>
 
     <p v-if="list && !named.length" class="notice">
       {{ t('football.questions.nameFirst') }}
-      <RouterLink :to="{ name: 'football-match', params: { id: match, tab: 'players' } }">{{ t('football.tabs.players') }}</RouterLink>
+      <RouterLink :to="{ name: 'football-match', params: { id: match, tab: 'players' } }">{{
+        t('football.tabs.players')
+      }}</RouterLink>
     </p>
     <SlowLoading v-else-if="!list" :label="t('football.questions.looking')" />
     <p v-else-if="!list.length" class="notice">{{ t('football.questions.none') }}</p>
@@ -199,9 +209,13 @@ const said = (g: { choice: Choice }) =>
           <button class="btn big" :disabled="busy" @click="choose('no')">{{ t('football.no') }}</button>
           <select class="other" :disabled="busy" :aria-label="t('football.questions.another')" @change="chooseOther">
             <option value="">{{ t('football.questions.itIs') }}</option>
-            <option v-for="p in named.filter((q) => q.name !== current?.name)" :key="p.id" :value="p.name ?? ''">{{ p.name }}</option>
+            <option v-for="p in named.filter((q) => q.name !== current?.name)" :key="p.id" :value="p.name ?? ''">
+              {{ p.name }}
+            </option>
           </select>
-          <button class="btn ghost skip" :disabled="busy" @click="choose('skip')">{{ t('football.questions.skip') }}</button>
+          <button class="btn ghost skip" :disabled="busy" @click="choose('skip')">
+            {{ t('football.questions.skip') }}
+          </button>
         </div>
       </article>
     </template>

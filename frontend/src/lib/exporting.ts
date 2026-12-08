@@ -84,7 +84,8 @@ export function titled(
     if (wide() > room) l.size = Math.max(0.7 * l.size, (l.size * room) / wide())
     while (l.text.length > 2 && wide() > room) l.text = l.text.slice(0, -2).trimEnd() + '…'
   }
-  const band = lines.reduce((h, l) => h + Math.round(l.size * 1.2) + gap, 0) + (lines.length ? Math.round(7 * scale) : 0)
+  const band =
+    lines.reduce((h, l) => h + Math.round(l.size * 1.2) + gap, 0) + (lines.length ? Math.round(7 * scale) : 0)
   canvas.width = image.width + 2 * pad
   canvas.height = pad + band + image.height + pad
   ctx = canvas.getContext('2d')!
@@ -106,7 +107,11 @@ export function titled(
  * Shares a file through the phone's share sheet when the browser can, else downloads it. Browsers only allow
  * sharing on https or localhost: from a phone on http://<PC>, the image is downloaded and shared from the gallery.
  */
-export async function shareOrDownload(blob: Blob, filename: string, title = 'NitoMatch'): Promise<'shared' | 'cancelled' | 'downloaded'> {
+export async function shareOrDownload(
+  blob: Blob,
+  filename: string,
+  title = 'NitoMatch',
+): Promise<'shared' | 'cancelled' | 'downloaded'> {
   const file = new File([blob], filename, { type: blob.type })
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {

@@ -28,52 +28,69 @@ the first is cut there).
 A team is a clue too, not a wall: a bib seen orange over a red shirt goes to the player it looks like, for a price.
 What the owner said in names.yaml always holds: a named piece is that player.
 """
+
 from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from .identify import (CAP, CLUES, GAP_COST, MAX_GAP_S, MIN_LOOKS, NEAR_M, OVERLAP_S, PACE, REACH_M, SCALES, SPEED,
-                       Piece, Player, overlap, prototype)
+from .identify import (
+    CAP,
+    CLUES,
+    GAP_COST,
+    MAX_GAP_S,
+    MIN_LOOKS,
+    NEAR_M,
+    OVERLAP_S,
+    PACE,
+    REACH_M,
+    SCALES,
+    SPEED,
+    Piece,
+    Player,
+    overlap,
+    prototype,
+)
 
-BEAM = 2000           # line-ups followed at once
-ROUNDS = 3            # line-up, looks measured again, line-up...
-NEUTRAL = 2.8         # look_cost between a piece and a player: below, rather him (about 1 for himself); above,
+BEAM = 2000  # line-ups followed at once
+ROUNDS = 3  # line-up, looks measured again, line-up...
+NEUTRAL = 2.8  # look_cost between a piece and a player: below, rather him (about 1 for himself); above,
 #                       rather someone else (4 or more for a teammate). Measured on the 23 Nov match: one player
 #                       against himself 90 % below 3, two teammates 90 % above 2.5 to 3
-LOOK = 1.0            # weight of the look against the way to run
-CLEAR_LOOKS = 8.0     # a piece seen clearly this many times weighs 1; from half as much (hardly seen: the look of
-CLEAR_MAX = 3.0       # 3 crops is noisy) to CLEAR_MAX times as much (seen all along)
-UNLIKE_MAX = 2.5      # ...but no further above NEUTRAL than this: a player can take a jacket off (23 Nov match: one
+LOOK = 1.0  # weight of the look against the way to run
+CLEAR_LOOKS = 8.0  # a piece seen clearly this many times weighs 1; from half as much (hardly seen: the look of
+CLEAR_MAX = 3.0  # 3 crops is noisy) to CLEAR_MAX times as much (seen all along)
+UNLIKE_MAX = 2.5  # ...but no further above NEUTRAL than this: a player can take a jacket off (23 Nov match: one
 #                       did), a piece unlike everybody is still the one player missing then
-NEW_LOOK = 0.5        # a player nobody has seen yet: any clear piece is a little less likely his than not
-TEAM_COST = 2.5       # a piece of the other team's colour: possible (a bib seen orange over a red shirt, all match
+NEW_LOOK = 0.5  # a player nobody has seen yet: any clear piece is a little less likely his than not
+TEAM_COST = 2.5  # a piece of the other team's colour: possible (a bib seen orange over a red shirt, all match
 #                       long on 23 Nov), for this price
-SKIP_BASE = 1.0       # a piece given to nobody costs this...
-SKIP_PER_S = 0.5      # ...plus this per second seen...
-SKIP_MAX_S = 60.0     # ...up to this long
-OUTFIT_S = 30.0       # a second outfit: this much of a player's pieces, seen clearly, that look like no player (him
-OUTFIT_LOOKS = 10     # included) but like each other; then pieces may look like either of his outfits
-NAMED_SKIP = 60.0     # a piece the owner named, left out (it is seen at the same time as another piece of that name)
-TELEPORT = 20.0       # a piece the owner named, too far to have run to: the owner is right, the positions are not
-NAMED_WEIGHT = 5      # the look of a player: his pieces that look like him, the named ones counting this many times
-TELL_MIN = 1.0        # a clue counts for a team when its players are this far apart on it (see telling_clues)
-TRIM_S = 1.0          # the end of a piece can be wrong (its box slides onto someone else as the track dies, two tracks
-TRIM_BASE = 1.0       # hold one player for an instant): a piece may follow another as if up to this much of that end
-TRIM_PER_S = 2.0      # had not been seen, for this price (and this per second); the end is then cut off
-JOIN_CUT_S = 4.0      # ...or for longer, up to this long, when the two pieces were on the same player at some moment
-JOIN_M = 1.5          # while both were seen (this close: two boxes on him, then the first went on with someone
+SKIP_BASE = 1.0  # a piece given to nobody costs this...
+SKIP_PER_S = 0.5  # ...plus this per second seen...
+SKIP_MAX_S = 60.0  # ...up to this long
+OUTFIT_S = 30.0  # a second outfit: this much of a player's pieces, seen clearly, that look like no player (him
+OUTFIT_LOOKS = 10  # included) but like each other; then pieces may look like either of his outfits
+NAMED_SKIP = 60.0  # a piece the owner named, left out (it is seen at the same time as another piece of that name)
+TELEPORT = 20.0  # a piece the owner named, too far to have run to: the owner is right, the positions are not
+NAMED_WEIGHT = 5  # the look of a player: his pieces that look like him, the named ones counting this many times
+TELL_MIN = 1.0  # a clue counts for a team when its players are this far apart on it (see telling_clues)
+TRIM_S = 1.0  # the end of a piece can be wrong (its box slides onto someone else as the track dies, two tracks
+TRIM_BASE = 1.0  # hold one player for an instant): a piece may follow another as if up to this much of that end
+TRIM_PER_S = 2.0  # had not been seen, for this price (and this per second); the end is then cut off
+JOIN_CUT_S = 4.0  # ...or for longer, up to this long, when the two pieces were on the same player at some moment
+JOIN_M = 1.5  # while both were seen (this close: two boxes on him, then the first went on with someone
 #                       crossing): the first stops there and the second starts there, for the same price
-TOUCH_S = 0.5         # a piece born in the image where another one just died (this long before or after, its first
-TOUCH_SHARE = 0.5     # box covering this share of the smaller of the two): the same box going on, smaller or larger
-TOUCH_COST = 0.5      # (the player half hidden). It can follow it wherever the pitch puts it, for this price
-FILL_MIN_S = 1.0      # a piece left out, seen this long at least, is the one player it can be (see `complete`)...
-SHADOW_M = 1.2        # ...unless it is a second box on a player already there: this close to him...
-SHADOW_SHARE = 0.5    # ...this share of the time they are both seen
+TOUCH_S = 0.5  # a piece born in the image where another one just died (this long before or after, its first
+TOUCH_SHARE = 0.5  # box covering this share of the smaller of the two): the same box going on, smaller or larger
+TOUCH_COST = 0.5  # (the player half hidden). It can follow it wherever the pitch puts it, for this price
+FILL_MIN_S = 1.0  # a piece left out, seen this long at least, is the one player it can be (see `complete`)...
+SHADOW_M = 1.2  # ...unless it is a second box on a player already there: this close to him...
+SHADOW_SHARE = 0.5  # ...this share of the time they are both seen
 
 
 @dataclass
 class Looks:
     """The looks of several pieces or players as arrays, one row each (see identify.Piece.looks)."""
+
     values: dict = field(default_factory=dict)
     valid: dict = field(default_factory=dict)
 
@@ -98,6 +115,7 @@ class Looks:
 def clue_costs(a: Looks, b: Looks, name: str) -> np.ndarray:
     """One clue of each row of a against each row of b: 0 the same, 1 a typical gap, CAP at most."""
     from .teams import WEIGHTS
+
     x, y = a.values[name], b.values[name]
     if name == "hist":
         d = 1 - np.sqrt(x) @ np.sqrt(y).T
@@ -136,7 +154,9 @@ def telling_clues(models: Looks, sides: list) -> dict[str, np.ndarray]:
             known = mine[models.valid[name][mine]]
             if len(known) < 3:
                 continue
-            part = Looks({n: v[known] for n, v in models.values.items()}, {n: v[known] for n, v in models.valid.items()})
+            part = Looks(
+                {n: v[known] for n, v in models.values.items()}, {n: v[known] for n, v in models.valid.items()}
+            )
             costs = clue_costs(part, part, name)[np.triu_indices(len(known), 1)]
             if costs.mean() < TELL_MIN:
                 out[name][mine] = False
@@ -148,10 +168,13 @@ def ways(gap: np.ndarray, dist: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     same player, and whether it can be (as identify.motion_costs, but the end of the first piece may be cut:
     TRIM_S)."""
     ahead = np.maximum(gap, 0.0)
-    late = np.maximum((dist - REACH_M) / SPEED, 0.0) - gap   # seconds missing to have run there (or seen at once)
+    late = np.maximum((dist - REACH_M) / SPEED, 0.0) - gap  # seconds missing to have run there (or seen at once)
     cut = np.maximum(late - np.where(dist <= REACH_M, OVERLAP_S, 0.0), 0.0)
-    cost = (np.minimum((dist / (NEAR_M + PACE * (ahead + cut))) ** 2, CAP) + GAP_COST * np.minimum(ahead, MAX_GAP_S)
-            + np.where(cut > 0, TRIM_BASE + TRIM_PER_S * cut, 0.0))
+    cost = (
+        np.minimum((dist / (NEAR_M + PACE * (ahead + cut))) ** 2, CAP)
+        + GAP_COST * np.minimum(ahead, MAX_GAP_S)
+        + np.where(cut > 0, TRIM_BASE + TRIM_PER_S * cut, 0.0)
+    )
     return cost, cut <= TRIM_S
 
 
@@ -163,8 +186,10 @@ def junction(a: Piece, b: Piece) -> tuple[float, float] | None:
         return None
     inside = [path[(path[:, 0] > lo) & (path[:, 0] < hi), 0] for path in (a.path, b.path)]
     times = np.unique(np.r_[lo, hi, inside[0], inside[1]])
-    apart = np.hypot(np.interp(times, a.path[:, 0], a.path[:, 1]) - np.interp(times, b.path[:, 0], b.path[:, 1]),
-                     np.interp(times, a.path[:, 0], a.path[:, 2]) - np.interp(times, b.path[:, 0], b.path[:, 2]))
+    apart = np.hypot(
+        np.interp(times, a.path[:, 0], a.path[:, 1]) - np.interp(times, b.path[:, 0], b.path[:, 1]),
+        np.interp(times, a.path[:, 0], a.path[:, 2]) - np.interp(times, b.path[:, 0], b.path[:, 2]),
+    )
     k = int(np.argmin(apart))
     return float(apart[k]), float(times[k])
 
@@ -179,7 +204,7 @@ def joins(pieces: list[Piece], start: np.ndarray, end: np.ndarray) -> list[tuple
     at some moment while both were seen (JOIN_M): there the first one stops and the second one starts."""
     out = []
     for c in range(len(pieces)):
-        lasts = end[:c] - start[c] - OVERLAP_S   # how long both are seen: what would be cut
+        lasts = end[:c] - start[c] - OVERLAP_S  # how long both are seen: what would be cut
         who = np.flatnonzero((lasts > 0) & (lasts <= JOIN_CUT_S))
         keep, price = [], []
         for a in who:
@@ -211,13 +236,18 @@ def touching(pieces: list[Piece], start: np.ndarray, end: np.ndarray) -> list[np
     for c in range(len(pieces)):
         mine = pieces[c].boxes
         who = np.flatnonzero(np.abs(end[:c] - start[c]) <= TOUCH_S) if mine is not None else []
-        out.append(np.array([a for a in who if pieces[a].boxes is not None
-                             and covered(pieces[a].boxes[1], mine[0]) >= TOUCH_SHARE], int))
+        out.append(
+            np.array(
+                [a for a in who if pieces[a].boxes is not None and covered(pieces[a].boxes[1], mine[0]) >= TOUCH_SHARE],
+                int,
+            )
+        )
     return out
 
 
-def assign(pieces: list[Piece], costs: np.ndarray, skip: np.ndarray, named: np.ndarray | None = None,
-           beam: int = BEAM) -> np.ndarray:
+def assign(
+    pieces: list[Piece], costs: np.ndarray, skip: np.ndarray, named: np.ndarray | None = None, beam: int = BEAM
+) -> np.ndarray:
     """The cheapest line-up: for each piece (in time order) the index of its player, -1 for nobody.
     costs[p, i] = what it costs to say piece p is player i, apart from the way to run (inf: never; below zero:
     it looks like him); skip[p] = what it costs to give it to nobody; named[p] = the player the owner named it
@@ -231,28 +261,28 @@ def assign(pieces: list[Piece], costs: np.ndarray, skip: np.ndarray, named: np.n
     sxy = np.array([p.start_xy for p in pieces], float).reshape(-1, 2)
     exy = np.array([p.end_xy for p in pieces], float).reshape(-1, 2)
     rng = np.random.default_rng(0)
-    salt = rng.integers(1, 2 ** 62, size=players, dtype=np.uint64) | np.uint64(1)
-    last = np.full((1, players), -1)          # per line-up, the last piece of each player
+    salt = rng.integers(1, 2**62, size=players, dtype=np.uint64) | np.uint64(1)
+    last = np.full((1, players), -1)  # per line-up, the last piece of each player
     total = np.zeros(1)
-    mark = np.zeros(1, np.uint64)             # a number per line-up state: two line-ups in the same state are one
+    mark = np.zeros(1, np.uint64)  # a number per line-up state: two line-ups in the same state are one
     parents, choices = [], []
     joined, carried = joins(pieces, start, end), touching(pieces, start, end)
     for c in range(count):
         way, possible = ways(start[c] - end, np.linalg.norm(sxy[c] - exy, axis=1))
-        over = end <= start[c] + OVERLAP_S + TRIM_S   # ended by then, or nearly
+        over = end <= start[c] + OVERLAP_S + TRIM_S  # ended by then, or nearly
         who, price = joined[c]
-        if len(who):   # still seen, but at the same place when this one starts: their end can be cut
+        if len(who):  # still seen, but at the same place when this one starts: their end can be cut
             better = ~(possible[who] & over[who]) | (price < way[who])
             way[who[better]], possible[who[better]], over[who[better]] = price[better], True, True
         who = carried[c]
-        if len(who):   # the same box going on in the image, wherever the pitch puts it
+        if len(who):  # the same box going on in the image, wherever the pitch puts it
             way[who] = np.where(possible[who] & over[who], np.minimum(way[who], TOUCH_COST), TOUCH_COST)
             possible[who], over[who] = True, True
         seen = last >= 0
         step = np.where(seen, way[last], 0.0)
         reach = np.where(seen, possible[last], True)
         free = np.where(seen, over[last], True)
-        if named[c] >= 0:   # the owner's word: reachable or not
+        if named[c] >= 0:  # the owner's word: reachable or not
             step[:, named[c]] = np.where(reach[:, named[c]], step[:, named[c]], TELEPORT)
             reach[:, named[c]] = True
         step = np.where(reach & free, step + costs[c][None, :], np.inf)
@@ -301,9 +331,15 @@ def model_of(pieces: list[Piece], named: list[Piece]) -> dict:
     return prototype(list(pieces) + list(named) * (NAMED_WEIGHT - 1))
 
 
-def lineup(pieces: list[Piece], players: list[Player], named: dict[str, list[Piece]] | None = None,
-           refused: dict[int, set] | None = None, forced: dict[int, str] | None = None,
-           rounds: int = ROUNDS, beam: int = BEAM) -> tuple[list[Player], list[Piece]]:
+def lineup(
+    pieces: list[Piece],
+    players: list[Player],
+    named: dict[str, list[Piece]] | None = None,
+    refused: dict[int, set] | None = None,
+    forced: dict[int, str] | None = None,
+    rounds: int = ROUNDS,
+    beam: int = BEAM,
+) -> tuple[list[Player], list[Piece]]:
     """Every piece to one of `players` (found by identify.identify: their id, team, name and first pieces), or to
     nobody. `named` = name -> pieces the owner named; `refused` = id(piece) -> names it must not get; `forced` =
     id(piece) -> team the owner gave it. Returns the players with their pieces, and the pieces left out."""
@@ -316,7 +352,7 @@ def lineup(pieces: list[Piece], players: list[Player], named: dict[str, list[Pie
     for i, player in enumerate(players):
         kept = []
         for piece in sorted(named.get(player.name, []) if player.name else [], key=lambda p: -p.seen_s):
-            if id(piece) in index and not any(overlap(piece, q) for q in kept):   # two at once: the longest
+            if id(piece) in index and not any(overlap(piece, q) for q in kept):  # two at once: the longest
                 kept.append(piece)
                 said[index[id(piece)]] = i
     theirs = [[pieces[k] for k in np.flatnonzero(said == i)] for i in range(len(players))]
@@ -346,10 +382,10 @@ def lineup(pieces: list[Piece], players: list[Player], named: dict[str, list[Pie
         table = Looks.of(models)
         telling = telling_clues(table, [player.team or player.group for player in players])
         unlike = look_costs(piece_looks, table, telling)
-        if turn:   # a second outfit, found on the pieces of the line-up before
+        if turn:  # a second outfit, found on the pieces of the line-up before
             for i, outfit in enumerate(second_outfits(pieces, choice, unlike, piece_looks)):
                 if outfit is not None:
-                    one = {name: flags[i:i + 1] for name, flags in telling.items()}
+                    one = {name: flags[i : i + 1] for name, flags in telling.items()}
                     unlike[:, i] = np.minimum(unlike[:, i], look_costs(piece_looks, Looks.of([outfit]), one)[:, 0])
         look = LOOK * weight[:, None] * np.minimum(unlike - NEUTRAL, UNLIKE_MAX)
         look[:, ~table.known()] = np.where(piece_looks.known(), NEW_LOOK, 0.0)[:, None]
@@ -370,8 +406,12 @@ def lineup(pieces: list[Piece], players: list[Player], named: dict[str, list[Pie
                 met = junction(mine[-1], piece)
                 at = min(met[1], piece.end_t) if met is not None and met[0] <= JOIN_M else piece.start_t
                 until = min(mine[-1].last_frame, int(round(at * rate)) - 1)
-                mine[-1] = replace(mine[-1], last_frame=max(until, mine[-1].first_frame), end_t=at,
-                                   seen_s=max(at - mine[-1].start_t, 0.0))
+                mine[-1] = replace(
+                    mine[-1],
+                    last_frame=max(until, mine[-1].first_frame),
+                    end_t=at,
+                    seen_s=max(at - mine[-1].start_t, 0.0),
+                )
                 if at > piece.start_t:
                     first = min(max(int(round(at * rate)), piece.first_frame), piece.last_frame)
                     piece = replace(piece, first_frame=first, start_t=at, seen_s=max(piece.end_t - at, 0.0))
@@ -392,15 +432,18 @@ def shadow(piece: Piece, others: list[Piece]) -> bool:
         if both.sum() < 2:
             continue
         t = piece.path[both, 0]
-        there = np.c_[np.interp(t, other.path[:, 0], other.path[:, 1]), np.interp(t, other.path[:, 0], other.path[:, 2])]
+        there = np.c_[
+            np.interp(t, other.path[:, 0], other.path[:, 1]), np.interp(t, other.path[:, 0], other.path[:, 2])
+        ]
         close = np.linalg.norm(piece.path[both, 1:3] - there, axis=1) <= SHADOW_M
         if close.sum() >= SHADOW_SHARE * len(piece.path):
             return True
     return False
 
 
-def complete(pieces: list[Piece], choice: np.ndarray, allowed: np.ndarray, mine: np.ndarray,
-             unlike: np.ndarray | None = None) -> np.ndarray:
+def complete(
+    pieces: list[Piece], choice: np.ndarray, allowed: np.ndarray, mine: np.ndarray, unlike: np.ndarray | None = None
+) -> np.ndarray:
     """The pieces the line-up left out that can only be one player. The players are a closed world: when every
     player of a team but one is seen elsewhere on the pitch, a box followed in that team's colours is the one
     missing, whatever he looks like then (23 Nov match: a player in a white T-shirt once his jacket was off was
@@ -417,8 +460,11 @@ def complete(pieces: list[Piece], choice: np.ndarray, allowed: np.ndarray, mine:
     end = np.array([p.end_t for p in pieces])
     sxy = np.array([p.start_xy for p in pieces], float).reshape(-1, 2)
     exy = np.array([p.end_xy for p in pieces], float).reshape(-1, 2)
-    todo = [c for c in np.argsort([-p.seen_s for p in pieces], kind="stable")
-            if choice[c] < 0 and pieces[c].seen_s >= FILL_MIN_S and allowed[c].any()]
+    todo = [
+        c
+        for c in np.argsort([-p.seen_s for p in pieces], kind="stable")
+        if choice[c] < 0 and pieces[c].seen_s >= FILL_MIN_S and allowed[c].any()
+    ]
 
     def follows(a: int, b: int) -> bool:
         """Piece b starts while a is still seen, where a is then: the end of a can be cut there (see `joins`)."""
@@ -430,25 +476,33 @@ def complete(pieces: list[Piece], choice: np.ndarray, allowed: np.ndarray, mine:
 
     def carries(a: int, b: int) -> bool:
         """Piece b is born in the image where a just died: the same box going on (see `touching`)."""
-        return (abs(end[a] - start[b]) <= TOUCH_S and pieces[a].boxes is not None and pieces[b].boxes is not None
-                and covered(pieces[a].boxes[1], pieces[b].boxes[0]) >= TOUCH_SHARE)
+        return (
+            abs(end[a] - start[b]) <= TOUCH_S
+            and pieces[a].boxes is not None
+            and pieces[b].boxes is not None
+            and covered(pieces[a].boxes[1], pieces[b].boxes[0]) >= TOUCH_SHARE
+        )
 
     def can_be(c: int, i: int) -> bool:
         his = np.flatnonzero(choice == i)
         if not len(his):
             return True
-        lap = OVERLAP_S + TRIM_S   # the end of a piece may be wrong for that long (it is then cut, as in `lineup`)
+        lap = OVERLAP_S + TRIM_S  # the end of a piece may be wrong for that long (it is then cut, as in `lineup`)
         for k in his[(start[his] < end[c] - lap) & (start[c] < end[his] - lap)]:
             if not (follows(k, c) if start[k] <= start[c] else follows(c, k)):
-                return False   # seen elsewhere at that time
+                return False  # seen elsewhere at that time
         before, after = his[start[his] <= start[c]], his[start[his] > start[c]]
         links = [(before[np.argmax(end[before])], c)] if len(before) else []
         links += [(c, after[np.argmin(start[after])])] if len(after) else []
         for a, b in links:
-            if not (ways(np.array([start[b] - end[a]]), np.array([np.linalg.norm(sxy[b] - exy[a])]))[1][0]
-                    or follows(a, b) or carries(a, b)):
-                return False   # too far to have run
+            if not (
+                ways(np.array([start[b] - end[a]]), np.array([np.linalg.norm(sxy[b] - exy[a])]))[1][0]
+                or follows(a, b)
+                or carries(a, b)
+            ):
+                return False  # too far to have run
         return True
+
     changed = True
     while changed and todo:
         changed = False

@@ -21,7 +21,10 @@ const { t } = useI18n()
       <header>
         <div class="stack">
           <h3>{{ m.name }}</h3>
-          <small v-if="!m.error">{{ longDate(m.date) || t('football.noDate') }} · {{ t('football.nCameras', m.cameras?.length || 0) }}</small>
+          <small v-if="!m.error"
+            >{{ longDate(m.date) || t('football.noDate') }} ·
+            {{ t('football.nCameras', m.cameras?.length || 0) }}</small
+          >
         </div>
         <span v-if="!m.error && progress(m).running" class="badge processing">
           {{ t('football.list.running', { pct: Math.round((progress(m).share ?? 0) * 100) }) }}
@@ -33,7 +36,9 @@ const { t } = useI18n()
         <ol class="mini-steps" :aria-label="t('football.list.steps', { n: progress(m).count })">
           <li v-for="s in progress(m).steps" :key="s.id" :class="{ done: s.done, next: progress(m).next?.id === s.id }">
             <span class="bar"></span>
-            <small>{{ t(`football.steps.${s.id}`) }}<template v-if="s.detail">&nbsp;{{ s.detail }}</template></small>
+            <small
+              >{{ t(`football.steps.${s.id}`) }}<template v-if="s.detail">&nbsp;{{ s.detail }}</template></small
+            >
           </li>
         </ol>
         <div class="spread">

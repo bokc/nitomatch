@@ -33,7 +33,16 @@ const SIGN: Record<ReviewMark, string> = { reviewed: '✓', pending: '●', fail
         <span v-if="!editable" class="play" aria-hidden="true">▶</span>
       </button>
       <slot name="after" />
-      <button v-if="editable" type="button" class="edit" :class="{ on: open }" :title="editLabel" :aria-label="editLabel" :aria-expanded="open" @click="$emit('edit')">
+      <button
+        v-if="editable"
+        type="button"
+        class="edit"
+        :class="{ on: open }"
+        :title="editLabel"
+        :aria-label="editLabel"
+        :aria-expanded="open"
+        @click="$emit('edit')"
+      >
         ✎
       </button>
     </div>

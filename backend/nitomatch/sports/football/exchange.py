@@ -9,6 +9,7 @@ The videos are not in it. The bundle lists them by name; on import each camera's
 by that name in the folders this computer offers (data/football/videos, and those of NITOMATCH_VIDEOS).
 A camera whose video is not found keeps its results: the video can be pointed at later.
 """
+
 from __future__ import annotations
 
 import json
@@ -35,7 +36,7 @@ def _run_files(run: Path, kind: str) -> list[tuple[str, Path]]:
         relative = path.relative_to(run)
         if not path.is_file() or ".part" in path.name or any(p.startswith(SKIPPED_FOLDERS) for p in relative.parts):
             continue
-        if kind == "results" and len(relative.parts) > 1:   # the fused results only, not each camera's own files
+        if kind == "results" and len(relative.parts) > 1:  # the fused results only, not each camera's own files
             continue
         found.append((f"run/{relative.as_posix()}", path))
     return found
@@ -45,17 +46,21 @@ def export_match(app, match: str, kind: str, target: Path | None = None) -> Path
     """Writes the bundle of a match and returns where: `target`, or a file of its own in the data folder's
     `exports/`. The match file goes in with its videos named only (their folders mean nothing elsewhere)."""
     import yaml
+
     if kind not in exchange.KINDS:
         raise ValueError(tr(f"unknown kind of export: {kind}", f"type d'export inconnu : {kind}"))
     config = app.config(match)
     run = app.run_dir(config)
     if kind != "setup" and not (run / "match.json").exists():
-        raise ValueError(tr("this match has no results yet: export its preparation, or run the analysis first",
-                            "ce match n'a pas encore de résultats : exporte sa préparation, ou lance d'abord "
-                            "l'analyse"))
+        raise ValueError(
+            tr(
+                "this match has no results yet: export its preparation, or run the analysis first",
+                "ce match n'a pas encore de résultats : exporte sa préparation, ou lance d'abord l'analyse",
+            )
+        )
     fiche = Path(config.path)
     document = yaml.safe_load(fiche.read_text(encoding="utf-8"))
-    document.get("match", {}).pop("runs", None)   # a folder of this computer
+    document.get("match", {}).pop("runs", None)  # a folder of this computer
     videos, files = [], []
     for entry, camera in zip(document["cameras"], config.cameras):
         for key, path in (("file", camera.file), ("source", camera.source)):
@@ -64,20 +69,31 @@ def export_match(app, match: str, kind: str, target: Path | None = None) -> Path
             entry[key] = Path(path).name
             size = Path(path).stat().st_size if Path(path).exists() else None
             videos.append({"camera": camera.id, "role": key, "name": Path(path).name, "size_bytes": size})
-        entry.pop("calibration", None)   # always calib/<camera>.json in a bundle
+        entry.pop("calibration", None)  # always calib/<camera>.json in a bundle
         calibration = app.calibration_path(config, camera)
         for path in sorted(calibration.parent.glob(f"{calibration.stem}.*")) if calibration.exists() else []:
             if path.is_file() and ".before-" not in path.name:
-                files.append((f"match/calib/{camera.id}{path.name[len(calibration.stem):]}", path))
-    info = exchange.manifest(SPORT, kind, match, config.name, __version__, date=config.date,
-                             videos=videos, cameras=[c.id for c in config.cameras])
+                files.append((f"match/calib/{camera.id}{path.name[len(calibration.stem) :]}", path))
+    info = exchange.manifest(
+        SPORT,
+        kind,
+        match,
+        config.name,
+        __version__,
+        date=config.date,
+        videos=videos,
+        cameras=[c.id for c in config.cameras],
+    )
     target = target or app.root / "exports" / f"nitomatch-football-{match}-{kind}-{time.strftime('%Y%m%d-%H%M%S')}.zip"
     sheet = target.with_name(target.name + ".match.yaml")
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        sheet.write_text("# NitoMatch football match file (as exported: the videos are named, not located).\n"
-                         + yaml.safe_dump(document, allow_unicode=True, sort_keys=False), encoding="utf-8")
-        exchange.keep_date(sheet, fiche.stat().st_mtime)   # the match file's own date, not the export's
+        sheet.write_text(
+            "# NitoMatch football match file (as exported: the videos are named, not located).\n"
+            + yaml.safe_dump(document, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
+        exchange.keep_date(sheet, fiche.stat().st_mtime)  # the match file's own date, not the export's
         return exchange.write(target, info, [("match/match.yaml", sheet), *files, *_run_files(run, kind)])
     finally:
         sheet.unlink(missing_ok=True)
@@ -98,8 +114,14 @@ def inspect(app, bundle: Path) -> dict:
     info = exchange.read(bundle, SPORT)
     here = _find_videos(app)
     videos = [{**v, "found": v["name"].lower() in here} for v in info.get("videos", []) if v.get("role") == "file"]
-    return {"id": info["id"], "name": info.get("name") or info["id"], "kind": info["kind"], "made": info.get("made"),
-            "exists": (app.matches_dir / str(info["id"]) / "match.yaml").exists(), "videos": videos}
+    return {
+        "id": info["id"],
+        "name": info.get("name") or info["id"],
+        "kind": info["kind"],
+        "made": info.get("made"),
+        "exists": (app.matches_dir / str(info["id"]) / "match.yaml").exists(),
+        "videos": videos,
+    }
 
 
 def import_match(app, bundle: Path, mode: str = "new") -> dict:
@@ -111,6 +133,7 @@ def import_match(app, bundle: Path, mode: str = "new") -> dict:
 
     from .app import slug
     from .config import ConfigError, from_dict
+
     info = exchange.read(bundle, SPORT)
     kind = info["kind"]
     match = slug(str(info["id"]))
@@ -124,8 +147,12 @@ def import_match(app, bundle: Path, mode: str = "new") -> dict:
         elif mode != "replace":
             raise FileExistsError(tr(f"the match {match!r} is already here", f"le match {match!r} existe déjà ici"))
         elif any(j.match == match and j.state in ("waiting", "running") for j in app.jobs.values()):
-            raise RuntimeError(tr("this match is being analysed here: stop the analysis first",
-                                  "ce match est en cours d'analyse ici : arrête d'abord l'analyse"))
+            raise RuntimeError(
+                tr(
+                    "this match is being analysed here: stop the analysis first",
+                    "ce match est en cours d'analyse ici : arrête d'abord l'analyse",
+                )
+            )
     try:
         document = yaml.safe_load(_read(bundle, "match/match.yaml"))
         document.get("match", {}).pop("runs", None)
@@ -142,16 +169,20 @@ def import_match(app, bundle: Path, mode: str = "new") -> dict:
                 entry[key] = str(path) if path else name
                 if key == "file":
                     videos.append({"camera": str(entry.get("id")), "name": name, "found": path is not None})
-        from_dict(document, base=folder)   # checked before anything is written
+        from_dict(document, base=folder)  # checked before anything is written
     except (ConfigError, KeyError, TypeError, AttributeError, yaml.YAMLError) as error:
-        raise BundleError(tr(f"the match file of this bundle cannot be read: {error}",
-                             f"la fiche de match de ce fichier est illisible : {error}")) from None
+        raise BundleError(
+            tr(
+                f"the match file of this bundle cannot be read: {error}",
+                f"la fiche de match de ce fichier est illisible : {error}",
+            )
+        ) from None
     run = app.root / "runs" / match
     aside = app.root / "replaced" / f"{match}-{time.strftime('%Y%m%d-%H%M%S')}"
-    if folder.exists():   # replace: what is here is put aside, whole
+    if folder.exists():  # replace: what is here is put aside, whole
         try:
             previous = app.run_dir(app.config(match)).resolve()
-        except Exception:   # a match file that cannot be read any more: its results are where they would be
+        except Exception:  # a match file that cannot be read any more: its results are where they would be
             previous = run.resolve()
         aside.mkdir(parents=True)
         folder.replace(aside / "match")
@@ -163,25 +194,34 @@ def import_match(app, bundle: Path, mode: str = "new") -> dict:
     exchange.extract(bundle, "match", folder)
     with zipfile.ZipFile(bundle) as archive:
         dated = exchange.written(archive.getinfo("match/match.yaml"))
-    (folder / "match.yaml").write_text("# NitoMatch football match file (imported from another computer).\n"
-                                       + yaml.safe_dump(document, allow_unicode=True, sort_keys=False),
-                                       encoding="utf-8")
-    exchange.keep_date(folder / "match.yaml", dated)   # written now, but no newer than it was: nothing to redo
+    (folder / "match.yaml").write_text(
+        "# NitoMatch football match file (imported from another computer).\n"
+        + yaml.safe_dump(document, allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
+    exchange.keep_date(folder / "match.yaml", dated)  # written now, but no newer than it was: nothing to redo
     if kind != "setup":
         exchange.extract(bundle, "run", run)
         # the video each camera's results were made from: a copy of it on this computer is newer than they are,
         # and is still the same video (see app.same_video): nothing to analyse again
         from .app import VIDEO_MARK
+
         for video in info.get("videos", []):
             results = run / str(video.get("camera"))
             if video.get("role") == "file" and video.get("size_bytes") and results.is_dir():
-                (results / VIDEO_MARK).write_text(json.dumps({"name": video.get("name"),
-                                                              "size_bytes": video["size_bytes"]}), encoding="utf-8")
+                (results / VIDEO_MARK).write_text(
+                    json.dumps({"name": video.get("name"), "size_bytes": video["size_bytes"]}), encoding="utf-8"
+                )
     for key in [k for k in (*app._boxes, *app._people) if k[0] == match]:
         app._boxes.pop(key, None)
         app._people.pop(key, None)
-    return {"id": match, "name": info.get("name") or match, "kind": kind, "videos": videos,
-            "aside": aside.name if aside.exists() else None}
+    return {
+        "id": match,
+        "name": info.get("name") or match,
+        "kind": kind,
+        "videos": videos,
+        "aside": aside.name if aside.exists() else None,
+    }
 
 
 def adopt_nitofoot(app, project: Path, match: str, link: bool = False, mode: str = "new") -> dict:
@@ -195,12 +235,17 @@ def adopt_nitofoot(app, project: Path, match: str, link: bool = False, mode: str
 
     from .app import slug
     from .config import ConfigError, load
+
     project = Path(project).resolve()
     fiche = project / "data" / "matches" / match / "match.yaml"
     if not fiche.exists():
         found = ", ".join(sorted(p.parent.name for p in (project / "data" / "matches").glob("*/match.yaml"))) or "none"
-        raise LookupError(tr(f"no match {match!r} in {project} (matches there: {found})",
-                             f"pas de match {match!r} dans {project} (matchs présents : {found})"))
+        raise LookupError(
+            tr(
+                f"no match {match!r} in {project} (matches there: {found})",
+                f"pas de match {match!r} dans {project} (matchs présents : {found})",
+            )
+        )
     try:
         config = load(fiche)
     except ConfigError as error:
@@ -229,7 +274,7 @@ def adopt_nitofoot(app, project: Path, match: str, link: bool = False, mode: str
             entry["source"] = str(Path(camera.source).resolve())
         entry.pop("calibration", None)
         videos.append({"camera": camera.id, "name": Path(camera.file).name, "found": Path(camera.file).exists()})
-    if folder.exists():   # replace: what is here is put aside, whole
+    if folder.exists():  # replace: what is here is put aside, whole
         previous = app.run_dir(app.config(name)).resolve()
         aside.mkdir(parents=True)
         folder.replace(aside / "match")
@@ -240,23 +285,31 @@ def adopt_nitofoot(app, project: Path, match: str, link: bool = False, mode: str
         calibration = Path(camera.calibration or fiche.parent / "calib" / f"{camera.id}.json")
         for path in sorted(calibration.parent.glob(f"{calibration.stem}.*")) if calibration.exists() else []:
             if path.is_file():
-                shutil.copy2(path, folder / "calib" / f"{camera.id}{path.name[len(calibration.stem):]}")
-    (folder / "match.yaml").write_text("# NitoMatch football match file (brought in from a NitoFoot project).\n"
-                                       + yaml.safe_dump(document, allow_unicode=True, sort_keys=False),
-                                       encoding="utf-8")
-    exchange.keep_date(folder / "match.yaml", fiche.stat().st_mtime)   # no newer than it was: nothing to redo
+                shutil.copy2(path, folder / "calib" / f"{camera.id}{path.name[len(calibration.stem) :]}")
+    (folder / "match.yaml").write_text(
+        "# NitoMatch football match file (brought in from a NitoFoot project).\n"
+        + yaml.safe_dump(document, allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
+    exchange.keep_date(folder / "match.yaml", fiche.stat().st_mtime)  # no newer than it was: nothing to redo
     copied = 0
     if not link and results.exists():
         for path in sorted(results.rglob("*")):
             relative = path.relative_to(results)
             if not path.is_file() or ".part" in path.name or path.suffix.lower() in exchange.VIDEO_SUFFIXES:
-                continue   # the videos made from the results (top view clips) are made again when asked
+                continue  # the videos made from the results (top view clips) are made again when asked
             target = run / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, target)
             copied += 1
-    return {"id": name, "name": config.name, "videos": videos, "files": copied, "results": str(results if link else run),
-            "aside": aside.name if aside.exists() else None}
+    return {
+        "id": name,
+        "name": config.name,
+        "videos": videos,
+        "files": copied,
+        "results": str(results if link else run),
+        "aside": aside.name if aside.exists() else None,
+    }
 
 
 def _read(bundle: Path, name: str) -> str:
@@ -268,6 +321,7 @@ def relink_video(app, match: str, camera: str, video: str) -> str:
     """Points a camera at its video on this computer, nothing else: the match file's path changes, the
     results, the cut and the calibration stay. For a match brought from another computer."""
     import yaml
+
     full = app.safe_video(video)
     config = app.config(match)
     fiche = Path(config.path)
@@ -276,8 +330,11 @@ def relink_video(app, match: str, camera: str, video: str) -> str:
     if entry is None:
         raise LookupError(f"no camera {camera!r}")
     entry["file"] = str(full)
-    fiche.write_text("# NitoMatch football match file (video located by the interface).\n"
-                     + yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    fiche.write_text(
+        "# NitoMatch football match file (video located by the interface).\n"
+        + yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
     app._lengths.pop(str(full), None)
     return camera
 

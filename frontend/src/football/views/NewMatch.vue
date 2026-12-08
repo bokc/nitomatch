@@ -30,7 +30,12 @@ const form = reactive({
   name: '',
   date: today.toISOString().slice(0, 10),
   teams: [
-    { name: t('football.new.teamA'), colour: 'white', goalkeeper: 'rotating' as GoalkeeperHabit, goalkeeper_colour: '' },
+    {
+      name: t('football.new.teamA'),
+      colour: 'white',
+      goalkeeper: 'rotating' as GoalkeeperHabit,
+      goalkeeper_colour: '',
+    },
     { name: t('football.new.teamB'), colour: '', goalkeeper: 'rotating' as GoalkeeperHabit, goalkeeper_colour: '' },
   ],
   roster: [[], []] as string[][],
@@ -43,12 +48,18 @@ const form = reactive({
 // the games the analysis knows (5 to 11 a side) and the pitch of each: asked to the server, which decides
 const formats = ref<Formats>({ min: 5, max: 11, default: 5, pitches: {} })
 const perSide = computed(() => Number(form.game.players) || formats.value.default)
-const gameOk = computed(() => Number.isInteger(perSide.value) && perSide.value >= formats.value.min && perSide.value <= formats.value.max)
+const gameOk = computed(
+  () => Number.isInteger(perSide.value) && perSide.value >= formats.value.min && perSide.value <= formats.value.max,
+)
 const pitch = computed(() => formats.value.pitches[String(perSide.value)])
 const defaultName = computed(() =>
   t(perSide.value === 5 ? 'football.new.defaultName' : 'football.new.defaultNameOf', {
     n: perSide.value,
-    date: new Date(form.date || today).toLocaleDateString(locale.value === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
+    date: new Date(form.date || today).toLocaleDateString(locale.value === 'fr' ? 'fr-FR' : 'en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }),
   }),
 )
 
@@ -125,7 +136,10 @@ function move(k: number, by: number) {
 }
 const nameOf = (path: string) => videos.value.find((v) => v.path === path)?.name || path.split('/').pop() || path
 function addPlayer(k: number) {
-  for (const name of form.typing[k].split(/[,\n]/).map((n) => n.trim()).filter(Boolean)) {
+  for (const name of form.typing[k]
+    .split(/[,\n]/)
+    .map((n) => n.trim())
+    .filter(Boolean)) {
     if (!form.roster.flat().includes(name)) form.roster[k].push(name)
   }
   form.typing[k] = ''
@@ -134,9 +148,16 @@ function addPlayer(k: number) {
 const blocking = computed(() => chosen.value.filter((p) => advice(p)?.verdict === 'error'))
 const longest = computed(() => Math.max(0, ...chosen.value.map((p) => advice(p)?.duration_s || 0)))
 const detectTime = computed(() => chosen.value.reduce((s, p) => s + (advice(p)?.detect_minutes || 0), 0))
-const valid = computed(() => [chosen.value.length > 0, form.teams.every((x) => x.name.trim()), true, gameOk.value, true])
+const valid = computed(() => [
+  chosen.value.length > 0,
+  form.teams.every((x) => x.name.trim()),
+  true,
+  gameOk.value,
+  true,
+])
 const can = (k: number) => valid.value.slice(0, k).every(Boolean)
-const colourName = (value: string) => (value ? t(`football.colour.${colourKey(value)}`) : t('football.composition.mixed'))
+const colourName = (value: string) =>
+  value ? t(`football.colour.${colourKey(value)}`) : t('football.composition.mixed')
 const verdictClass = (v: string) => (v === 'error' ? 'error' : v === 'warn' ? 'uploaded' : 'done')
 
 async function create() {
@@ -151,7 +172,11 @@ async function create() {
       teams: form.teams,
       players,
       pitch: { length_m: form.pitch.length_m || null, width_m: form.pitch.width_m || null },
-      game: { players_per_side: perSide.value, referee: form.game.referee, referee_colour: form.game.referee ? form.game.referee_colour : '' },
+      game: {
+        players_per_side: perSide.value,
+        referee: form.game.referee,
+        referee_colour: form.game.referee ? form.game.referee_colour : '',
+      },
       known: { score: form.score },
     })
     router.push({ name: 'football-match', params: { id, tab: 'analysis' } })
@@ -189,14 +214,24 @@ async function create() {
             <h2>{{ t('football.new.videos.title') }}</h2>
             <small>{{ t('football.new.videos.help') }}</small>
           </div>
-          <label class="btn">{{ t('football.new.videos.send') }}<input type="file" accept="video/*" multiple hidden @change="send" /></label>
+          <label class="btn"
+            >{{ t('football.new.videos.send') }}<input type="file" accept="video/*" multiple hidden @change="send"
+          /></label>
         </header>
         <div v-for="u in uploads" :key="u.name" class="stack tight">
           <small>
             {{ u.name }}
-            {{ u.error ? `— ${u.error}` : u.progress < 1 ? `${Math.round(u.progress * 100)} %` : `— ${t('football.new.videos.sent')}` }}
+            {{
+              u.error
+                ? `— ${u.error}`
+                : u.progress < 1
+                  ? `${Math.round(u.progress * 100)} %`
+                  : `— ${t('football.new.videos.sent')}`
+            }}
           </small>
-          <div v-if="!u.error && u.progress < 1" class="progress thin"><div :style="{ width: u.progress * 100 + '%' }"></div></div>
+          <div v-if="!u.error && u.progress < 1" class="progress thin">
+            <div :style="{ width: u.progress * 100 + '%' }"></div>
+          </div>
         </div>
 
         <div v-if="chosen.length" class="stack">
@@ -204,23 +239,52 @@ async function create() {
           <article v-for="(path, k) in chosen" :key="path" class="camera">
             <div class="spread">
               <div class="row">
-                <span class="badge">{{ t('football.camera', { n: k + 1 }) }}</span><b class="name">{{ nameOf(path) }}</b>
+                <span class="badge">{{ t('football.camera', { n: k + 1 }) }}</span><b class="name">{{
+                  nameOf(path)
+                }}</b>
               </div>
               <div class="row">
-                <button type="button" class="btn ghost sm" :disabled="k === 0" :aria-label="t('football.new.videos.up')" @click="move(k, -1)">↑</button>
-                <button type="button" class="btn ghost sm" :disabled="k === chosen.length - 1" :aria-label="t('football.new.videos.down')" @click="move(k, 1)">↓</button>
-                <button type="button" class="btn ghost sm" :aria-label="t('football.remove')" @click="toggle(path)">✕</button>
+                <button
+                  type="button"
+                  class="btn ghost sm"
+                  :disabled="k === 0"
+                  :aria-label="t('football.new.videos.up')"
+                  @click="move(k, -1)"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  class="btn ghost sm"
+                  :disabled="k === chosen.length - 1"
+                  :aria-label="t('football.new.videos.down')"
+                  @click="move(k, 1)"
+                >
+                  ↓
+                </button>
+                <button type="button" class="btn ghost sm" :aria-label="t('football.remove')" @click="toggle(path)">
+                  ✕
+                </button>
               </div>
             </div>
             <small v-if="checking(path)" class="muted">{{ t('football.new.videos.checking') }}</small>
-            <small v-else-if="checkError(path)" class="muted">{{ t('football.new.videos.checkFailed', { msg: checkError(path) }) }}</small>
+            <small v-else-if="checkError(path)" class="muted">{{
+              t('football.new.videos.checkFailed', { msg: checkError(path) })
+            }}</small>
             <template v-else-if="advice(path)">
               <div class="row facts">
-                <span class="badge" :class="verdictClass(advice(path)!.verdict)">{{ t(`football.new.videos.quality.${advice(path)!.verdict}`) }}</span>
-                <small>{{ duration(advice(path)!.duration_s) }} · {{ t('football.megabytes', { n: num(advice(path)!.size_mb) }) }}</small>
+                <span class="badge" :class="verdictClass(advice(path)!.verdict)">{{
+                  t(`football.new.videos.quality.${advice(path)!.verdict}`)
+                }}</span>
+                <small
+                  >{{ duration(advice(path)!.duration_s) }} ·
+                  {{ t('football.megabytes', { n: num(advice(path)!.size_mb) }) }}</small
+                >
               </div>
               <ul class="checks">
-                <li v-for="i in advice(path)!.items" :key="i.title" :class="i.level"><b>{{ i.title }}</b> — {{ i.text }}</li>
+                <li v-for="i in advice(path)!.items" :key="i.title" :class="i.level">
+                  <b>{{ i.title }}</b> — {{ i.text }}
+                </li>
               </ul>
             </template>
           </article>
@@ -231,7 +295,9 @@ async function create() {
           <small v-if="!videos.length" class="muted">{{ t('football.new.videos.none') }}</small>
           <label v-for="v in videos" :key="v.path" class="check video">
             <input type="checkbox" :checked="chosen.includes(v.path)" @change="toggle(v.path)" />
-            <span><b>{{ v.name }}</b> <small>{{ v.folder }} · {{ t('football.megabytes', { n: v.size_mb }) }}</small></span>
+            <span
+              ><b>{{ v.name }}</b> <small>{{ v.folder }} · {{ t('football.megabytes', { n: v.size_mb }) }}</small></span
+            >
           </label>
         </div>
       </div>
@@ -260,15 +326,22 @@ async function create() {
               :aria-label="colourName(v)"
               @click="x.colour = v"
             ></button>
-            <button type="button" class="btn sm" :class="{ primary: x.colour === '' }" @click="x.colour = ''">{{ t('football.composition.mixed') }}</button>
+            <button type="button" class="btn sm" :class="{ primary: x.colour === '' }" @click="x.colour = ''">
+              {{ t('football.composition.mixed') }}
+            </button>
           </div>
-          <small class="muted">{{ x.colour === '' ? t('football.composition.mixedHelp') : colourName(x.colour) }}</small>
+          <small class="muted">{{
+            x.colour === '' ? t('football.composition.mixedHelp') : colourName(x.colour)
+          }}</small>
         </div>
         <div class="stack tight">
           <small class="label">{{ t('football.composition.goalkeeper') }}</small>
           <label v-for="g in GOALKEEPERS" :key="g" class="check">
             <input v-model="x.goalkeeper" type="radio" :value="g" />
-            <span><b>{{ t(`football.goalkeeper.${g}`) }}</b><template v-if="g !== 'none'"> — {{ t(`football.new.goalkeeperHelp.${g}`) }}</template></span>
+            <span
+              ><b>{{ t(`football.goalkeeper.${g}`) }}</b
+              ><template v-if="g !== 'none'"> — {{ t(`football.new.goalkeeperHelp.${g}`) }}</template></span
+            >
           </label>
         </div>
         <label v-if="x.goalkeeper !== 'none'" class="field">
@@ -287,13 +360,27 @@ async function create() {
         <h2><span class="dot" :style="{ background: swatch(x.colour) || 'var(--dim)' }"></span> {{ x.name }}</h2>
         <small class="muted">{{ t('football.new.players.help') }}</small>
         <div class="row add">
-          <input v-model="form.typing[k]" type="text" :placeholder="t('football.composition.addHelp')" @keyup.enter="addPlayer(k)" />
-          <button type="button" class="btn sm" :disabled="!form.typing[k].trim()" @click="addPlayer(k)">{{ t('football.add') }}</button>
+          <input
+            v-model="form.typing[k]"
+            type="text"
+            :placeholder="t('football.composition.addHelp')"
+            @keyup.enter="addPlayer(k)"
+          />
+          <button type="button" class="btn sm" :disabled="!form.typing[k].trim()" @click="addPlayer(k)">
+            {{ t('football.add') }}
+          </button>
         </div>
         <div class="row">
           <span v-for="(name, n) in form.roster[k]" :key="name" class="badge person">
             {{ name }}
-            <button type="button" class="x" :aria-label="t('football.composition.remove', { name })" @click="form.roster[k].splice(n, 1)">✕</button>
+            <button
+              type="button"
+              class="x"
+              :aria-label="t('football.composition.remove', { name })"
+              @click="form.roster[k].splice(n, 1)"
+            >
+              ✕
+            </button>
           </span>
           <small v-if="!form.roster[k].length" class="muted">{{ t('football.new.players.none') }}</small>
         </div>
@@ -304,24 +391,43 @@ async function create() {
     <section v-else-if="step === 3" class="cards">
       <div class="panel">
         <h2>{{ t('football.new.match.title') }}</h2>
-        <label class="field">{{ t('football.name') }}<input v-model="form.name" type="text" :placeholder="defaultName" /></label>
+        <label class="field"
+          >{{ t('football.name') }}<input v-model="form.name" type="text" :placeholder="defaultName"
+        /></label>
         <label class="field">{{ t('football.new.match.date') }}<input v-model="form.date" type="date" /></label>
       </div>
       <div class="panel">
         <h2>{{ t('football.game.title') }}</h2>
         <label class="field">
           {{ t('football.game.players') }}
-          <input v-model="form.game.players" type="number" :min="formats.min" :max="formats.max" step="1" inputmode="numeric" />
+          <input
+            v-model="form.game.players"
+            type="number"
+            :min="formats.min"
+            :max="formats.max"
+            step="1"
+            inputmode="numeric"
+          />
         </label>
         <small class="muted">
           {{ t('football.game.playersHelp', { min: formats.min, max: formats.max }) }}
           <template v-if="gameOk && pitch"> {{ t(`football.game.onPitch.${pitch.kind}`) }}</template>
         </small>
-        <p v-if="!gameOk" class="error-box">{{ t('football.game.playersWrong', { min: formats.min, max: formats.max }) }}</p>
+        <p v-if="!gameOk" class="error-box">
+          {{ t('football.game.playersWrong', { min: formats.min, max: formats.max }) }}
+        </p>
         <div class="stack tight">
           <small class="label">{{ t('football.game.referee') }}</small>
-          <label class="check"><input v-model="form.game.referee" type="radio" :value="false" /><span>{{ t('football.game.refereeNo') }}</span></label>
-          <label class="check"><input v-model="form.game.referee" type="radio" :value="true" /><span>{{ t('football.game.refereeYes') }}</span></label>
+          <label class="check"
+            ><input v-model="form.game.referee" type="radio" :value="false" /><span>{{
+              t('football.game.refereeNo')
+            }}</span></label
+          >
+          <label class="check"
+            ><input v-model="form.game.referee" type="radio" :value="true" /><span>{{
+              t('football.game.refereeYes')
+            }}</span></label
+          >
         </div>
         <template v-if="form.game.referee">
           <label class="field">
@@ -331,28 +437,44 @@ async function create() {
               <option v-for="[v] in COLOURS" :key="v" :value="v">{{ colourName(v) }}</option>
             </select>
           </label>
-          <small class="muted">{{ form.game.referee_colour ? t('football.game.refereeHelp') : t('football.game.refereeNoColourHelp') }}</small>
+          <small class="muted">{{
+            form.game.referee_colour ? t('football.game.refereeHelp') : t('football.game.refereeNoColourHelp')
+          }}</small>
         </template>
       </div>
       <div class="panel">
-        <h2>{{ t('football.known.title') }} <small class="muted">{{ t('football.optional') }}</small></h2>
+        <h2>
+          {{ t('football.known.title') }} <small class="muted">{{ t('football.optional') }}</small>
+        </h2>
         <small class="muted">{{ t('football.new.match.scoreHelp') }}</small>
         <div class="row">
           <label v-for="(x, k) in form.teams" :key="k" class="field score">
             {{ t('football.known.goalsOf', { team: x.name }) }}
-            <input v-model="form.score['AB'[k] as 'A' | 'B']" type="number" min="0" inputmode="numeric" placeholder="?" />
+            <input
+              v-model="form.score['AB'[k] as 'A' | 'B']"
+              type="number"
+              min="0"
+              inputmode="numeric"
+              placeholder="?"
+            />
           </label>
         </div>
       </div>
       <div class="panel">
-        <h2>{{ t('football.new.match.pitch') }} <small class="muted">{{ t('football.optional') }}</small></h2>
+        <h2>
+          {{ t('football.new.match.pitch') }} <small class="muted">{{ t('football.optional') }}</small>
+        </h2>
         <small class="muted">
           {{ t('football.new.match.pitchHelp') }}
           <template v-if="pitch"> {{ t(`football.new.match.pitchSize.${pitch.kind}`) }}</template>
         </small>
         <div class="row">
-          <label class="field score">{{ t('football.new.match.length') }}<input v-model="form.pitch.length_m" type="number" step="0.1" min="10" /></label>
-          <label class="field score">{{ t('football.new.match.width') }}<input v-model="form.pitch.width_m" type="number" step="0.1" min="5" /></label>
+          <label class="field score"
+            >{{ t('football.new.match.length') }}<input v-model="form.pitch.length_m" type="number" step="0.1" min="10"
+          /></label>
+          <label class="field score"
+            >{{ t('football.new.match.width') }}<input v-model="form.pitch.width_m" type="number" step="0.1" min="5"
+          /></label>
         </div>
       </div>
     </section>
@@ -367,22 +489,33 @@ async function create() {
         </li>
         <li v-for="(x, k) in form.teams" :key="k">
           <span class="dot" :style="{ background: swatch(x.colour) || 'var(--dim)' }"></span>
-          <b> {{ x.name }}</b>: {{ colourName(x.colour).toLowerCase() }}, {{ t('football.new.check.goalkeeper', { habit: t(`football.goalkeeper.${x.goalkeeper}`).toLowerCase() })
+          <b> {{ x.name }}</b>: {{ colourName(x.colour).toLowerCase() }},
+          {{ t('football.new.check.goalkeeper', { habit: t(`football.goalkeeper.${x.goalkeeper}`).toLowerCase() })
           }}<template v-if="form.roster[k].length">, {{ t('football.nPlayers', form.roster[k].length) }}</template>
         </li>
         <li>
-          <b>{{ t('football.game.aSide', { n: perSide }) }}</b>: {{ form.game.referee ? t('football.game.withReferee') : t('football.game.noReferee')
-          }}<template v-if="form.game.referee && form.game.referee_colour"> ({{ colourName(form.game.referee_colour).toLowerCase() }})</template>
+          <b>{{ t('football.game.aSide', { n: perSide }) }}</b>:
+          {{ form.game.referee ? t('football.game.withReferee') : t('football.game.noReferee')
+          }}<template v-if="form.game.referee && form.game.referee_colour">
+            ({{ colourName(form.game.referee_colour).toLowerCase() }})</template
+          >
         </li>
-        <li v-if="form.score.A !== '' || form.score.B !== ''">{{ t('football.new.check.score', { a: form.score.A || 0, b: form.score.B || 0 }) }}</li>
+        <li v-if="form.score.A !== '' || form.score.B !== ''">
+          {{ t('football.new.check.score', { a: form.score.A || 0, b: form.score.B || 0 }) }}
+        </li>
       </ul>
-      <p v-if="blocking.length" class="error-box">{{ t('football.new.check.weak', { videos: blocking.map(nameOf).join(', ') }) }}</p>
+      <p v-if="blocking.length" class="error-box">
+        {{ t('football.new.check.weak', { videos: blocking.map(nameOf).join(', ') }) }}
+      </p>
       <div class="next">
         <b>{{ t('football.new.check.then') }}</b>
         <ol>
           <li>{{ t('football.new.check.calibrate') }}</li>
           <li>
-            {{ t('football.new.check.analyse') }}<template v-if="detectTime"> {{ t('football.new.check.about', { time: duration(detectTime * 60 * 1.15) }) }}</template>.
+            {{ t('football.new.check.analyse')
+            }}<template v-if="detectTime">
+              {{ t('football.new.check.about', { time: duration(detectTime * 60 * 1.15) }) }}</template
+            >.
             {{ t('football.new.check.close') }}
           </li>
           <li>{{ t('football.new.check.name') }}</li>
@@ -396,7 +529,15 @@ async function create() {
       <button type="button" class="btn" :disabled="step === 0" @click="step--">← {{ t('football.previous') }}</button>
       <span class="grow"></span>
       <small v-if="step === 0 && !chosen.length" class="muted">{{ t('football.new.videos.pick') }}</small>
-      <button v-if="step < STEPS.length - 1" type="button" class="btn primary go" :disabled="!valid[step]" @click="step++">{{ t('football.forward') }} →</button>
+      <button
+        v-if="step < STEPS.length - 1"
+        type="button"
+        class="btn primary go"
+        :disabled="!valid[step]"
+        @click="step++"
+      >
+        {{ t('football.forward') }} →
+      </button>
       <button v-else type="button" class="btn primary go" :disabled="busy || !chosen.length || !gameOk" @click="create">
         {{ busy ? t('football.new.creating') : t('football.new.create') }}
       </button>

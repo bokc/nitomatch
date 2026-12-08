@@ -33,7 +33,8 @@ const chosen = reactive<Record<string, Record<string, string>>>({})
 const error = ref('')
 const saving = ref('')
 
-const teamName = (id: string) => (id === 'other' ? t('football.colourGroups.nobody') : props.teams.find((x) => x.id === id)?.name || id)
+const teamName = (id: string) =>
+  id === 'other' ? t('football.colourGroups.nobody') : props.teams.find((x) => x.id === id)?.name || id
 async function load() {
   error.value = ''
   try {
@@ -41,7 +42,10 @@ async function load() {
     for (const c of cameras.value) {
       // a group of a team the owner already gave colours for: that team; the rest: the analysis decides
       chosen[c.camera] = Object.fromEntries(
-        c.groups.map((g) => [g.group, g.role === 'outsider' && c.given.other ? 'other' : c.given[g.team] && g.role === 'player' ? g.team : '']),
+        c.groups.map((g) => [
+          g.group,
+          g.role === 'outsider' && c.given.other ? 'other' : c.given[g.team] && g.role === 'player' ? g.team : '',
+        ]),
       )
     }
   } catch (e) {
@@ -77,7 +81,9 @@ async function save(c: CameraColours) {
         <h2>{{ t('football.colourGroups.title') }}</h2>
         <small>{{ t('football.colourGroups.help') }}</small>
       </div>
-      <button class="btn ghost sm" @click="toggle">{{ open ? t('football.fold') : t('football.colourGroups.show') }}</button>
+      <button class="btn ghost sm" @click="toggle">
+        {{ open ? t('football.fold') : t('football.colourGroups.show') }}
+      </button>
     </header>
     <template v-if="open">
       <p v-if="error" class="error-box">{{ error }}</p>
@@ -91,8 +97,13 @@ async function save(c: CameraColours) {
             <img v-for="src in g.pictures.slice(0, 5)" :key="src" :src="src" loading="lazy" alt="" />
           </div>
           <div class="stack tight choice">
-            <small>{{ t('football.colourGroups.seen', { min: g.minutes }) }} <b>{{ teamName(g.team) }}</b></small>
-            <select v-model="chosen[c.camera][g.group]" :aria-label="t('football.colourGroups.teamOf', { group: g.group })">
+            <small
+              >{{ t('football.colourGroups.seen', { min: g.minutes }) }} <b>{{ teamName(g.team) }}</b></small
+            >
+            <select
+              v-model="chosen[c.camera][g.group]"
+              :aria-label="t('football.colourGroups.teamOf', { group: g.group })"
+            >
               <option value="">{{ t('football.colourGroups.auto') }}</option>
               <option v-for="x in teams" :key="x.id" :value="x.id">{{ x.name }}</option>
               <option value="other">{{ t('football.colourGroups.other') }}</option>

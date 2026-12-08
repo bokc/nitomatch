@@ -61,13 +61,15 @@ const remembered = () => {
     return null
   }
 }
-const startAt = () => (props.arg != null && props.arg !== '' && !Number.isNaN(Number(props.arg)) ? Number(props.arg) : null)
+const startAt = () =>
+  props.arg != null && props.arg !== '' && !Number.isNaN(Number(props.arg)) ? Number(props.arg) : null
 onMounted(async () => {
   try {
     data.value = await api.positions(props.match)
     const all = Object.keys(data.value.cameras)
     const kept = remembered()
-    camera.value = kept === 'all' && all.length > 1 ? 'all' : kept && all.includes(kept) ? kept : all.length > 1 ? 'all' : all[0]
+    camera.value =
+      kept === 'all' && all.length > 1 ? 'all' : kept && all.includes(kept) ? kept : all.length > 1 ? 'all' : all[0]
     clipCamera.value = all[0]
     draw()
     loadFix()
@@ -127,7 +129,9 @@ async function loadFix() {
   }
 }
 const canFix = computed(() => !!fix.value?.positions)
-const people = computed(() => Object.entries(data.value?.players || {}).map(([id, p]) => ({ id, name: p.name, team: p.team })))
+const people = computed(() =>
+  Object.entries(data.value?.players || {}).map(([id, p]) => ({ id, name: p.name, team: p.team })),
+)
 const aboutAction = (e: MatchEvent) => (fix.value?.corrections || []).filter((c) => landsOn(c, e))
 function markOf(e: MatchEvent): ReviewMark | null {
   const mine = aboutAction(e)
@@ -215,7 +219,8 @@ function seek(s: number, scroll = false) {
     // the video back in sight when part of it is not (the list is under it on a phone)
     nextTick(() => {
       const box = stage.value?.getBoundingClientRect()
-      if (box && (box.top < BAR - 12 || box.bottom > window.innerHeight)) stage.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      if (box && (box.top < BAR - 12 || box.bottom > window.innerHeight))
+        stage.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
   }
 }
@@ -300,7 +305,14 @@ function drawOne(id: string) {
     const xy = placeAt(p.rows, s) // never blinking: a player lost for a moment is drawn lighter where he goes
     if (!xy) continue
     const keeper = p.role === 'goalkeeper'
-    players.push({ x: xy.x, y: xy.y, lost: xy.lost, keeper, label: labels.value[pid], colour: colours[keeper ? `${p.team}-goalkeeper` : (p.team ?? '')] || '#b4b4b4' })
+    players.push({
+      x: xy.x,
+      y: xy.y,
+      lost: xy.lost,
+      keeper,
+      label: labels.value[pid],
+      colour: colours[keeper ? `${p.team}-goalkeeper` : (p.team ?? '')] || '#b4b4b4',
+    })
   }
   const ball = at(d.ball, s, 0.15)
   const trail: [number, number][] = []
@@ -369,7 +381,12 @@ async function exportClip() {
   try {
     const id = clipCamera.value
     const start = Math.max(0, Math.floor(matchTime.value - offset(id)))
-    const j = await api.minimap(props.match, { camera: id, start, duration: clip.value || null, video_lang: videoLang.value })
+    const j = await api.minimap(props.match, {
+      camera: id,
+      start,
+      duration: clip.value || null,
+      video_lang: videoLang.value,
+    })
     job.value = j
     stop = followJob(j.id, (state) => {
       job.value = { ...state, result: j.result }
@@ -406,7 +423,9 @@ async function cancelClip() {
             <h2>{{ t('football.tabs.video') }}</h2>
             <div class="seg sm" role="group" :aria-label="t('football.analysis.col.camera')">
               <button v-for="id in ids" :key="id" :class="{ on: camera === id }" @click="camera = id">{{ id }}</button>
-              <button v-if="ids.length > 1" :class="{ on: camera === 'all' }" @click="camera = 'all'">{{ t('football.video.allCameras', { n: ids.length }) }}</button>
+              <button v-if="ids.length > 1" :class="{ on: camera === 'all' }" @click="camera = 'all'">
+                {{ t('football.video.allCameras', { n: ids.length }) }}
+              </button>
             </div>
           </div>
           <div ref="stage" class="stage" :class="{ several, sideways }">
@@ -420,15 +439,31 @@ async function cancelClip() {
                 preload="metadata"
                 @loadedmetadata="loaded(id, $event)"
               ></video>
-              <canvas v-show="overlay" :ref="(el) => setCanvas(id, el)" class="minimap" :aria-label="t('football.video.topView')"></canvas>
+              <canvas
+                v-show="overlay"
+                :ref="(el) => setCanvas(id, el)"
+                class="minimap"
+                :aria-label="t('football.video.topView')"
+              ></canvas>
               <span v-if="several" class="cam-name">{{ id }}</span>
             </div>
           </div>
           <div v-if="several" class="controls">
-            <button class="btn sm" :aria-label="playing ? t('football.pause') : t('football.play')" @click="toggle">{{ playing ? '❚❚' : '▶' }}</button>
+            <button class="btn sm" :aria-label="playing ? t('football.pause') : t('football.play')" @click="toggle">
+              {{ playing ? '❚❚' : '▶' }}
+            </button>
             <button class="btn sm" :aria-label="t('football.tag.back5')" @click="jump(-5)">−5 s</button>
             <button class="btn sm" :aria-label="t('football.tag.forward5')" @click="jump(5)">+5 s</button>
-            <input type="range" class="seek" min="0" :max="length || 0" step="0.1" :value="now" :aria-label="t('football.tag.moment')" @input="scrub" />
+            <input
+              type="range"
+              class="seek"
+              min="0"
+              :max="length || 0"
+              step="0.1"
+              :value="now"
+              :aria-label="t('football.tag.moment')"
+              @input="scrub"
+            />
             <span class="time">{{ clock(matchTime) }} / {{ clock(length + offset(lead)) }}</span>
             <select v-model.number="rate" class="pick" :aria-label="t('football.video.speed')">
               <option :value="0.5">×0.5</option>
@@ -438,12 +473,25 @@ async function cancelClip() {
           </div>
 
           <div class="row options">
-            <label class="check"><input v-model="overlay" type="checkbox" /> {{ t('football.video.topViewShort') }}</label>
+            <label class="check"
+              ><input v-model="overlay" type="checkbox" /> {{ t('football.video.topViewShort') }}</label
+            >
             <label class="check"><input v-model="names" type="checkbox" /> {{ t('football.video.names') }}</label>
-            <label class="row">{{ t('football.video.size') }} <input v-model.number="size" type="range" min="0.22" max="0.6" step="0.02" class="range" /></label>
+            <label class="row"
+              >{{ t('football.video.size') }}
+              <input v-model.number="size" type="range" min="0.22" max="0.6" step="0.02" class="range"
+            /></label>
             <label class="row">
               {{ t('football.video.pitch') }}
-              <input v-model.number="opacity" type="range" min="0.15" max="0.9" step="0.05" class="range" :aria-label="t('football.video.opacity')" />
+              <input
+                v-model.number="opacity"
+                type="range"
+                min="0.15"
+                max="0.9"
+                step="0.05"
+                class="range"
+                :aria-label="t('football.video.opacity')"
+              />
             </label>
           </div>
         </template>
@@ -452,21 +500,40 @@ async function cancelClip() {
           <header class="side-head">
             <div class="spread">
               <div class="seg sm" role="group">
-                <button :class="{ on: pane === 'actions' }" @click="pane = 'actions'">{{ t('football.results.actions') }}</button>
+                <button :class="{ on: pane === 'actions' }" @click="pane = 'actions'">
+                  {{ t('football.results.actions') }}
+                </button>
                 <button v-if="canFix" :class="{ on: pane === 'corrections' }" @click="pane = 'corrections'">
                   {{ t('football.fix.corrections') }} <span class="n">{{ fix?.corrections.length || 0 }}</span>
                 </button>
               </div>
-              <button v-if="canFix" class="btn sm" :title="t('football.fix.addHelp', { time: clock(matchTime) })" @click="add">＋ {{ t('football.fix.add') }}</button>
+              <button
+                v-if="canFix"
+                class="btn sm"
+                :title="t('football.fix.addHelp', { time: clock(matchTime) })"
+                @click="add"
+              >
+                ＋ {{ t('football.fix.add') }}
+              </button>
             </div>
             <small v-if="pane === 'actions'">
-              {{ t('football.video.clickAction', { s: LEAD_S }) }}<template v-if="canFix"> · {{ t('football.fix.pencil') }}</template>
+              {{ t('football.video.clickAction', { s: LEAD_S })
+              }}<template v-if="canFix"> · {{ t('football.fix.pencil') }}</template>
             </small>
             <small v-else>{{ t('football.fix.listHelp') }}</small>
           </header>
           <div class="side-body">
             <div v-if="adding !== null" class="adding">
-              <ActionEditor :event="null" :t="adding" :players="people" :teams="teams" :events="events" :saving="saving" @save="saveNew" @cancel="adding = null" />
+              <ActionEditor
+                :event="null"
+                :t="adding"
+                :players="people"
+                :teams="teams"
+                :events="events"
+                :saving="saving"
+                @save="saveNew"
+                @cancel="adding = null"
+              />
             </div>
             <ActionsList
               v-show="pane === 'actions'"
@@ -521,43 +588,52 @@ async function cancelClip() {
         </template>
 
         <template #below>
-        <section class="panel share">
-          <header>
-            <div class="stack">
-              <h3>{{ t('football.video.clip') }}</h3>
-              <small>{{ t('football.video.clipHelp', { time: clock(matchTime) }) }}</small>
+          <section class="panel share">
+            <header>
+              <div class="stack">
+                <h3>{{ t('football.video.clip') }}</h3>
+                <small>{{ t('football.video.clipHelp', { time: clock(matchTime) }) }}</small>
+              </div>
+            </header>
+            <div class="row">
+              <select v-if="several" v-model="clipCamera" class="pick" :aria-label="t('football.video.clipCamera')">
+                <option v-for="id in ids" :key="id" :value="id">{{ id }}</option>
+              </select>
+              <select v-model="clip" class="pick">
+                <option :value="15">15 s</option>
+                <option :value="30">30 s</option>
+                <option :value="60">1 min</option>
+                <option :value="0">{{ t('football.video.toTheEnd') }}</option>
+              </select>
+              <select
+                v-model="videoLang"
+                class="pick"
+                :aria-label="t('football.videoLang')"
+                :title="t('football.videoLangHint')"
+              >
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+              </select>
+              <button class="btn primary make" :disabled="running" @click="exportClip">
+                {{ running ? t('football.video.making') : t('football.video.make') }}
+              </button>
             </div>
-          </header>
-          <div class="row">
-            <select v-if="several" v-model="clipCamera" class="pick" :aria-label="t('football.video.clipCamera')">
-              <option v-for="id in ids" :key="id" :value="id">{{ id }}</option>
-            </select>
-            <select v-model="clip" class="pick">
-              <option :value="15">15 s</option>
-              <option :value="30">30 s</option>
-              <option :value="60">1 min</option>
-              <option :value="0">{{ t('football.video.toTheEnd') }}</option>
-            </select>
-            <select v-model="videoLang" class="pick" :aria-label="t('football.videoLang')" :title="t('football.videoLangHint')">
-              <option value="fr">Français</option>
-              <option value="en">English</option>
-            </select>
-            <button class="btn primary make" :disabled="running" @click="exportClip">{{ running ? t('football.video.making') : t('football.video.make') }}</button>
-          </div>
-          <div v-if="running && job" class="spread">
-            <div class="progress thin grow"><div :style="{ width: Math.max(3, 100 * progress) + '%' }"></div></div>
-            <small>{{ duration(job.duration_s) }}</small>
-            <button class="btn danger sm" @click="cancelClip">■ {{ t('football.analysis.stop') }}</button>
-          </div>
-          <p v-if="job?.state === 'cancelled'" class="muted">{{ t('football.video.stopped') }}</p>
-          <p v-if="job?.state === 'done'" class="muted">{{ t('football.video.made', { time: duration(job.duration_s) }) }}</p>
-          <div v-if="job?.state === 'done' && job.result" class="row">
-            <a class="btn" :href="job.result + '?download=1'">⬇ {{ t('football.export.download') }}</a>
-            <button class="btn" @click="share">↗ {{ t('football.export.share') }}</button>
-            <video :src="job.result" controls playsinline class="clip"></video>
-          </div>
-          <p v-if="job?.state === 'failed'" class="error-box">{{ job.error }}</p>
-        </section>
+            <div v-if="running && job" class="spread">
+              <div class="progress thin grow"><div :style="{ width: Math.max(3, 100 * progress) + '%' }"></div></div>
+              <small>{{ duration(job.duration_s) }}</small>
+              <button class="btn danger sm" @click="cancelClip">■ {{ t('football.analysis.stop') }}</button>
+            </div>
+            <p v-if="job?.state === 'cancelled'" class="muted">{{ t('football.video.stopped') }}</p>
+            <p v-if="job?.state === 'done'" class="muted">
+              {{ t('football.video.made', { time: duration(job.duration_s) }) }}
+            </p>
+            <div v-if="job?.state === 'done' && job.result" class="row">
+              <a class="btn" :href="job.result + '?download=1'">⬇ {{ t('football.export.download') }}</a>
+              <button class="btn" @click="share">↗ {{ t('football.export.share') }}</button>
+              <video :src="job.result" controls playsinline class="clip"></video>
+            </div>
+            <p v-if="job?.state === 'failed'" class="error-box">{{ job.error }}</p>
+          </section>
         </template>
       </ReviewLayout>
     </template>

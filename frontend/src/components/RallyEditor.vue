@@ -33,9 +33,10 @@ for (const h of props.rally.hits) {
 }
 // what the detection says of the point: known under a correction since the analysis keeps it
 const auto = computed(() => {
-  const side = props.rally.auto_winner_side ?? (props.saved.rally[props.rally.key] === undefined ? props.rally.winner_side : null)
+  const side =
+    props.rally.auto_winner_side ?? (props.saved.rally[props.rally.key] === undefined ? props.rally.winner_side : null)
   if (side === null || side === undefined) return ''
-  return side >= 0 ? props.stats.teams[side]?.name ?? '' : t('rallies.review.noPoint')
+  return side >= 0 ? (props.stats.teams[side]?.name ?? '') : t('rallies.review.noPoint')
 })
 const shotsOf = (h: HitInfo): Shot[] => (SHOT_NAMES.includes(h.shot) ? SHOT_NAMES : [h.shot, ...SHOT_NAMES])
 const corrected = computed(
@@ -58,7 +59,9 @@ function save() {
 
 <template>
   <EditorFrame
-    :title="t('rallies.review.rally', { n: rally.index + 1, from: fmtDuration(rally.start_t), to: fmtDuration(rally.end_t) })"
+    :title="
+      t('rallies.review.rally', { n: rally.index + 1, from: fmtDuration(rally.start_t), to: fmtDuration(rally.end_t) })
+    "
     :undo="corrected"
     @save="save"
     @cancel="emit('cancel')"
@@ -70,10 +73,18 @@ function save() {
         <button type="button" :class="{ on: winner === '' }" :title="t('rallies.review.autoHelp')" @click="winner = ''">
           {{ t('rallies.auto') }}<template v-if="auto"> · {{ auto }}</template>
         </button>
-        <button v-for="team in stats.teams" :key="team.side" type="button" :class="{ on: winner === team.side }" @click="winner = team.side as 0 | 1">
+        <button
+          v-for="team in stats.teams"
+          :key="team.side"
+          type="button"
+          :class="{ on: winner === team.side }"
+          @click="winner = team.side as 0 | 1"
+        >
           {{ team.name }}
         </button>
-        <button type="button" :class="{ on: winner === -1 }" @click="winner = -1">{{ t('rallies.review.noPoint') }}</button>
+        <button type="button" :class="{ on: winner === -1 }" @click="winner = -1">
+          {{ t('rallies.review.noPoint') }}
+        </button>
       </div>
     </div>
     <template v-if="rally.hits.length">
@@ -82,7 +93,9 @@ function save() {
       </div>
       <ol class="hits">
         <li v-for="h in rally.hits" :key="h.frame" :class="{ inferred: h.inferred }">
-          <button type="button" class="at" :title="t('rallies.play')" @click="emit('seek', h.t)">{{ fmtDuration(h.t) }}</button>
+          <button type="button" class="at" :title="t('rallies.play')" @click="emit('seek', h.t)">
+            {{ fmtDuration(h.t) }}
+          </button>
           <select v-model.number="who[key(h)]" :aria-label="t('rallies.review.player')">
             <option v-for="p in stats.players" :key="p.pid" :value="p.pid">{{ p.name }}</option>
           </select>

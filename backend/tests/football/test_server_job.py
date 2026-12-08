@@ -1,6 +1,7 @@
 """A football job of a server (sports/football/worker.py), on the synthetic match of test_app: the bundle and
 the videos fetched, the match imported and pointed at them, the analysis run as the app runs it, the results
 and the analysis bundle sent back. The analysis steps are replaced by functions: no model, no graphics card."""
+
 import json
 import threading
 import time
@@ -17,11 +18,16 @@ from test_app import project
 
 pytest.importorskip("cv2")
 
-MATCH = {"teams": [{"id": "A", "name": "Blancs", "goals": 2, "passes": 31, "shots": 6},
-                   {"id": "B", "name": "Autres", "goals": 1, "passes": 24, "shots": 4}],
-         "players": [{"id": "A1", "name": "Max", "number": 7, "team": "A",
-                      "stats": {"distance_m": 1234.56, "top_speed_kmh": 24.44}},
-                     {"id": "B2", "name": None, "number": None, "team": "B", "stats": {}}]}
+MATCH = {
+    "teams": [
+        {"id": "A", "name": "Blancs", "goals": 2, "passes": 31, "shots": 6},
+        {"id": "B", "name": "Autres", "goals": 1, "passes": 24, "shots": 4},
+    ],
+    "players": [
+        {"id": "A1", "name": "Max", "number": 7, "team": "A", "stats": {"distance_m": 1234.56, "top_speed_kmh": 24.44}},
+        {"id": "B2", "name": None, "number": None, "team": "B", "stats": {}},
+    ],
+}
 
 
 @pytest.fixture(autouse=True)
@@ -29,6 +35,7 @@ def quiet(monkeypatch):
     monkeypatch.setattr(worker, "log", lambda _text: None)
     monkeypatch.setattr(worker, "POLL_S", 0.01)
     import nitomatch.sports.football.app
+
     monkeypatch.setattr(nitomatch.sports.football.app, "machine", lambda: {"gpu": None, "profile": "test"})
 
 
@@ -37,8 +44,10 @@ def served(tmp_path, calibrated=True):
     here = App(project(tmp_path / "here"))
     if not calibrated:
         (tmp_path / "here" / "matches" / "m1" / "calib" / "cam1.json").unlink()
-    files = {"/setup": bundles.export_match(here, "m1", "setup").read_bytes(),
-             "/cam1": (tmp_path / "here" / "videos" / "a.avi").read_bytes()}
+    files = {
+        "/setup": bundles.export_match(here, "m1", "setup").read_bytes(),
+        "/cam1": (tmp_path / "here" / "videos" / "a.avi").read_bytes(),
+    }
     return files
 
 
@@ -48,18 +57,25 @@ def fetcher(files, seen=None):
             seen.append(url)
         target.write_bytes(files[url])
         assert size is None or target.stat().st_size == size
+
     return fetch
 
 
 def job(files, **more):
-    return {"id": "job-1", "sport": "football", "settings": {"lang": "fr"},
-            "video": {"url": "/cam1", "name": "source.avi", "size": len(files["/cam1"])},
-            "videos": [{"camera": "cam1", "url": "/cam1", "name": "source.avi", "size": len(files["/cam1"])}],
-            "setup": {"url": "/setup", "size": len(files["/setup"])}, **more}
+    return {
+        "id": "job-1",
+        "sport": "football",
+        "settings": {"lang": "fr"},
+        "video": {"url": "/cam1", "name": "source.avi", "size": len(files["/cam1"])},
+        "videos": [{"camera": "cam1", "url": "/cam1", "name": "source.avi", "size": len(files["/cam1"])}],
+        "setup": {"url": "/setup", "size": len(files["/setup"])},
+        **more,
+    }
 
 
 def analysed_by(monkeypatch, write=None, seen=None):
     """The app's plan replaced by one step that writes the results (or does `write`)."""
+
     def plan(self, match, redo=frozenset(), minimap=False, video_lang=None):
         def step(job):
             config = self.config(match)
@@ -74,7 +90,9 @@ def analysed_by(monkeypatch, write=None, seen=None):
             (run / "events.json").write_text("{}", encoding="utf-8")
             if minimap:
                 (run / "cam1" / "minimap.mp4").write_bytes(b"top view")
+
         return [Step("Detect (cam1)", step, "detect", "cam1")]
+
     monkeypatch.setattr(App, "plan", plan)
 
 
@@ -82,17 +100,24 @@ def test_a_match_prepared_elsewhere_is_analysed_and_comes_back_whole(tmp_path, m
     files, fetched, seen = served(tmp_path), [], {}
     analysed_by(monkeypatch, seen=seen)
     reports = []
-    sent, match = worker.analyse(job(files, settings={"lang": "fr", "minimap": True, "video_lang": "en"}), tmp_path / "job",
-                                 fetcher(files, fetched), lambda stage, value: reports.append((stage, value)))
+    sent, match = worker.analyse(
+        job(files, settings={"lang": "fr", "minimap": True, "video_lang": "en"}),
+        tmp_path / "job",
+        fetcher(files, fetched),
+        lambda stage, value: reports.append((stage, value)),
+    )
     assert fetched == ["/setup", "/cam1"]
     # the camera of the match file points at the video downloaded for it, named after the camera
     assert seen["video"].resolve() == (tmp_path / "job" / "football" / "videos" / "cam1.avi").resolve()
     assert seen["minimap"] is True and seen["lang"] == "fr"
-    assert seen["video_lang"] == "en"   # a French member, a video for English speakers
+    assert seen["video_lang"] == "en"  # a French member, a video for English speakers
     assert ("download", 1.0) in reports
     assert [(name, kind) for name, _, kind in sent] == [
-        ("analysis.zip", "application/zip"), ("match.json", "application/json"),
-        ("events.json", "application/json"), ("minimap-cam1.mp4", "video/mp4")]
+        ("analysis.zip", "application/zip"),
+        ("match.json", "application/json"),
+        ("events.json", "application/json"),
+        ("minimap-cam1.mp4", "video/mp4"),
+    ]
     assert match == MATCH
     # the analysis bundle: the match, its calibration and everything the analysis wrote, never a video
     bundle = sent[0][1]
@@ -108,9 +133,11 @@ def test_a_match_prepared_elsewhere_is_analysed_and_comes_back_whole(tmp_path, m
 def test_what_the_server_sent_wrong_is_said_and_not_tried_again(tmp_path, monkeypatch):
     analysed_by(monkeypatch)
     files = served(tmp_path)
-    for broken, reason in (({"setup": None}, "bundle of its match"),
-                           ({"videos": [{"camera": "cam2", "url": "/cam1"}]}, "no video was sent for cam1"),
-                           ({"videos": [{"camera": "../x", "url": "/cam1"}]}, "no camera")):
+    for broken, reason in (
+        ({"setup": None}, "bundle of its match"),
+        ({"videos": [{"camera": "cam2", "url": "/cam1"}]}, "no video was sent for cam1"),
+        ({"videos": [{"camera": "../x", "url": "/cam1"}]}, "no camera"),
+    ):
         with pytest.raises(worker.JobError, match=reason):
             worker.analyse(job(files, **broken), tmp_path / f"job-{reason[:5]}", fetcher(files), lambda *a: None)
     files["/setup"] = b"not a bundle"
@@ -129,6 +156,7 @@ def test_a_failed_step_says_why_with_the_end_of_its_log(tmp_path, monkeypatch):
     def fail(app, match, job):
         job.say("CUDA error: out of memory")
         raise RuntimeError("Detect (cam1): failed (see the log)")
+
     analysed_by(monkeypatch, write=fail)
     files = served(tmp_path)
     with pytest.raises(RuntimeError) as error:
@@ -141,12 +169,13 @@ def test_a_job_taken_back_stops_the_analysis(tmp_path, monkeypatch):
     token, stopped = CancelToken(), threading.Event()
 
     def long(app, match, job):
-        threading.Timer(0.05, token.cancel).start()   # the server took the job back meanwhile
+        threading.Timer(0.05, token.cancel).start()  # the server took the job back meanwhile
         deadline = time.time() + 5
         while not job.cancelled and time.time() < deadline:
             time.sleep(0.01)
         stopped.set()
         raise RuntimeError("stopped")
+
     analysed_by(monkeypatch, write=long)
     files = served(tmp_path)
     with cancellable(token), pytest.raises(Cancelled):
@@ -160,15 +189,24 @@ def test_the_summary_holds_the_score_and_each_players_running():
     assert summary["teams"][0] == {"id": "A", "name": "Blancs", "goals": 2, "passes": 31, "shots": 6}
     assert summary["players"] == [
         {"name": "Max", "team": "A", "number": 7, "distance_m": 1234.6, "max_speed_kmh": 24.4},
-        {"name": "B2", "team": "B", "number": None, "distance_m": 0, "max_speed_kmh": 0}]
-    assert worker.summary({}) == {"teams": [], "score_end": None, "passes_total": None, "shots_total": None,
-                                  "players": []}
+        {"name": "B2", "team": "B", "number": None, "distance_m": 0, "max_speed_kmh": 0},
+    ]
+    assert worker.summary({}) == {
+        "teams": [],
+        "score_end": None,
+        "passes_total": None,
+        "shots_total": None,
+        "players": [],
+    }
 
 
 def test_the_progress_sent_is_the_whole_analysis():
     """Each camera goes through the same steps: "detect" comes back for the second one, the gauge does not."""
-    steps = [Step("Detect (cam1)", None, "detect", "cam1", state="done"),
-             Step("Identities (cam1)", None, "identify", "cam1", state="running", progress=0.5),
-             Step("Detect (cam2)", None, "detect", "cam2"), Step("Statistics", None, "stats")]
+    steps = [
+        Step("Detect (cam1)", None, "detect", "cam1", state="done"),
+        Step("Identities (cam1)", None, "identify", "cam1", state="running", progress=0.5),
+        Step("Detect (cam2)", None, "detect", "cam2"),
+        Step("Statistics", None, "stats"),
+    ]
     assert worker.overall(steps) == pytest.approx((25 + 5) / (25 + 10 + 25 + 1))
     assert worker.overall([]) == 0.0

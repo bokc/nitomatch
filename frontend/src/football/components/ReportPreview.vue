@@ -48,7 +48,8 @@ const doc = computed(() => props.data.match)
 const teams = computed(() => props.data.teams || [])
 const all = computed(() => doc.value.players || [])
 const short = computed(() => shortLabels(Object.fromEntries(all.value.map((p) => [p.id, p]))))
-const label = (p: { id: string; name?: string | null } | undefined) => p?.name || (p ? short.value[p.id] : '') || p?.id || '?'
+const label = (p: { id: string; name?: string | null } | undefined) =>
+  p?.name || (p ? short.value[p.id] : '') || p?.id || '?'
 const labelOf = (id: string) => label(all.value.find((p) => p.id === id) || { id })
 const teamName = (id: string | null | undefined) => teams.value.find((x) => x.id === id)?.name || t('football.noTeam')
 const teamIndex = (id: string | null | undefined) => teams.value.findIndex((x) => x.id === id)
@@ -71,7 +72,12 @@ const duration = computed(() => {
 })
 /** where the goals come from (match.json `goals_from`), as a sentence */
 const GOALS_FROM: Record<string, string> = {
-  'match file': 'matchFile', scoreboard: 'scoreboard', 'kick-offs': 'kickoffs', net: 'net', ball: 'ball', 'known score': 'knownScore',
+  'match file': 'matchFile',
+  scoreboard: 'scoreboard',
+  'kick-offs': 'kickoffs',
+  net: 'net',
+  ball: 'ball',
+  'known score': 'knownScore',
 }
 const goalsFrom = computed(() =>
   (doc.value.match.goals_from || '')
@@ -81,8 +87,11 @@ const goalsFrom = computed(() =>
     .join(', '),
 )
 
-const rankings = computed(() => props.metrics.map(metricOf).filter((m): m is Metric => !!m && (ballDone.value || !m.ball)))
-const barRows = (m: Metric) => props.players.map((p) => ({ id: p.id, label: label(p), value: p.stats[m.key], team: p.team }))
+const rankings = computed(() =>
+  props.metrics.map(metricOf).filter((m): m is Metric => !!m && (ballDone.value || !m.ball)),
+)
+const barRows = (m: Metric) =>
+  props.players.map((p) => ({ id: p.id, label: label(p), value: p.stats[m.key], team: p.team }))
 const zoneRows = computed(() =>
   props.players.map((p) => ({ id: p.id, label: label(p), zones: timeline.value?.players?.[p.id]?.zones_s || [] })),
 )
@@ -104,7 +113,10 @@ const columns = computed(() => METRICS.filter((m) => ballDone.value || !m.ball))
 const LISTED = ['goal', 'shot', 'save', 'interception']
 const actions = computed(() => events.value.filter((e) => LISTED.includes(e.type)))
 const sources = computed(() => (doc.value.match.sources || []).length || 1)
-const defs = computed(() => (doc.value.definitions || {}) as { sprint_kmh?: number; sprint_min_s?: number; events?: { possession_m?: number } })
+const defs = computed(
+  () =>
+    (doc.value.definitions || {}) as { sprint_kmh?: number; sprint_min_s?: number; events?: { possession_m?: number } },
+)
 
 // full-size player cards (1080 x 1350), and small copies for the page
 const cardImages = ref<{ name: string; src: string }[]>([])
@@ -138,7 +150,8 @@ watch(() => [props.players, props.sections, props.title], drawCards, { immediate
       <h1>{{ title }}</h1>
       <p v-if="subtitle" class="r-sub">{{ subtitle }}</p>
       <div v-if="score.length === 2 && score[0].goals != null" class="r-score">
-        <span>{{ score[0].name }}</span><b>{{ score[0].goals }} – {{ score[1].goals }}</b><span>{{ score[1].name }}</span>
+        <span>{{ score[0].name }}</span><b>{{ score[0].goals }} – {{ score[1].goals }}</b
+        ><span>{{ score[1].name }}</span>
       </div>
       <p v-if="goalsFrom" class="r-note">{{ t('football.report.goalsNote', { from: goalsFrom }) }}</p>
     </header>
@@ -147,7 +160,9 @@ watch(() => [props.players, props.sections, props.title], drawCards, { immediate
       <h2>{{ sectionLabel(s.id) }}</h2>
       <p v-if="s.ball && !ballDone" class="r-empty">{{ t('football.report.notComputed') }}</p>
 
-      <template v-else-if="s.id === 'summary'"><MatchSummary :teams="teamCounts" :players="all" :look="LIGHT" /></template>
+      <template v-else-if="s.id === 'summary'"
+        ><MatchSummary :teams="teamCounts" :players="all" :look="LIGHT"
+      /></template>
 
       <template v-else-if="s.id === 'timeline'">
         <MatchTimeline :events="events" :teams="teams" :duration="duration" :label="labelOf" :look="LIGHT" />
@@ -169,7 +184,9 @@ watch(() => [props.players, props.sections, props.title], drawCards, { immediate
               <tr v-for="(g, k) in goals" :key="k">
                 <td>{{ clock(g.t) }}</td>
                 <td><span class="r-dot" :style="{ background: colourOf(g.team) }"></span> {{ teamName(g.team) }}</td>
-                <td>{{ g.player ? labelOf(g.player) : '–' }}{{ g.own_goal ? ` ${t('football.report.ownGoal')}` : '' }}</td>
+                <td>
+                  {{ g.player ? labelOf(g.player) : '–' }}{{ g.own_goal ? ` ${t('football.report.ownGoal')}` : '' }}
+                </td>
                 <td>{{ g.assist ? labelOf(g.assist) : '–' }}</td>
               </tr>
             </tbody>
@@ -209,19 +226,33 @@ watch(() => [props.players, props.sections, props.title], drawCards, { immediate
       <div v-else-if="s.id === 'passmap'" class="r-grid two">
         <figure v-for="team in teams" :key="team.id" class="r-figure">
           <figcaption>{{ team.name }}</figcaption>
-          <PassMap :passes="passesOf(team.id)" :pitch="pitch" :colour-of="colourOf" :label="labelOf" :width="560" :look="LIGHT" />
+          <PassMap
+            :passes="passesOf(team.id)"
+            :pitch="pitch"
+            :colour-of="colourOf"
+            :label="labelOf"
+            :width="560"
+            :look="LIGHT"
+          />
         </figure>
       </div>
 
       <div v-else-if="s.id === 'heatmaps'" class="r-grid two">
         <figure v-for="p in players.filter((q) => q.heatmap)" :key="p.id" class="r-figure">
-          <figcaption>{{ label(p) }} <small>· {{ teamName(p.team) }}</small></figcaption>
+          <figcaption>
+            {{ label(p) }} <small>· {{ teamName(p.team) }}</small>
+          </figcaption>
           <Heatmap :share="p.heatmap?.share" :pitch="pitch" :width="480" :look="LIGHT" />
         </figure>
       </div>
 
       <div v-else-if="s.id === 'cards'" class="r-cards">
-        <img v-for="card in cardImages" :key="card.name" :src="card.src" :alt="t('football.report.cardOf', { name: card.name })" />
+        <img
+          v-for="card in cardImages"
+          :key="card.name"
+          :src="card.src"
+          :alt="t('football.report.cardOf', { name: card.name })"
+        />
       </div>
 
       <div v-else-if="s.id === 'table'" class="r-wrap">
@@ -279,7 +310,8 @@ watch(() => [props.players, props.sections, props.title], drawCards, { immediate
       <div v-else-if="s.id === 'method'" class="r-method">
         <p>
           {{ t('football.report.method.source', { cameras: t('football.nCameras', sources) }) }}
-          {{ t('football.report.method.pitch', { length: num(pitch.length_m), width: num(pitch.width_m) }) }}{{ pitch.size_estimated ? ` ${t('football.report.method.estimated')}` : '' }}.
+          {{ t('football.report.method.pitch', { length: num(pitch.length_m), width: num(pitch.width_m) })
+          }}{{ pitch.size_estimated ? ` ${t('football.report.method.estimated')}` : '' }}.
         </p>
         <p>{{ t('football.report.method.speed', { kmh: defs.sprint_kmh ?? 18, s: defs.sprint_min_s ?? 1 }) }}</p>
         <p>{{ t('football.report.method.actions', { m: num(defs.events?.possession_m ?? 1.2) }) }}</p>

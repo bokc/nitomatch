@@ -10,6 +10,7 @@ plane and a colour-appearance cue. Tracking runs forward and backward from an
 initialisation frame where every player is clearly visible. A last pass over the
 whole video (fix_swaps) puts the names back when two partners were exchanged.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -32,11 +33,11 @@ class TrackerConfig:
     court_width: float = COURT_WIDTH
     court_length: float = COURT_LENGTH
     net_y: float = NET_Y
-    net_tolerance: float = 0.5   # metres a foot projection may spill over the net
+    net_tolerance: float = 0.5  # metres a foot projection may spill over the net
     lateral_margin: float = 1.5  # metres outside the sidelines still tracked (next courts start ~2 m away)
-    back_margin: float = 3.5     # metres behind the baselines still tracked
-    gate_base: float = 1.4       # max jump (m) between consecutive matches
-    gate_growth: float = 0.15    # extra metres allowed per missed frame
+    back_margin: float = 3.5  # metres behind the baselines still tracked
+    gate_base: float = 1.4  # max jump (m) between consecutive matches
+    gate_growth: float = 0.15  # extra metres allowed per missed frame
     gate_max: float = 4.5
     app_weight: float = 1.6
     reacquire_after_s: float = 1.5
@@ -72,7 +73,7 @@ class _Slot:
     def update(self, det: Detection, update_app: bool) -> None:
         new = det.court
         step = new - self.pos
-        self.vel = 0.55 * self.vel * (0.85 ** self.missed) + 0.45 * step / (self.missed + 1)
+        self.vel = 0.55 * self.vel * (0.85**self.missed) + 0.45 * step / (self.missed + 1)
         speed = np.linalg.norm(self.vel)
         if speed > 0.3:  # ~9 m/s at 30 fps: physical limit for a sprinting player
             self.vel *= 0.3 / speed
@@ -144,16 +145,21 @@ def _drop_hidden_feet(foot: np.ndarray, kpts: np.ndarray, fps: float, max_gap_s:
     out = foot.copy()
     for a, b in zip(idx, idx[1:]):
         if 1 < b - a <= max_gap_s * fps:
-            out[a + 1:b] = np.nan
+            out[a + 1 : b] = np.nan
     return out
 
 
-IN_LINES_M = 0.3   # feet this far past a line still count as in the lines (foot point noise)
-MOVING_M = 0.25    # metres moved around a frame that tell a player from someone standing still
+IN_LINES_M = 0.3  # feet this far past a line still count as in the lines (foot point noise)
+MOVING_M = 0.25  # metres moved around a frame that tell a player from someone standing still
 
 
-def _candidates(dets: list[Detection], side: int, court_width: float = COURT_WIDTH, court_length: float = COURT_LENGTH,
-                net_y: float = NET_Y) -> list[int]:
+def _candidates(
+    dets: list[Detection],
+    side: int,
+    court_width: float = COURT_WIDTH,
+    court_length: float = COURT_LENGTH,
+    net_y: float = NET_Y,
+) -> list[int]:
     """The people who may be a player of `side` on a single frame: on its half court, or
     just around it."""
     out = []
@@ -169,8 +175,13 @@ def _candidates(dets: list[Detection], side: int, court_width: float = COURT_WID
     return out
 
 
-def _in_lines(det: Detection, side: int, court_width: float = COURT_WIDTH, court_length: float = COURT_LENGTH,
-              net_y: float = NET_Y) -> bool:
+def _in_lines(
+    det: Detection,
+    side: int,
+    court_width: float = COURT_WIDTH,
+    court_length: float = COURT_LENGTH,
+    net_y: float = NET_Y,
+) -> bool:
     x, y = det.court
     m = IN_LINES_M
     if not (-m <= x <= court_width + m):
@@ -192,8 +203,13 @@ def player_motion(dets: list[Detection], around: list[list[Detection]]) -> list[
     return out
 
 
-def unclear_pick(dets: list[Detection], players_per_side: int, court_width: float = COURT_WIDTH,
-                 court_length: float = COURT_LENGTH, net_y: float = NET_Y) -> bool:
+def unclear_pick(
+    dets: list[Detection],
+    players_per_side: int,
+    court_width: float = COURT_WIDTH,
+    court_length: float = COURT_LENGTH,
+    net_y: float = NET_Y,
+) -> bool:
     """True when the lines alone do not tell the players of a frame: on a side, more people
     than players around the half court, and not exactly as many players in its lines.
     Then their motion is worth looking at (player_motion)."""
@@ -212,8 +228,9 @@ def tracked_side(det: Detection, cfg: TrackerConfig) -> int | None:
     return side if _on_side(det, side, cfg) else None
 
 
-def chosen_players(dets: list[Detection], boxes: list, players_per_side: int,
-                   cfg: TrackerConfig) -> list[tuple[int, int]] | None:
+def chosen_players(
+    dets: list[Detection], boxes: list, players_per_side: int, cfg: TrackerConfig
+) -> list[tuple[int, int]] | None:
     """The players the user chose at setup, found among the detections of their frame: a box
     [x1, y1, x2, y2] per player in slot order (side A's, then side B's). None when one of
     them is not found again there, or stands where its side's player cannot be followed."""
@@ -230,9 +247,15 @@ def chosen_players(dets: list[Detection], boxes: list, players_per_side: int,
     return out
 
 
-def initial_players(dets: list[Detection], players_per_side: int, flip_x: bool = False,
-                    court_width: float = COURT_WIDTH, court_length: float = COURT_LENGTH,
-                    net_y: float = NET_Y, motion: list[float] | None = None) -> list[tuple[int, int]] | None:
+def initial_players(
+    dets: list[Detection],
+    players_per_side: int,
+    flip_x: bool = False,
+    court_width: float = COURT_WIDTH,
+    court_length: float = COURT_LENGTH,
+    net_y: float = NET_Y,
+    motion: list[float] | None = None,
+) -> list[tuple[int, int]] | None:
     """Pick the players in a single frame, on a court of the given size (badminton's
     by default).
 
@@ -270,9 +293,16 @@ def initial_players(dets: list[Detection], players_per_side: int, flip_x: bool =
     return chosen
 
 
-def pick_players(all_dets: list[list[Detection]], f: int, players_per_side: int, flip_x: bool = False,
-                 court_width: float = COURT_WIDTH, court_length: float = COURT_LENGTH, net_y: float = NET_Y,
-                 gap: int = 15) -> list[tuple[int, int]] | None:
+def pick_players(
+    all_dets: list[list[Detection]],
+    f: int,
+    players_per_side: int,
+    flip_x: bool = False,
+    court_width: float = COURT_WIDTH,
+    court_length: float = COURT_LENGTH,
+    net_y: float = NET_Y,
+    gap: int = 15,
+) -> list[tuple[int, int]] | None:
     """initial_players on frame f of a video, with who moves when the lines do not settle it
     (`gap` frames before and after)."""
     dets, n = all_dets[f], len(all_dets)
@@ -282,9 +312,17 @@ def pick_players(all_dets: list[list[Detection]], f: int, players_per_side: int,
     return initial_players(dets, players_per_side, flip_x, court_width, court_length, net_y, motion)
 
 
-def find_init_frame(all_dets: list[list[Detection]], players_per_side: int, preferred: int = 0,
-                    search: int | None = None, flip_x: bool = False, court_width: float = COURT_WIDTH,
-                    court_length: float = COURT_LENGTH, net_y: float = NET_Y, gap: int = 15) -> int | None:
+def find_init_frame(
+    all_dets: list[list[Detection]],
+    players_per_side: int,
+    preferred: int = 0,
+    search: int | None = None,
+    flip_x: bool = False,
+    court_width: float = COURT_WIDTH,
+    court_length: float = COURT_LENGTH,
+    net_y: float = NET_Y,
+    gap: int = 15,
+) -> int | None:
     """Closest frame to `preferred` where every player is clearly detected (court size as
     in initial_players), with their feet in the lines if such a frame is near. `gap`:
     frames before and after a frame looked at to tell who moves (half a second)."""
@@ -310,8 +348,14 @@ def find_init_frame(all_dets: list[list[Detection]], players_per_side: int, pref
     return best
 
 
-def _run(all_dets: list[list[Detection]], order: range, slots: list[_Slot], cfg: TrackerConfig,
-         assign: np.ndarray, on_side=None) -> None:
+def _run(
+    all_dets: list[list[Detection]],
+    order: range,
+    slots: list[_Slot],
+    cfg: TrackerConfig,
+    assign: np.ndarray,
+    on_side=None,
+) -> None:
     on_side = _on_side if on_side is None else on_side
     reacquire = int(cfg.reacquire_after_s * cfg.fps)
     keep_outside = int(round(cfg.keep_outside_s * cfg.fps))
@@ -356,9 +400,9 @@ def _run(all_dets: list[list[Detection]], order: range, slots: list[_Slot], cfg:
                     s.miss()
 
 
-MIN_OUTFIT_GAP = 0.3     # Hellinger distance between two partners' outfits below which they look alike
-SWAP_NEAR, SWAP_FAR = 3.0, 60.0   # cost of changing who is who: where partners meet / anywhere else
-MEET_M = 1.5             # partners closer than this can be mistaken for one another
+MIN_OUTFIT_GAP = 0.3  # Hellinger distance between two partners' outfits below which they look alike
+SWAP_NEAR, SWAP_FAR = 3.0, 60.0  # cost of changing who is who: where partners meet / anywhere else
+MEET_M = 1.5  # partners closer than this can be mistaken for one another
 
 
 def _hellinger(x: np.ndarray, c: np.ndarray) -> np.ndarray:
@@ -387,9 +431,9 @@ def fix_swaps(all_dets: list[list[Detection]], assign: np.ndarray, cfg: TrackerC
     fixed = 0
     for side in (0, 1):
         a, b = 2 * side, 2 * side + 1
-        frames, da, db = [], [], []          # both partners clearly apart: their outfits are learnt here
-        lone: list[tuple[int, int, np.ndarray]] = []   # (frame, 0 = track a / 1 = track b, outfit seen)
-        near = np.ones(n, bool)              # frames where a swap is physically possible
+        frames, da, db = [], [], []  # both partners clearly apart: their outfits are learnt here
+        lone: list[tuple[int, int, np.ndarray]] = []  # (frame, 0 = track a / 1 = track b, outfit seen)
+        near = np.ones(n, bool)  # frames where a swap is physically possible
         for f in range(n):
             i, j = assign[a, f], assign[b, f]
             dets = all_dets[f]
@@ -405,8 +449,11 @@ def fix_swaps(all_dets: list[list[Detection]], assign: np.ndarray, cfg: TrackerC
             # one partner hidden or the two close together: a box that touches no other
             # one still shows who it is
             for which, k in ((0, i), (1, j)):
-                if k >= 0 and dets[k].app is not None and \
-                        all(_iou(dets[k].bbox, d.bbox) == 0.0 for m, d in enumerate(dets) if m != k):
+                if (
+                    k >= 0
+                    and dets[k].app is not None
+                    and all(_iou(dets[k].bbox, d.bbox) == 0.0 for m, d in enumerate(dets) if m != k)
+                ):
                     lone.append((f, which, dets[k].app))
         if len(frames) < 20:
             continue
@@ -414,7 +461,7 @@ def fix_swaps(all_dets: list[list[Detection]], assign: np.ndarray, cfg: TrackerC
         da, db = np.array(da, dtype=np.float64), np.array(db, dtype=np.float64)
         # each partner's outfit: from the frames around the initialisation frame (where the
         # names are right by definition), then refined on the whole video
-        order = np.argsort(np.abs(frames - init_frame))[:max(20, int(2 * cfg.fps))]
+        order = np.argsort(np.abs(frames - init_frame))[: max(20, int(2 * cfg.fps))]
         ca, cb = da[order].mean(axis=0), db[order].mean(axis=0)
         x = np.concatenate([da, db])
         for _ in range(5):
@@ -453,9 +500,9 @@ def fix_swaps(all_dets: list[list[Detection]], assign: np.ndarray, cfg: TrackerC
     return fixed
 
 
-STATIC_SHARE = 0.5       # an official's spot is occupied in more than this share of the frames
-STATIC_OUT_M = 0.2       # ... and lies at least this far outside the court lines
-STATIC_RADIUS_M = 0.7    # detections this close to a spot are ignored
+STATIC_SHARE = 0.5  # an official's spot is occupied in more than this share of the frames
+STATIC_OUT_M = 0.2  # ... and lies at least this far outside the court lines
+STATIC_RADIUS_M = 0.7  # detections this close to a spot are ignored
 _GRID_M, _CELL_HALF_M = 0.2, 0.4
 
 
@@ -482,16 +529,16 @@ def static_spots(all_dets: list[list[Detection]], cfg: TrackerConfig) -> list[tu
     labels, n = ndimage.label((share > STATIC_SHARE) & outside)
     spots = []
     for k in range(1, n + 1):
-        w = np.where(labels == k, share, 0.0)                     # the spot: centre of the patch
+        w = np.where(labels == k, share, 0.0)  # the spot: centre of the patch
         spots.append((round(float((w * X).sum() / w.sum()), 2), round(float((w * Y).sum() / w.sum()), 2)))
     return spots
 
 
-OUTFIT_NET_BAND_M = 2.0     # metres each side of the net where the outfit decides the side
-OUTFIT_LEARN_AWAY_M = 2.0   # outfits are learnt from boxes at least this far from the net
-MIN_TEAM_GAP = 0.3          # outfits closer than this (Hellinger) are not told apart
-OUTFIT_MARGIN = 0.2         # share of that distance a box must lean towards one outfit
-OCCLUDED_SHARE = 0.3        # part of a box a box in front may cover before its colours are not its own
+OUTFIT_NET_BAND_M = 2.0  # metres each side of the net where the outfit decides the side
+OUTFIT_LEARN_AWAY_M = 2.0  # outfits are learnt from boxes at least this far from the net
+MIN_TEAM_GAP = 0.3  # outfits closer than this (Hellinger) are not told apart
+OUTFIT_MARGIN = 0.2  # share of that distance a box must lean towards one outfit
+OCCLUDED_SHARE = 0.3  # part of a box a box in front may cover before its colours are not its own
 
 
 def _team_outfits(all_dets, assign: np.ndarray, cfg: TrackerConfig):
@@ -516,7 +563,7 @@ def _team_outfits(all_dets, assign: np.ndarray, cfg: TrackerConfig):
             return None
         apps = np.array(apps, dtype=np.float64)
         dist = _hellinger(apps, apps.mean(axis=0))
-        out.append(apps[dist <= np.percentile(dist, 80)].mean(axis=0))   # the 20 % least like it dropped
+        out.append(apps[dist <= np.percentile(dist, 80)].mean(axis=0))  # the 20 % least like it dropped
     return out[0], out[1], float(_hellinger(out[0][None], out[1])[0])
 
 
@@ -566,8 +613,9 @@ def _outfit_rule(all_dets, assign: np.ndarray, cfg: TrackerConfig):
     return on_side
 
 
-def track(all_dets: list[list[Detection]], cfg: TrackerConfig, init_frame: int,
-          init: list[tuple[int, int]] | None = None) -> np.ndarray:
+def track(
+    all_dets: list[list[Detection]], cfg: TrackerConfig, init_frame: int, init: list[tuple[int, int]] | None = None
+) -> np.ndarray:
     """Return assign[pid, frame] = detection index (or -1).
 
     `init`: who is who on the initialisation frame, as (side, detection index) per player,
@@ -578,8 +626,10 @@ def track(all_dets: list[list[Detection]], cfg: TrackerConfig, init_frame: int,
         spots = static_spots(all_dets, cfg)
         if spots:
             r = STATIC_RADIUS_M
-            keep = [[i for i, d in enumerate(dets) if all(np.hypot(*(d.court - s)) >= r for s in spots)]
-                    for dets in all_dets]
+            keep = [
+                [i for i, d in enumerate(dets) if all(np.hypot(*(d.court - s)) >= r for s in spots)]
+                for dets in all_dets
+            ]
             print(f"[nitobad] tracking: officials' spots ignored {spots}")
             sub = [[all_dets[f][i] for i in k] for f, k in enumerate(keep)]
             if init is not None:
@@ -596,14 +646,16 @@ def track(all_dets: list[list[Detection]], cfg: TrackerConfig, init_frame: int,
     return _track(all_dets, cfg, init_frame, init)
 
 
-def _track(all_dets: list[list[Detection]], cfg: TrackerConfig, init_frame: int,
-           init: list[tuple[int, int]] | None) -> np.ndarray:
+def _track(
+    all_dets: list[list[Detection]], cfg: TrackerConfig, init_frame: int, init: list[tuple[int, int]] | None
+) -> np.ndarray:
     n = len(all_dets)
     n_players = 2 * cfg.players_per_side
     assign = np.full((n_players, n), -1, dtype=np.int32)
     if init is None:
-        init = initial_players(all_dets[init_frame], cfg.players_per_side, cfg.flip_x,
-                               cfg.court_width, cfg.court_length, cfg.net_y)
+        init = initial_players(
+            all_dets[init_frame], cfg.players_per_side, cfg.flip_x, cfg.court_width, cfg.court_length, cfg.net_y
+        )
     if init is None:
         raise ValueError("players not visible on the initialisation frame")
 

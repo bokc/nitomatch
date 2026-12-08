@@ -14,6 +14,7 @@ can be drawn in any order and the video comes out the same as drawn by one proce
 Workers are started with "spawn" on every system: the parent holds a graphics card context
 and threads, which a forked child must not inherit.
 """
+
 from __future__ import annotations
 
 import multiprocessing as mp
@@ -26,8 +27,8 @@ import numpy as np
 
 from .cancel import checkpoint
 
-POLL_S = 0.2        # how often a wait for a frame looks at the cancel token
-STUCK_S = 120.0     # no frame drawn in this long: a worker is gone (one frame takes milliseconds)
+POLL_S = 0.2  # how often a wait for a frame looks at the cancel token
+STUCK_S = 120.0  # no frame drawn in this long: a worker is gone (one frame takes milliseconds)
 
 # filled in each worker by _start
 _renderer = None
@@ -54,7 +55,7 @@ def workers_for(wanted: int) -> int:
     return max(1, min(4, usable_cpus() - 1))
 
 
-SHM_SHARE = 0.75   # of the shared memory left, what the frames may take (the recipe needs some too)
+SHM_SHARE = 0.75  # of the shared memory left, what the frames may take (the recipe needs some too)
 
 
 def shared_memory_room() -> int | None:
@@ -124,7 +125,7 @@ class RenderPool:
     """
 
     def __init__(self, make_renderer, shape: tuple[int, int, int], workers: int):
-        self.n_slots = 3 * workers   # enough for every worker to have one frame ahead
+        self.n_slots = 3 * workers  # enough for every worker to have one frame ahead
         size = int(np.prod(shape))
         # The renderer's recipe (the analysis, megabytes) goes through shared memory, not with the
         # workers' start: a process being started gets its arguments through a pipe, which the
@@ -132,17 +133,19 @@ class RenderPool:
         # workers would start one after the other (4 s each with the engine imported).
         recipe = pickle.dumps(make_renderer, protocol=pickle.HIGHEST_PROTOCOL)
         self.recipe = shared_memory.SharedMemory(create=True, size=len(recipe))
-        self.recipe.buf[:len(recipe)] = recipe
+        self.recipe.buf[: len(recipe)] = recipe
         self.memory = None
         try:
             self.memory = shared_memory.SharedMemory(create=True, size=self.n_slots * size)
             self.slots = np.ndarray((self.n_slots, *shape), np.uint8, buffer=self.memory.buf)
             self.free = deque(range(self.n_slots))
-            self.pending: deque = deque()       # (slot, result) in frame order
-            self.reusable = None                # the slot of the last frame given out, freed on the next call
+            self.pending: deque = deque()  # (slot, result) in frame order
+            self.reusable = None  # the slot of the last frame given out, freed on the next call
             self.pool = mp.get_context("spawn").Pool(
-                workers, initializer=_start,
-                initargs=(self.recipe.name, len(recipe), self.memory.name, shape, self.n_slots))
+                workers,
+                initializer=_start,
+                initargs=(self.recipe.name, len(recipe), self.memory.name, shape, self.n_slots),
+            )
         except BaseException:
             self._release()
             raise
@@ -159,7 +162,7 @@ class RenderPool:
             checkpoint()
             if waited > STUCK_S:
                 raise RuntimeError(f"a drawing process gave no frame for {STUCK_S:.0f} s (killed?)")
-        result.get()   # raises what the worker raised
+        result.get()  # raises what the worker raised
         self.reusable = slot
         return self.slots[slot]
 

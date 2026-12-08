@@ -74,7 +74,8 @@ function keep() {
   const v = video.value
   if (!v || !ready.value) return
   now.value = v.currentTime
-  if (v.currentTime >= props.question.clip[1] || v.currentTime < props.question.clip[0] - 1) v.currentTime = props.question.clip[0]
+  if (v.currentTime >= props.question.clip[1] || v.currentTime < props.question.clip[0] - 1)
+    v.currentTime = props.question.clip[0]
 }
 function tick() {
   keep()
@@ -108,7 +109,15 @@ const moment = computed(() => Math.abs(now.value - props.question.time) < 0.6)
   <figure class="clip">
     <div class="frame" :style="{ aspectRatio: `${W} / ${H}` }">
       <div class="zoom" :style="{ transform: `scale(${scale})`, transformOrigin: `${centre[0]}% ${centre[1]}%` }">
-        <video ref="video" :src="`${question.video_url}#t=${question.clip[0]}`" muted playsinline preload="auto" @loadedmetadata="start" @timeupdate="keep"></video>
+        <video
+          ref="video"
+          :src="`${question.video_url}#t=${question.clip[0]}`"
+          muted
+          playsinline
+          preload="auto"
+          @loadedmetadata="start"
+          @timeupdate="keep"
+        ></video>
         <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" aria-hidden="true">
           <rect
             v-if="box"
@@ -126,10 +135,20 @@ const moment = computed(() => Math.abs(now.value - props.question.time) < 0.6)
       <span v-if="!ready" class="loading">{{ t('football.doubt.loading') }}</span>
     </div>
     <figcaption class="row controls">
-      <button class="btn sm" type="button" @click="toggle">{{ playing ? `❚❚ ${t('football.pause')}` : `▶ ${t('football.play')}` }}</button>
+      <button class="btn sm" type="button" @click="toggle">
+        {{ playing ? `❚❚ ${t('football.pause')}` : `▶ ${t('football.play')}` }}
+      </button>
       <button class="btn sm" type="button" @click="again">↺ {{ t('football.doubt.again') }}</button>
-      <button class="btn sm" type="button" :class="{ primary: slow }" @click="slower">{{ t('football.doubt.slow') }}</button>
-      <button class="btn sm" type="button" :class="{ primary: zoomed }" :disabled="!boxes.length" @click="zoomed = !zoomed">
+      <button class="btn sm" type="button" :class="{ primary: slow }" @click="slower">
+        {{ t('football.doubt.slow') }}
+      </button>
+      <button
+        class="btn sm"
+        type="button"
+        :class="{ primary: zoomed }"
+        :disabled="!boxes.length"
+        @click="zoomed = !zoomed"
+      >
         {{ t('football.doubt.zoom') }}
       </button>
       <small class="muted">{{ t('football.doubt.framed') }}{{ moment ? t('football.doubt.moment') : '' }}</small>

@@ -26,7 +26,10 @@ function csv(rows: Cell[][]): string {
   }
   return '﻿' + rows.map((r) => r.map(cell).join(french ? ';' : ',')).join('\r\n') + '\r\n'
 }
-const columns = (rows: Record<string, Cell>[], first: string[]) => [...first, ...[...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => !first.includes(k))]
+const columns = (rows: Record<string, Cell>[], first: string[]) => [
+  ...first,
+  ...[...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => !first.includes(k)),
+]
 
 /** players, rallies and shots as three tables, from match.json: every field it has is a column */
 async function tables() {

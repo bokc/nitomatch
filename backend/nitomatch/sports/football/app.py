@@ -11,6 +11,7 @@ Everything lives under one folder, `root` (data/football in NitoMatch):
 
 Videos of another disk are used where they are (folders given to the server): never copied.
 """
+
 import functools
 import json
 import os
@@ -26,30 +27,31 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .i18n import lang, set_lang, tr
-from .review import COMPOSITION_FILE as COMPOSITION   # the teams, players and colours given, in the run folder
+from .review import COMPOSITION_FILE as COMPOSITION  # the teams, players and colours given, in the run folder
 
-BACKEND = Path(__file__).resolve().parents[3]   # the folder that holds the `nitomatch` package
+BACKEND = Path(__file__).resolve().parents[3]  # the folder that holds the `nitomatch` package
 VIDEO_SUFFIXES = {".mp4", ".mov", ".avi", ".mkv", ".m4v"}
 VIDEO_FOLDERS = ("videos", "clips")
-NEXT_TO_VIDEOS = Path("nitomatch") / "football"   # results and cuts of a video of another disk go next to it, there
-UPLOAD_MARGIN = 1_000_000_000   # bytes kept free on the data disk when a video is sent (the analysis needs room)
-TIMINGS = "timings.jsonl"   # in the run folder: one line per job (analysis, recompute, video), with its step times
-PEOPLE_WINDOW_S = 30.0   # the "on the video" screen asks the boxes of at most this many seconds at once
-VIDEO_MARK = "video.json"   # in a camera's results brought from another computer: the video they were made from
-DOUBT_CLIP_S = 4.0   # a question shows the video this long before and after the moment of doubt
-API = "/api/football"   # where api.py serves this application: the addresses it gives (videos, pictures) start there
+NEXT_TO_VIDEOS = Path("nitomatch") / "football"  # results and cuts of a video of another disk go next to it, there
+UPLOAD_MARGIN = 1_000_000_000  # bytes kept free on the data disk when a video is sent (the analysis needs room)
+TIMINGS = "timings.jsonl"  # in the run folder: one line per job (analysis, recompute, video), with its step times
+PEOPLE_WINDOW_S = 30.0  # the "on the video" screen asks the boxes of at most this many seconds at once
+VIDEO_MARK = "video.json"  # in a camera's results brought from another computer: the video they were made from
+DOUBT_CLIP_S = 4.0  # a question shows the video this long before and after the moment of doubt
+API = "/api/football"  # where api.py serves this application: the addresses it gives (videos, pictures) start there
 
 
 # ---- jobs: an analysis runs step after step, in the background; it can be stopped at any time -----------------
 
+
 @dataclass
 class Step:
     label: str
-    run: object                 # a command (list of arguments) or a Python function taking the job
-    kind: str = ""              # sync, detect, teams, identify, fuse, stats, minimap (for the time report)
+    run: object  # a command (list of arguments) or a Python function taking the job
+    kind: str = ""  # sync, detect, teams, identify, fuse, stats, minimap (for the time report)
     camera: str | None = None
-    video_s: float | None = None   # seconds of video the step goes through: gives "seconds per minute of video"
-    state: str = "waiting"      # waiting, running, done, failed, cancelled
+    video_s: float | None = None  # seconds of video the step goes through: gives "seconds per minute of video"
+    state: str = "waiting"  # waiting, running, done, failed, cancelled
     progress: float | None = None
     total_frames: int | None = None
     started: float | None = None
@@ -60,8 +62,15 @@ class Step:
         return None if self.started is None else round((self.finished or time.time()) - self.started, 1)
 
     def to_json(self) -> dict:
-        return {"label": self.label, "kind": self.kind, "camera": self.camera, "state": self.state,
-                "progress": self.progress, "duration_s": self.duration_s, "video_s": self.video_s}
+        return {
+            "label": self.label,
+            "kind": self.kind,
+            "camera": self.camera,
+            "state": self.state,
+            "progress": self.progress,
+            "duration_s": self.duration_s,
+            "video_s": self.video_s,
+        }
 
 
 @dataclass
@@ -70,18 +79,18 @@ class Job:
     match: str
     kind: str
     steps: list[Step]
-    folder: Path | None = None   # the run folder: the time report goes there, unfinished files are removed there
-    state: str = "waiting"       # waiting, running, done, failed, cancelled
+    folder: Path | None = None  # the run folder: the time report goes there, unfinished files are removed there
+    state: str = "waiting"  # waiting, running, done, failed, cancelled
     log: list[str] = field(default_factory=list)
     error: str | None = None
     result: str | None = None
     started: float = field(default_factory=time.time)
     finished: float | None = None
     cancelled: bool = False
-    lang: str = "en"             # the language of the request that started it: its log is written in it
-    process: object = field(default=None, repr=False)   # the command running now
-    on_done: object = field(default=None, repr=False)   # called when every step went well
-    also_clean: list = field(default_factory=list)      # other folders where a stopped step may leave *.part files
+    lang: str = "en"  # the language of the request that started it: its log is written in it
+    process: object = field(default=None, repr=False)  # the command running now
+    on_done: object = field(default=None, repr=False)  # called when every step went well
+    also_clean: list = field(default_factory=list)  # other folders where a stopped step may leave *.part files
 
     def say(self, line: str):
         self.log.append(line.rstrip())
@@ -92,27 +101,42 @@ class Job:
         return round((self.finished or time.time()) - self.started, 1)
 
     def to_json(self) -> dict:
-        return {"id": self.id, "match": self.match, "kind": self.kind, "state": self.state, "error": self.error,
-                "result": self.result, "log": self.log[-60:], "started": self.started, "finished": self.finished,
-                "duration_s": self.duration_s, "steps": [s.to_json() for s in self.steps]}
+        return {
+            "id": self.id,
+            "match": self.match,
+            "kind": self.kind,
+            "state": self.state,
+            "error": self.error,
+            "result": self.result,
+            "log": self.log[-60:],
+            "started": self.started,
+            "finished": self.finished,
+            "duration_s": self.duration_s,
+            "steps": [s.to_json() for s in self.steps],
+        }
 
     def report(self, state: str) -> dict:
         """What goes in timings.jsonl."""
-        return {"id": self.id, "kind": self.kind, "state": state,
-                "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(self.started)),
-                "duration_s": self.duration_s, "machine": machine(),
-                "steps": [{k: v for k, v in s.to_json().items() if k != "progress"} for s in self.steps]}
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "state": state,
+            "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(self.started)),
+            "duration_s": self.duration_s,
+            "machine": machine(),
+            "steps": [{k: v for k, v in s.to_json().items() if k != "progress"} for s in self.steps],
+        }
 
 
 class Cancelled(Exception):
     pass
 
 
-FRAME = re.compile(r"frame (\d+) \(|frame=\s*(\d+)")   # our steps' progress lines, and ffmpeg's
+FRAME = re.compile(r"frame (\d+) \(|frame=\s*(\d+)")  # our steps' progress lines, and ffmpeg's
 
 
 def run_job(job: Job):
-    set_lang(job.lang)   # this thread's own: the steps and the log speak the language of who asked
+    set_lang(job.lang)  # this thread's own: the steps and the log speak the language of who asked
     job.state, final = "running", "done"
     try:
         for step in job.steps:
@@ -126,7 +150,7 @@ def run_job(job: Job):
                 step.state, step.finished = "cancelled" if job.cancelled else "failed", time.time()
                 raise
             step.state, step.progress, step.finished = "done", 1.0, time.time()
-    except Exception as error:   # the job reports it; the server keeps going
+    except Exception as error:  # the job reports it; the server keeps going
         if job.cancelled:
             final = "cancelled"
             job.say(tr("!! stopped", "!! arrêtée"))
@@ -141,18 +165,29 @@ def run_job(job: Job):
         except Exception as error:
             job.say(tr(f"(after the run: {error})", f"(fin de calcul : {error})"))
     write_report(job, final)
-    job.state = final   # last: whoever sees the job finished finds its report written
+    job.state = final  # last: whoever sees the job finished finds its report written
 
 
 def run_command(job: Job, step: Step, command: list | None = None):
     """Runs the command of a step (`command`: of a step that does something more after it, see `then`)."""
     # the engine is found whatever folder the server was started from
-    env = {**os.environ, "NITOMATCH_LANG": job.lang,
-           "PYTHONPATH": os.pathsep.join(filter(None, [str(BACKEND), os.environ.get("PYTHONPATH")]))}
-    process = subprocess.Popen(command or step.run, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                               encoding="utf-8", errors="replace", start_new_session=os.name != "nt", env=env)
+    env = {
+        **os.environ,
+        "NITOMATCH_LANG": job.lang,
+        "PYTHONPATH": os.pathsep.join(filter(None, [str(BACKEND), os.environ.get("PYTHONPATH")])),
+    }
+    process = subprocess.Popen(
+        command or step.run,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        start_new_session=os.name != "nt",
+        env=env,
+    )
     job.process = process
-    if job.cancelled:   # stopped while it was starting
+    if job.cancelled:  # stopped while it was starting
         kill_tree(process)
     for line in process.stdout:
         job.say(line)
@@ -174,6 +209,7 @@ def then(step: Step, after) -> Step:
     def run(job: Job):
         run_command(job, step, command)
         after()
+
     step.run = run
     return step
 
@@ -202,7 +238,7 @@ def remove_unfinished(job: Job):
     for path in (p for f in folders for p in Path(f).rglob("*.part*")):
         if not (path.name.endswith(".part") or ".part." in path.name) or path.stat().st_mtime < job.started - 1:
             continue
-        for _ in range(20):   # Windows: the file stays locked a moment after its writer is stopped
+        for _ in range(20):  # Windows: the file stays locked a moment after its writer is stopped
             try:
                 path.unlink()
                 break
@@ -217,9 +253,10 @@ def machine() -> dict:
     """The computer the times were measured on."""
     try:
         from .hardware import pick_profile, system_info
+
         info = system_info()
         return {"gpu": info["gpu"], "profile": pick_profile(info["cuda"], info["vram_gb"]).name}
-    except Exception:   # the report is written anyway
+    except Exception:  # the report is written anyway
         return {}
 
 
@@ -240,9 +277,14 @@ def camera_drift(folder: Path) -> dict | None:
     measured."""
     try:
         found = json.loads((folder / "drift.json").read_text(encoding="utf-8")).get("summary") or {}
-        return {"moved": bool(found.get("moved")), "max_px": found.get("max_px"), "max_deg": found.get("max_deg"),
-                "turns": len(found.get("turns") or []), "shakes": len(found.get("shakes") or []),
-                "follows": bool(found.get("follows"))}   # a camera that follows play: where it looks on every frame
+        return {
+            "moved": bool(found.get("moved")),
+            "max_px": found.get("max_px"),
+            "max_deg": found.get("max_deg"),
+            "turns": len(found.get("turns") or []),
+            "shakes": len(found.get("shakes") or []),
+            "follows": bool(found.get("follows")),
+        }  # a camera that follows play: where it looks on every frame
     except (OSError, ValueError, AttributeError):
         return None
 
@@ -263,14 +305,18 @@ def rates(records: list[dict]) -> dict[str, dict]:
     """Seconds of computing per minute of video, for each kind of step: the latest measure made on at least a minute
     of video (a short clip mostly measures the start-up), else the latest one."""
     found = {}
-    for record in records:   # oldest first: later measures win
+    for record in records:  # oldest first: later measures win
         for s in record.get("steps", []):
             if s.get("state") != "done" or not s.get("kind") or not s.get("video_s") or s.get("duration_s") is None:
                 continue
             long = s["video_s"] >= 60
             if s["kind"] not in found or long or not found[s["kind"]]["long"]:
-                found[s["kind"]] = {"s_per_min": round(60 * s["duration_s"] / s["video_s"], 1), "long": long,
-                                    "measured": record.get("started"), "machine": record.get("machine", {})}
+                found[s["kind"]] = {
+                    "s_per_min": round(60 * s["duration_s"] / s["video_s"], 1),
+                    "long": long,
+                    "measured": record.get("started"),
+                    "machine": record.get("machine", {}),
+                }
     return found
 
 
@@ -306,8 +352,10 @@ def put_aside(folder: Path, why: str) -> Path | None:
 
 # ---- the application ------------------------------------------------------------------------------------------
 
+
 def slug(text: str) -> str:
     import unicodedata
+
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-") or "match"
 
@@ -315,17 +363,17 @@ def slug(text: str) -> str:
 class App:
     def __init__(self, root: Path, video_folders=()):
         self.root = Path(root).resolve()
-        self.video_folders = [Path(f).resolve() for f in video_folders if Path(f).is_dir()]   # NITOMATCH_VIDEOS
+        self.video_folders = [Path(f).resolve() for f in video_folders if Path(f).is_dir()]  # NITOMATCH_VIDEOS
         self.jobs: dict[str, Job] = {}
         # the other sports share the graphics card: a function that says whether one of them is analysing now
         self.busy = None
         self.lock = threading.Lock()
-        self._boxes = {}   # (match, camera) -> (mtime, boxes per track)
+        self._boxes = {}  # (match, camera) -> (mtime, boxes per track)
         self._people = {}  # (match, camera) -> (mtime, every box in time order, pieces of teams.csv)
-        self._lengths = {}   # video -> (mtime, frames, seconds)
-        self._drifts = {}    # drift.json -> (mtime, what `camera_drift` says of it)
-        self._motions = {}   # drift.json of a camera that follows play -> (mtime, its drift.Drift)
-        self._fits = {}      # (match, camera) -> (the clicks it was made from, the fit): see calibration_preview
+        self._lengths = {}  # video -> (mtime, frames, seconds)
+        self._drifts = {}  # drift.json -> (mtime, what `camera_drift` says of it)
+        self._motions = {}  # drift.json of a camera that follows play -> (mtime, its drift.Drift)
+        self._fits = {}  # (match, camera) -> (the clicks it was made from, the fit): see calibration_preview
 
     # export templates: the owner's own report models (sections, format, charts), the same for every match ------
     @property
@@ -344,10 +392,17 @@ class App:
         """Adds or replaces (same name) a report template: {name, sections, format, metrics, who}."""
         name = str(data.get("name") or "").strip()
         if not 1 <= len(name) <= 60:
-            raise ValueError(tr("give the template a name (60 characters at most)", "donne un nom au modèle (60 caractères au plus)"))
-        words = lambda key: [str(v)[:40] for v in (data.get(key) or [])][:40]   # noqa: E731
-        template = {"name": name, "sections": words("sections"), "metrics": words("metrics"),
-                    "format": str(data.get("format") or "html")[:10], "who": str(data.get("who") or "all")[:20]}
+            raise ValueError(
+                tr("give the template a name (60 characters at most)", "donne un nom au modèle (60 caractères au plus)")
+            )
+        words = lambda key: [str(v)[:40] for v in (data.get(key) or [])][:40]  # noqa: E731
+        template = {
+            "name": name,
+            "sections": words("sections"),
+            "metrics": words("metrics"),
+            "format": str(data.get("format") or "html")[:10],
+            "who": str(data.get("who") or "all")[:20],
+        }
         if not template["sections"]:
             raise ValueError(tr("choose at least one part of the report", "choisis au moins une partie du rapport"))
         return self._write_templates([t for t in self.templates() if t.get("name") != name] + [template])
@@ -367,6 +422,7 @@ class App:
 
     def config(self, match: str):
         from .config import load
+
         path = self.matches_dir / match / "match.yaml"
         if not path.exists() or "/" in match or "\\" in match or match.startswith("."):
             raise LookupError(f"no match {match!r}")
@@ -374,6 +430,7 @@ class App:
 
     def run_dir(self, config) -> Path:
         from .review import run_dir_of
+
         return run_dir_of(config, self.root)
 
     def calibration_path(self, config, camera) -> Path:
@@ -404,6 +461,7 @@ class App:
     def motion_of(self, config, camera):
         """How a camera that follows play moved, frame by frame (drift.Drift); None when not measured yet."""
         from .track import camera_motion
+
         path = self.run_dir(config) / camera.id / "drift.json"
         try:
             stamp = path.stat().st_mtime
@@ -412,13 +470,14 @@ class App:
         cached = self._motions.get(str(path))
         if not cached or cached[0] != stamp:
             cached = (stamp, camera_motion(path.parent))
-            self._motions = {str(path): cached}   # one at a time: a match is thousands of 3x3 maps
+            self._motions = {str(path): cached}  # one at a time: a match is thousands of 3x3 maps
         return cached[1]
 
     def calibrated(self, config, camera) -> bool:
         """Is this camera calibrated? A camera that follows play needs its own kind of calibration, made from
         marks clicked on several frames: one made on a single frame, as for a fixed camera, does not count."""
         from .pitch import Calibration
+
         path = self.calibration_path(config, camera)
         if not path.exists():
             return False
@@ -434,7 +493,7 @@ class App:
         for path in sorted(self.matches_dir.glob("*/match.yaml")):
             try:
                 out.append(self.match_info(path.parent.name))
-            except Exception as error:   # a broken match file: shown, not hidden
+            except Exception as error:  # a broken match file: shown, not hidden
                 out.append({"id": path.parent.name, "name": path.parent.name, "error": str(error)})
         return out
 
@@ -442,50 +501,92 @@ class App:
         config = self.config(match)
         run = self.run_dir(config)
         from .review import fused_players
+
         cameras = []
         for c in config.cameras:
             folder = run / c.id
-            cameras.append({"id": c.id, "file": str(c.file), "video_found": Path(c.file).exists(),
-                            "offset_s": c.offset_s, "calibrated": self.calibrated(config, c),
-                            "follows": self.camera_follows(config, c), "drift": self.drift_of(folder),
-                            "detected": (folder / "tracks.csv").exists(), "teams": (folder / "teams.csv").exists(),
-                            "identified": (folder / "players.json").exists(),
-                            "video_url": f"{API}/matches/{match}/video/{c.id}",
-                            # cutting: the original video, what is kept of it, its length
-                            "source": str(c.source) if c.source else None, "cut": list(c.cut) if c.cut else None,
-                            "source_url": f"{API}/matches/{match}/source/{c.id}",
-                            "source_s": self.length(c.source or c.file)[1], "colours": c.colours})
+            cameras.append(
+                {
+                    "id": c.id,
+                    "file": str(c.file),
+                    "video_found": Path(c.file).exists(),
+                    "offset_s": c.offset_s,
+                    "calibrated": self.calibrated(config, c),
+                    "follows": self.camera_follows(config, c),
+                    "drift": self.drift_of(folder),
+                    "detected": (folder / "tracks.csv").exists(),
+                    "teams": (folder / "teams.csv").exists(),
+                    "identified": (folder / "players.json").exists(),
+                    "video_url": f"{API}/matches/{match}/video/{c.id}",
+                    # cutting: the original video, what is kept of it, its length
+                    "source": str(c.source) if c.source else None,
+                    "cut": list(c.cut) if c.cut else None,
+                    "source_url": f"{API}/matches/{match}/source/{c.id}",
+                    "source_s": self.length(c.source or c.file)[1],
+                    "colours": c.colours,
+                }
+            )
         players = fused_players(run)
         jobs = [j for j in self.jobs.values() if j.match == match]
         job = max(jobs, key=lambda j: j.started) if jobs else None
         from .formats import MAX_PLAYERS, MIN_PLAYERS
         from .formats import of as game_of
+
         game = game_of(config)
-        return {"id": match, "name": config.name, "date": config.date, "cameras": cameras,
-                # the game: players of a team on the pitch (`players_per_side`: None when the match file does not
-                # say, `players` is then the five-a-side default), the kind of pitch that follows, and the referee
-                # (`referee`: None when not said, `has_referee` is then whether a colour is given for one)
-                "game": {"players_per_side": config.players_per_side, "players": game.players,
-                         "min": MIN_PLAYERS, "max": MAX_PLAYERS, "pitch": game.pitch.name,
-                         "referee": config.referee, "has_referee": config.has_referee,
-                         "referee_colour": config.referee_colour},
-                "teams": [{"id": t.id, "name": t.name, "colour": t.colour, "goalkeeper": t.goalkeeper,
-                           "goalkeeper_colour": t.goalkeeper_colour, "size": t.size,
-                           "players": config.team_size(t.id), "squad": game.squad(config, t.id)}
-                          for t in config.teams],
-                "roster": [{"name": p.name, "team": p.team, "number": p.number, "goalkeeper": p.goalkeeper,
-                            "note": p.note} for p in config.players],
-                "fused": (run / "positions.csv").exists(), "results": (run / "match.json").exists(),
-                "players": len(players), "named": sum(1 for p in players if p.get("name")),
-                "warnings": self.placement_warnings(config),
-                "known": {"score": config.known.score,
-                          "goals": [{"t": g.t, "team": g.team, "scorer": g.scorer, "assist": g.assist}
-                                    for g in config.known.goals],
-                          "start": config.known.start, "end": config.known.end},
-                "job": job.to_json() if job else None}
+        return {
+            "id": match,
+            "name": config.name,
+            "date": config.date,
+            "cameras": cameras,
+            # the game: players of a team on the pitch (`players_per_side`: None when the match file does not
+            # say, `players` is then the five-a-side default), the kind of pitch that follows, and the referee
+            # (`referee`: None when not said, `has_referee` is then whether a colour is given for one)
+            "game": {
+                "players_per_side": config.players_per_side,
+                "players": game.players,
+                "min": MIN_PLAYERS,
+                "max": MAX_PLAYERS,
+                "pitch": game.pitch.name,
+                "referee": config.referee,
+                "has_referee": config.has_referee,
+                "referee_colour": config.referee_colour,
+            },
+            "teams": [
+                {
+                    "id": t.id,
+                    "name": t.name,
+                    "colour": t.colour,
+                    "goalkeeper": t.goalkeeper,
+                    "goalkeeper_colour": t.goalkeeper_colour,
+                    "size": t.size,
+                    "players": config.team_size(t.id),
+                    "squad": game.squad(config, t.id),
+                }
+                for t in config.teams
+            ],
+            "roster": [
+                {"name": p.name, "team": p.team, "number": p.number, "goalkeeper": p.goalkeeper, "note": p.note}
+                for p in config.players
+            ],
+            "fused": (run / "positions.csv").exists(),
+            "results": (run / "match.json").exists(),
+            "players": len(players),
+            "named": sum(1 for p in players if p.get("name")),
+            "warnings": self.placement_warnings(config),
+            "known": {
+                "score": config.known.score,
+                "goals": [
+                    {"t": g.t, "team": g.team, "scorer": g.scorer, "assist": g.assist} for g in config.known.goals
+                ],
+                "start": config.known.start,
+                "end": config.known.end,
+            },
+            "job": job.to_json() if job else None,
+        }
 
     def create_match(self, data: dict) -> str:
         import yaml
+
         name = (data.get("name") or "").strip() or time.strftime("match-%Y-%m-%d")
         base = slug(name)
         match, n = base, 2
@@ -496,21 +597,30 @@ class App:
             raise ValueError(tr("choose at least one video", "choisis au moins une vidéo"))
         teams = []
         for k, t in enumerate(data.get("teams") or [{}, {}]):
-            team = {"id": "AB"[k], "name": t.get("name") or (tr("Team A", "Équipe A"), tr("Team B", "Équipe B"))[k],
-                    "goalkeeper": t.get("goalkeeper") or "rotating"}
+            team = {
+                "id": "AB"[k],
+                "name": t.get("name") or (tr("Team A", "Équipe A"), tr("Team B", "Équipe B"))[k],
+                "goalkeeper": t.get("goalkeeper") or "rotating",
+            }
             if t.get("colour"):
                 team["colour"] = t["colour"]
             if t.get("goalkeeper_colour"):
                 team["goalkeeper_colour"] = t["goalkeeper_colour"]
             teams.append(team)
-        document = {"match": {"name": name, "date": data.get("date") or time.strftime("%Y-%m-%d")},
-                    "cameras": [{"id": f"cam{k + 1}", "file": str(v), "offset_s": 0.0 if k == 0 else None}
-                                for k, v in enumerate(videos)],
-                    "teams": teams}
+        document = {
+            "match": {"name": name, "date": data.get("date") or time.strftime("%Y-%m-%d")},
+            "cameras": [
+                {"id": f"cam{k + 1}", "file": str(v), "offset_s": 0.0 if k == 0 else None} for k, v in enumerate(videos)
+            ],
+            "teams": teams,
+        }
         if data.get("game") is not None:
             self.say_game(document["match"], data["game"])
-        players = [{"name": p["name"].strip(), "team": p["team"]} for p in data.get("players", [])
-                   if p.get("name", "").strip() and p.get("team") in ("A", "B")]
+        players = [
+            {"name": p["name"].strip(), "team": p["team"]}
+            for p in data.get("players", [])
+            if p.get("name", "").strip() and p.get("team") in ("A", "B")
+        ]
         if players:
             document["players"] = players
         pitch = {k: float(v) for k, v in (data.get("pitch") or {}).items() if v}
@@ -520,18 +630,21 @@ class App:
         if self.root not in videos[0].parents:
             document["match"]["runs"] = str(videos[0].parent / NEXT_TO_VIDEOS / match)
         score = (data.get("known") or {}).get("score") or {}
-        if any(score.get(t) not in (None, "") for t in ("A", "B")):   # the final score, if the owner knows it
+        if any(score.get(t) not in (None, "") for t in ("A", "B")):  # the final score, if the owner knows it
             document["known"] = {"score": {t: int(score.get(t) or 0) for t in ("A", "B")}}
         from .config import ConfigError, from_dict
+
         try:
-            from_dict(document)   # checked before writing anything
+            from_dict(document)  # checked before writing anything
         except ConfigError as error:
             raise ValueError(str(error)) from None
         folder = self.matches_dir / match
         folder.mkdir(parents=True)
-        (folder / "match.yaml").write_text("# Match file written by NitoMatch (football).\n"
-                                           + yaml.safe_dump(document, allow_unicode=True, sort_keys=False),
-                                           encoding="utf-8")
+        (folder / "match.yaml").write_text(
+            "# Match file written by NitoMatch (football).\n"
+            + yaml.safe_dump(document, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
         return match
 
     def delete_match(self, match: str):
@@ -540,8 +653,12 @@ class App:
         config = self.config(match)
         with self.lock:
             if any(j.match == match and j.state in ("waiting", "running") for j in self.jobs.values()):
-                raise RuntimeError(tr("this match is being analysed: stop the analysis first",
-                                      "ce match est en cours d'analyse : arrête d'abord l'analyse"))
+                raise RuntimeError(
+                    tr(
+                        "this match is being analysed: stop the analysis first",
+                        "ce match est en cours d'analyse : arrête d'abord l'analyse",
+                    )
+                )
         run = self.run_dir(config).resolve()
         # the results folder is removed only where NitoMatch itself put it (never a folder given by hand in `runs`)
         ours = self.root / "runs" in run.parents or run.parts[-3:] == (*NEXT_TO_VIDEOS.parts, match)
@@ -558,15 +675,26 @@ class App:
         for folder in VIDEO_FOLDERS:
             for path in sorted((self.root / folder).glob("*")):
                 if path.suffix.lower() in VIDEO_SUFFIXES:
-                    out.append({"path": str(path.relative_to(self.root)).replace("\\", "/"), "name": path.name,
-                                "folder": folder, "size_mb": round(path.stat().st_size / 1e6, 1)})
+                    out.append(
+                        {
+                            "path": str(path.relative_to(self.root)).replace("\\", "/"),
+                            "name": path.name,
+                            "folder": folder,
+                            "size_mb": round(path.stat().st_size / 1e6, 1),
+                        }
+                    )
         # folders given with NITOMATCH_VIDEOS (another disk...): used where they are, never copied; sub-folders too
         for extra in self.video_folders:
             for path in sorted(extra.rglob("*")):
                 if path.is_file() and path.suffix.lower() in VIDEO_SUFFIXES:
-                    out.append({"path": path.as_posix(), "name": path.name,
-                                "folder": str(path.parent.relative_to(extra.parent)).replace("\\", "/"),
-                                "size_mb": round(path.stat().st_size / 1e6, 1)})
+                    out.append(
+                        {
+                            "path": path.as_posix(),
+                            "name": path.name,
+                            "folder": str(path.parent.relative_to(extra.parent)).replace("\\", "/"),
+                            "size_mb": round(path.stat().st_size / 1e6, 1),
+                        }
+                    )
         return out
 
     def safe_video(self, path: str) -> Path:
@@ -575,9 +703,14 @@ class App:
         given = Path(path)
         full = (given if given.is_absolute() else self.root / path).resolve()
         allowed = [self.root] + self.video_folders
-        if not any(base in full.parents for base in allowed) or not full.is_file() \
-                or full.suffix.lower() not in VIDEO_SUFFIXES:
-            raise ValueError(tr(f"not a video NitoMatch may use: {path}", f"pas une vidéo utilisable par NitoMatch : {path}"))
+        if (
+            not any(base in full.parents for base in allowed)
+            or not full.is_file()
+            or full.suffix.lower() not in VIDEO_SUFFIXES
+        ):
+            raise ValueError(
+                tr(f"not a video NitoMatch may use: {path}", f"pas une vidéo utilisable par NitoMatch : {path}")
+            )
         return full
 
     # analysis --------------------------------------------------------------------------------------------------
@@ -588,6 +721,7 @@ class App:
     def length(self, video) -> tuple[int | None, float | None]:
         """Frames and seconds of a video (read once)."""
         import cv2
+
         path = Path(video)
         if not path.exists():
             return None, None
@@ -616,10 +750,20 @@ class App:
         fiche = Path(config.path)
         calib = self.calibration_path(config, config.cameras[0])
         seconds = self.match_seconds(config)
-        items = []   # (key, label, kind, camera, result file or None, inputs, after keys, step)
+        items = []  # (key, label, kind, camera, result file or None, inputs, after keys, step)
         synced = all(c.offset_s is not None for c in config.cameras)
-        items.append(("sync", "Sync the cameras", "sync", None, None if not synced else True, [], [],
-                      lambda: Step("Sync the cameras", lambda job: self.sync_clock(match, job), kind="sync")))
+        items.append(
+            (
+                "sync",
+                "Sync the cameras",
+                "sync",
+                None,
+                None if not synced else True,
+                [],
+                [],
+                lambda: Step("Sync the cameras", lambda job: self.sync_clock(match, job), kind="sync"),
+            )
+        )
         for c in config.cameras:
             folder, cid = run / c.id, c.id
             frames, length = self.length(c.file)
@@ -629,57 +773,168 @@ class App:
             # depend on its calibration, and what places its players does
             follows = self.camera_follows(config, c)
             items += [
-                (f"detect:{cid}", f"Detect ({cid})", "detect", cid, folder / "tracks.csv", [Path(c.file)], [],
-                 lambda c=c, folder=folder, frames=frames, length=length: Step(
-                     f"Detect ({c.id})", self.cli("detect", c.file, "-o", folder / "tracks.csv"), "detect", c.id,
-                     length, total_frames=frames)),
+                (
+                    f"detect:{cid}",
+                    f"Detect ({cid})",
+                    "detect",
+                    cid,
+                    folder / "tracks.csv",
+                    [Path(c.file)],
+                    [],
+                    lambda c=c, folder=folder, frames=frames, length=length: Step(
+                        f"Detect ({c.id})",
+                        self.cli("detect", c.file, "-o", folder / "tracks.csv"),
+                        "detect",
+                        c.id,
+                        length,
+                        total_frames=frames,
+                    ),
+                ),
                 # has the camera moved since its calibration? (a ball in its net): everything placed after it follows
-                (f"drift:{cid}", f"Camera movement ({cid})", "drift", cid, folder / "drift.json",
-                 [Path(c.file)] if follows else [Path(c.file), cal], [],
-                 lambda c=c, folder=folder, frames=frames, length=length: Step(
-                     f"Camera movement ({c.id})", self.cli("drift", folder / "tracks.csv", "--match", fiche,
-                                                                  "--camera", c.id), "drift", c.id, length,
-                     total_frames=frames)),
-                (f"teams:{cid}", f"Teams ({cid})", "teams", cid, folder / "teams.csv",
-                 [folder / "tracks.csv", folder / "names.yaml", run / COMPOSITION, folder / "drift.json"]
-                 + ([cal] if follows else []), [f"detect:{cid}", f"drift:{cid}"],
-                 lambda c=c, folder=folder, length=length: Step(
-                     f"Teams ({c.id})", self.cli("teams", folder / "tracks.csv", "--match", fiche, "--camera", c.id),
-                     "teams", c.id, length)),
-                (f"identify:{cid}", f"Identities ({cid})", "identify", cid, folder / "players.json",
-                 [folder / "teams.csv", folder / "names.yaml", cal, run / COMPOSITION], [f"teams:{cid}"],
-                 lambda c=c, folder=folder, length=length: Step(
-                     f"Identities ({c.id})", self.cli("identify", folder / "tracks.csv", "--match", fiche, "--camera",
-                                                     c.id), "identify", c.id, length))]
+                (
+                    f"drift:{cid}",
+                    f"Camera movement ({cid})",
+                    "drift",
+                    cid,
+                    folder / "drift.json",
+                    [Path(c.file)] if follows else [Path(c.file), cal],
+                    [],
+                    lambda c=c, folder=folder, frames=frames, length=length: Step(
+                        f"Camera movement ({c.id})",
+                        self.cli("drift", folder / "tracks.csv", "--match", fiche, "--camera", c.id),
+                        "drift",
+                        c.id,
+                        length,
+                        total_frames=frames,
+                    ),
+                ),
+                (
+                    f"teams:{cid}",
+                    f"Teams ({cid})",
+                    "teams",
+                    cid,
+                    folder / "teams.csv",
+                    [folder / "tracks.csv", folder / "names.yaml", run / COMPOSITION, folder / "drift.json"]
+                    + ([cal] if follows else []),
+                    [f"detect:{cid}", f"drift:{cid}"],
+                    lambda c=c, folder=folder, length=length: Step(
+                        f"Teams ({c.id})",
+                        self.cli("teams", folder / "tracks.csv", "--match", fiche, "--camera", c.id),
+                        "teams",
+                        c.id,
+                        length,
+                    ),
+                ),
+                (
+                    f"identify:{cid}",
+                    f"Identities ({cid})",
+                    "identify",
+                    cid,
+                    folder / "players.json",
+                    [folder / "teams.csv", folder / "names.yaml", cal, run / COMPOSITION],
+                    [f"teams:{cid}"],
+                    lambda c=c, folder=folder, length=length: Step(
+                        f"Identities ({c.id})",
+                        self.cli("identify", folder / "tracks.csv", "--match", fiche, "--camera", c.id),
+                        "identify",
+                        c.id,
+                        length,
+                    ),
+                ),
+            ]
         cams = [c.id for c in config.cameras]
         first = config.cameras[0]
         frames, length = self.length(first.file)
         items += [
             # the score shown on the video, when there is one: the surest goal count (each change is a goal)
-            ("scoreboard", "Read the score shown", "scoreboard", None, run / "scoreboard.json",
-             [Path(c.file) for c in config.cameras], [],
-             lambda: Step("Read the score shown", self.cli("scoreboard", "--match", fiche, "-o",
-                                                            run / "scoreboard.json"), "scoreboard", None, length,
-                          total_frames=frames)),
-            ("fuse", "Fuse the cameras", "fuse", None, run / "positions.csv",
-             [run / c / "players.json" for c in cams] + [fiche], ["sync"] + [f"identify:{c}" for c in cams],
-             lambda: Step("Fuse the cameras", self.cli("fuse", run, "--match", fiche), "fuse", None, seconds)),
+            (
+                "scoreboard",
+                "Read the score shown",
+                "scoreboard",
+                None,
+                run / "scoreboard.json",
+                [Path(c.file) for c in config.cameras],
+                [],
+                lambda: Step(
+                    "Read the score shown",
+                    self.cli("scoreboard", "--match", fiche, "-o", run / "scoreboard.json"),
+                    "scoreboard",
+                    None,
+                    length,
+                    total_frames=frames,
+                ),
+            ),
+            (
+                "fuse",
+                "Fuse the cameras",
+                "fuse",
+                None,
+                run / "positions.csv",
+                [run / c / "players.json" for c in cams] + [fiche],
+                ["sync"] + [f"identify:{c}" for c in cams],
+                lambda: Step("Fuse the cameras", self.cli("fuse", run, "--match", fiche), "fuse", None, seconds),
+            ),
             # the match file too: goals known in advance (known) change the actions
-            ("events", "Actions (passes, shots, goals)", "events", None, run / "events.json",
-             [run / "positions.csv", run / "scoreboard.json", fiche], ["fuse", "scoreboard"],
-             lambda: Step("Actions (passes, shots, goals)", self.cli("events", run, "--match", fiche),
-                          "events", None, seconds)),
-            ("stats", "Statistics", "stats", None, run / "match.json", [run / "events.json"], ["events"],
-             lambda: Step("Statistics", self.cli("stats", run / "positions.csv", "--calib", calib, "--match", fiche,
-                                                   "-o", run / "match.json"), "stats", None, seconds))]
+            (
+                "events",
+                "Actions (passes, shots, goals)",
+                "events",
+                None,
+                run / "events.json",
+                [run / "positions.csv", run / "scoreboard.json", fiche],
+                ["fuse", "scoreboard"],
+                lambda: Step(
+                    "Actions (passes, shots, goals)", self.cli("events", run, "--match", fiche), "events", None, seconds
+                ),
+            ),
+            (
+                "stats",
+                "Statistics",
+                "stats",
+                None,
+                run / "match.json",
+                [run / "events.json"],
+                ["events"],
+                lambda: Step(
+                    "Statistics",
+                    self.cli(
+                        "stats", run / "positions.csv", "--calib", calib, "--match", fiche, "-o", run / "match.json"
+                    ),
+                    "stats",
+                    None,
+                    seconds,
+                ),
+            ),
+        ]
         for c in config.cameras:
             if minimap or f"minimap:{c.id}" in redo:
-                items.append((f"minimap:{c.id}", f"Top view video ({c.id})", "minimap", c.id,
-                              run / c.id / "minimap.mp4", [run / "events.json"], ["stats"],
-                              lambda c=c: Step(f"Top view video ({c.id})", self.cli(
-                                  "minimap", run, "--match", fiche, "--camera", c.id,
-                                  *(("--lang", video_lang) if video_lang else ())), "minimap", c.id,
-                                  self.length(c.file)[1], total_frames=self.length(c.file)[0])))
+                items.append(
+                    (
+                        f"minimap:{c.id}",
+                        f"Top view video ({c.id})",
+                        "minimap",
+                        c.id,
+                        run / c.id / "minimap.mp4",
+                        [run / "events.json"],
+                        ["stats"],
+                        lambda c=c: Step(
+                            f"Top view video ({c.id})",
+                            self.cli(
+                                "minimap",
+                                run,
+                                "--match",
+                                fiche,
+                                "--camera",
+                                c.id,
+                                *(("--lang", video_lang) if video_lang else ()),
+                            ),
+                            "minimap",
+                            c.id,
+                            self.length(c.file)[1],
+                            total_frames=self.length(c.file)[0],
+                        ),
+                    )
+                )
         asked = {k for k in redo if ":" in k or k == "sync" or k in ("scoreboard", "fuse", "events", "stats")}
         asked |= {key for key, _, kind, *_ in items if kind in redo}
         videos = {Path(c.file): c.id for c in config.cameras}
@@ -709,6 +964,7 @@ class App:
             if state == "done" and kind == "teams":
                 # made for another time of play than the match file gives now (known.start, known.end)
                 from .teams import played
+
                 made_for = played(result.parent)
                 if made_for is not None and tuple(made_for) != tuple(config.play_of(camera)):
                     state = "stale"
@@ -722,6 +978,7 @@ class App:
                 # now: the interface saves those without changing the date of the match file, as nothing else
                 # depends on them (see save_corrections)
                 from .config import known_marks
+
                 made = (actions_check(run) or {}).get("known")
                 if made is not None and made != known_marks(config.known):
                     state = "stale"
@@ -737,41 +994,57 @@ class App:
         config = self.config(match)
         missing = [c.id for c in config.cameras if not self.calibrated(config, c)]
         if missing:
+
             def stop(job, missing=missing):
-                raise RuntimeError(tr(f"camera(s) {', '.join(missing)} not calibrated yet: calibrate them, then "
-                                      "start the analysis again",
-                                      f"caméra(s) {', '.join(missing)} pas encore calibrée(s) : calibre-les, puis "
-                                      "relance l'analyse"))
+                raise RuntimeError(
+                    tr(
+                        f"camera(s) {', '.join(missing)} not calibrated yet: calibrate them, then "
+                        "start the analysis again",
+                        f"caméra(s) {', '.join(missing)} pas encore calibrée(s) : calibre-les, puis relance l'analyse",
+                    )
+                )
+
             return [Step("Calibration", stop)]
         steps = [s["build"]() for s in self.stages(match, set(redo), minimap, video_lang) if s["state"] != "done"]
         # `drift` may find that a camera calibrated as a fixed one follows play: what comes after it would place
         # everybody with a calibration that means nothing
-        return [then(s, lambda camera=s.camera: self.check_follows(match, camera)) if s.kind == "drift" else s
-                for s in steps]
+        return [
+            then(s, lambda camera=s.camera: self.check_follows(match, camera)) if s.kind == "drift" else s
+            for s in steps
+        ]
 
     def check_follows(self, match: str, camera: str):
         """After `drift`: a camera found to follow play needs its calibration on several frames first."""
         config = self.config(match)
         cam = next(c for c in config.cameras if c.id == camera)
         if self.camera_follows(config, cam) and not self.calibrated(config, cam):
-            raise RuntimeError(tr(
-                f"{camera} follows play (it turns, it zooms): its movement is now measured. Calibrate it again "
-                "(Calibrate, in the list of cameras): its marks are clicked on several frames. Then start the "
-                "analysis again. If it does not move, say so on that page.",
-                f"{camera} suit le jeu (elle tourne, elle zoome) : son mouvement est maintenant mesuré. "
-                "Recalibre-la (Calibrer, dans la liste des caméras) : ses repères se cliquent sur plusieurs "
-                "images. Puis relance l'analyse. Si elle ne bouge pas, dis-le sur cette page."))
+            raise RuntimeError(
+                tr(
+                    f"{camera} follows play (it turns, it zooms): its movement is now measured. Calibrate it again "
+                    "(Calibrate, in the list of cameras): its marks are clicked on several frames. Then start the "
+                    "analysis again. If it does not move, say so on that page.",
+                    f"{camera} suit le jeu (elle tourne, elle zoome) : son mouvement est maintenant mesuré. "
+                    "Recalibre-la (Calibrer, dans la liste des caméras) : ses repères se cliquent sur plusieurs "
+                    "images. Puis relance l'analyse. Si elle ne bouge pas, dis-le sur cette page.",
+                )
+            )
 
     def fuse_steps(self, match: str) -> list[Step]:
         config = self.config(match)
         run, fiche = self.run_dir(config), Path(config.path)
         calib = self.calibration_path(config, config.cameras[0])
         seconds = self.match_seconds(config)
-        return [Step("Fuse the cameras", self.cli("fuse", run, "--match", fiche), "fuse", None, seconds),
-                Step("Actions (passes, shots, goals)", self.cli("events", run, "--match", fiche), "events", None,
-                     seconds),
-                Step("Statistics", self.cli("stats", run / "positions.csv", "--calib", calib, "--match", fiche,
-                                              "-o", run / "match.json"), "stats", None, seconds)]
+        return [
+            Step("Fuse the cameras", self.cli("fuse", run, "--match", fiche), "fuse", None, seconds),
+            Step("Actions (passes, shots, goals)", self.cli("events", run, "--match", fiche), "events", None, seconds),
+            Step(
+                "Statistics",
+                self.cli("stats", run / "positions.csv", "--calib", calib, "--match", fiche, "-o", run / "match.json"),
+                "stats",
+                None,
+                seconds,
+            ),
+        ]
 
     def actions_steps(self, match: str) -> list[Step]:
         """After a correction of the actions, or other known facts (score, goals): the actions and the statistics
@@ -792,21 +1065,34 @@ class App:
             if not tracks.exists():
                 continue
             seconds = self.length(c.file)[1]
-            steps += [Step(f"Teams ({c.id})", self.cli("teams", tracks, "--match", fiche, "--camera", c.id),
-                           "teams", c.id, seconds),
-                      Step(f"Identities ({c.id})", self.cli("identify", tracks, "--match", fiche, "--camera", c.id),
-                           "identify", c.id, seconds)]
+            steps += [
+                Step(
+                    f"Teams ({c.id})",
+                    self.cli("teams", tracks, "--match", fiche, "--camera", c.id),
+                    "teams",
+                    c.id,
+                    seconds,
+                ),
+                Step(
+                    f"Identities ({c.id})",
+                    self.cli("identify", tracks, "--match", fiche, "--camera", c.id),
+                    "identify",
+                    c.id,
+                    seconds,
+                ),
+            ]
         return steps + self.fuse_steps(match)
 
     def sync_clock(self, match: str, job: Job):
         import yaml
 
         from .sync import SURE_MARGIN, clock_offset_anywhere, sound_offset_of
+
         config = self.config(match)
         path = Path(config.path)
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         first = config.cameras[0]
-        base = first.offset_s or 0.0   # the first camera's own offset (a cut video may have one)
+        base = first.offset_s or 0.0  # the first camera's own offset (a cut video may have one)
         for k, c in enumerate(config.cameras):
             if c.offset_s is not None:
                 continue
@@ -821,23 +1107,37 @@ class App:
                 heard = None
             if heard is not None and heard.sure:
                 data["cameras"][k]["offset_s"] = round(base + heard.offset_s, 3)
-                job.say(tr(f"{c.id}: offset {heard.offset_s:+.2f} s (sound: {heard.agreeing} five-minute slices out "
-                           f"of {heard.pieces} agree)",
-                           f"{c.id}: décalage {heard.offset_s:+.2f} s (son : {heard.agreeing} tranches de 5 min sur "
-                           f"{heard.pieces} d'accord)"))
+                job.say(
+                    tr(
+                        f"{c.id}: offset {heard.offset_s:+.2f} s (sound: {heard.agreeing} five-minute slices out "
+                        f"of {heard.pieces} agree)",
+                        f"{c.id}: décalage {heard.offset_s:+.2f} s (son : {heard.agreeing} tranches de 5 min sur "
+                        f"{heard.pieces} d'accord)",
+                    )
+                )
                 continue
             found = clock_offset_anywhere(Path(first.file), Path(c.file), log=job.say)
             if found is None or found.margin < SURE_MARGIN:
-                raise RuntimeError(tr(
-                    f"{c.id}: no shared sound and no readable clock, even further into the video; cut the start "
-                    "that has no clock, or set offset_s by hand in the match file",
-                    f"{c.id} : ni son commun ni chrono lisible, même plus loin dans la vidéo ; découpe le début "
-                    "sans chrono ou mets offset_s à la main dans la fiche"))
+                raise RuntimeError(
+                    tr(
+                        f"{c.id}: no shared sound and no readable clock, even further into the video; cut the start "
+                        "that has no clock, or set offset_s by hand in the match file",
+                        f"{c.id} : ni son commun ni chrono lisible, même plus loin dans la vidéo ; découpe le début "
+                        "sans chrono ou mets offset_s à la main dans la fiche",
+                    )
+                )
             data["cameras"][k]["offset_s"] = round(base + found.offset_s, 3)
-            job.say(tr(f"{c.id}: offset {found.offset_s:+.2f} s (the clocks match at {found.score:.0%})",
-                       f"{c.id}: décalage {found.offset_s:+.2f} s (chronos identiques à {found.score:.0%})"))
-        path.write_text("# NitoMatch football match file (camera offsets found by the interface).\n"
-                        + yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+            job.say(
+                tr(
+                    f"{c.id}: offset {found.offset_s:+.2f} s (the clocks match at {found.score:.0%})",
+                    f"{c.id}: décalage {found.offset_s:+.2f} s (chronos identiques à {found.score:.0%})",
+                )
+            )
+        path.write_text(
+            "# NitoMatch football match file (camera offsets found by the interface).\n"
+            + yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
 
     # cutting a video: keep a part of a camera's original video (an advert at the start, the warm-up...) --------
     def save_known(self, match: str, data: dict) -> dict:
@@ -848,6 +1148,7 @@ class App:
         import yaml
 
         from .config import ConfigError, from_dict, parse_clock
+
         config = self.config(match)
         fiche = Path(config.path)
         document = yaml.safe_load(fiche.read_text(encoding="utf-8"))
@@ -872,14 +1173,14 @@ class App:
             goals.append(goal)
         if goals:
             known["goals"] = sorted(goals, key=lambda g: parse_clock(g["t"]) if "t" in g else 1e9)
-        for key in ("start", "end"):   # the play: before and after, nothing counted
+        for key in ("start", "end"):  # the play: before and after, nothing counted
             if data.get(key) not in (None, ""):
                 try:
                     seconds = parse_clock(data[key])
                 except ConfigError as error:
                     raise ValueError(str(error)) from None
                 known[key] = f"{int(seconds // 60):02d}:{int(seconds % 60):02d}"
-        kept = (document.get("known") or {}).get("corrections")   # the owner's corrections are not on this form
+        kept = (document.get("known") or {}).get("corrections")  # the owner's corrections are not on this form
         if kept:
             known["corrections"] = kept
         if known:
@@ -887,7 +1188,7 @@ class App:
         else:
             document.pop("known", None)
         try:
-            after = from_dict(document, base=fiche.parent)   # checked before writing anything
+            after = from_dict(document, base=fiche.parent)  # checked before writing anything
         except ConfigError as error:
             raise ValueError(str(error)) from None
         same_play = (after.known.start, after.known.end) == (config.known.start, config.known.end)
@@ -900,6 +1201,7 @@ class App:
         their marks (config.known_marks). Actions computed before the marks were kept, and up to date, get the
         marks of what the match file says now (before it changes): their file keeps its date too."""
         from .config import known_marks
+
         fiche = Path(config.path)
         date = fiche.stat().st_mtime
         actions = self.run_dir(config) / "events.json"
@@ -927,6 +1229,7 @@ class App:
         from dataclasses import asdict
 
         from .config import known_marks
+
         config = self.config(match)
         run = self.run_dir(config)
         now = known_marks(config.known)
@@ -939,8 +1242,11 @@ class App:
             if check is None:
                 item["state"] = "pending"
             elif made is not None:
-                at = made["corrections"].index(now["corrections"][k]) if now["corrections"][k] in made["corrections"] \
+                at = (
+                    made["corrections"].index(now["corrections"][k])
+                    if now["corrections"][k] in made["corrections"]
                     else None
+                )
                 if at is None:
                     item["state"] = "pending"
                 elif at < len(report):
@@ -955,17 +1261,24 @@ class App:
             waiting += sum(1 for mark in made["corrections"] if mark not in now["corrections"])
             waiting += made["facts"] != now["facts"]
         elif check is not None and (run / "events.json").stat().st_mtime < Path(config.path).stat().st_mtime:
-            waiting = max(waiting, 1)   # no marks (computed by an older version) and a newer match file
+            waiting = max(waiting, 1)  # no marks (computed by an older version) and a newer match file
         stats = run / "match.json"
-        if check is not None and not (stats.exists() and stats.stat().st_mtime >= (run / "events.json").stat().st_mtime):
-            waiting = max(waiting, 1)   # the statistics are older than the actions (computed from a terminal)
+        if check is not None and not (
+            stats.exists() and stats.stat().st_mtime >= (run / "events.json").stat().st_mtime
+        ):
+            waiting = max(waiting, 1)  # the statistics are older than the actions (computed from a terminal)
         found = rates(read_timings(run))
         seconds = self.match_seconds(config)
         estimate = None
         if seconds and all(k in found for k in ("events", "stats")):
             estimate = round(sum(found[k]["s_per_min"] for k in ("events", "stats")) * seconds / 60)
-        return {"corrections": items, "pending": int(waiting), "computed": check is not None,
-                "positions": (run / "positions.csv").exists(), "seconds": estimate}
+        return {
+            "corrections": items,
+            "pending": int(waiting),
+            "computed": check is not None,
+            "positions": (run / "positions.csv").exists(),
+            "seconds": estimate,
+        }
 
     def save_corrections(self, match: str, items: list) -> dict:
         """The owner's corrections, as the interface holds them (the fields of config.Correction), written in the
@@ -974,15 +1287,20 @@ class App:
         import yaml
 
         from .config import Correction, correction_entry
+
         config = self.config(match)
         fields = set(Correction.__dataclass_fields__)
         found = []
         for k, item in enumerate(items or []):
             if not isinstance(item, dict) or not isinstance(item.get("t"), (int, float)) or not item.get("kind"):
-                raise ValueError(tr(f"correction {k + 1}: its time (t, in seconds) and its kind are needed",
-                                    f"correction {k + 1} : il faut son moment (t, en secondes) et son type"))
+                raise ValueError(
+                    tr(
+                        f"correction {k + 1}: its time (t, in seconds) and its kind are needed",
+                        f"correction {k + 1} : il faut son moment (t, en secondes) et son type",
+                    )
+                )
             found.append(Correction(**{key: value for key, value in item.items() if key in fields}))
-        found.sort(key=lambda c: c.t)   # a stable sort: two corrections of the same moment keep their order
+        found.sort(key=lambda c: c.t)  # a stable sort: two corrections of the same moment keep their order
         document = yaml.safe_load(Path(config.path).read_text(encoding="utf-8"))
         known = dict(document.get("known") or {})
         known.pop("corrections", None)
@@ -1005,30 +1323,34 @@ class App:
         source = Path(cam.source or cam.file)
         frames, total = self.length(source)
         if not total:
-            raise ValueError(tr(f"{camera}: video not found ({source.name})", f"{camera} : vidéo introuvable ({source.name})"))
+            raise ValueError(
+                tr(f"{camera}: video not found ({source.name})", f"{camera} : vidéo introuvable ({source.name})")
+            )
         start = max(0.0, float(start or 0.0))
         end = None if end in (None, "") or float(end) >= total - 0.5 else float(end)
         kept = (end if end is not None else total) - start
         if kept < 10:
             raise ValueError(tr("keep at least 10 seconds of video", "garde au moins 10 secondes de vidéo"))
         clip = self.root / "clips" / match / f"{camera}.mp4"
-        if self.root not in source.resolve().parents:   # a video of another disk: its cut copy stays on that disk
+        if self.root not in source.resolve().parents:  # a video of another disk: its cut copy stays on that disk
             clip = source.resolve().parent / NEXT_TO_VIDEOS / match / f"{camera}.mp4"
         # the same picture size (the calibration stays right), H.264, a key frame every second (quick to seek)
         args = ["prepare", source, "-o", clip, "--height", 0, "--start", round(start, 3)]
         if end is not None:
             args += ["--duration", round(kept, 3)]
-        args.append("--gpu")   # the graphics card's encoder when it has one that works (several times faster)
+        args.append("--gpu")  # the graphics card's encoder when it has one that works (several times faster)
         fps = frames / total if frames else 25.0
-        return [Step(f"Cut ({camera})", self.cli(*args), "cut", camera, round(kept, 1),
-                     total_frames=int(kept * fps)),
-                Step("Update the match file", lambda job: self.apply_cut(match, camera, start, end, clip, job))], clip
+        return [
+            Step(f"Cut ({camera})", self.cli(*args), "cut", camera, round(kept, 1), total_frames=int(kept * fps)),
+            Step("Update the match file", lambda job: self.apply_cut(match, camera, start, end, clip, job)),
+        ], clip
 
     def apply_cut(self, match: str, camera: str, start: float, end: float | None, clip: Path, job: Job):
         """The match file points at the cut video (the original is kept as `source`); its offset keeps each moment
         at the same match time (the first camera's time staying the match time); what was computed on the old video
         (tracks, teams, names...) is put aside: its frames are not the new video's."""
         import yaml
+
         config = self.config(match)
         path = Path(config.path)
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -1045,15 +1367,26 @@ class App:
             for c in data["cameras"]:
                 if c.get("offset_s") is not None:
                     c["offset_s"] = round(float(c["offset_s"]) - float(first), 3)
-        path.write_text("# NitoMatch football match file (video cut by the interface; the original is `source`).\n"
-                        + yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        path.write_text(
+            "# NitoMatch football match file (video cut by the interface; the original is `source`).\n"
+            + yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
         source = Path(entry["source"]).name
-        job.say(tr(f"{camera}: keeps {start:.1f} s → {'the end' if end is None else f'{end:.1f} s'} of {source}",
-                   f"{camera}: garde {start:.1f} s → {'la fin' if end is None else f'{end:.1f} s'} de {source}"))
+        job.say(
+            tr(
+                f"{camera}: keeps {start:.1f} s → {'the end' if end is None else f'{end:.1f} s'} of {source}",
+                f"{camera}: garde {start:.1f} s → {'la fin' if end is None else f'{end:.1f} s'} de {source}",
+            )
+        )
         aside = put_aside(self.run_dir(config) / camera, "before-cut")
         if aside:
-            job.say(tr(f"{camera}: the previous results of this camera are kept in {aside.name}",
-                       f"{camera}: les anciens résultats de cette caméra sont rangés dans {aside.name}"))
+            job.say(
+                tr(
+                    f"{camera}: the previous results of this camera are kept in {aside.name}",
+                    f"{camera}: les anciens résultats de cette caméra sont rangés dans {aside.name}",
+                )
+            )
 
     def replace_video(self, match: str, camera: str | None, video: str) -> str:
         """Another video for a camera of the match (or a new camera when `camera` is empty or "new"): the match
@@ -1063,6 +1396,7 @@ class App:
         import yaml
 
         from .pitch import Calibration
+
         full = self.safe_video(video)
         config = self.config(match)
         fiche = Path(config.path)
@@ -1083,14 +1417,17 @@ class App:
             entry["file"] = str(full)
             entry.pop("source", None)
             entry.pop("cut", None)
-            if k == 0:   # the match's clock: the others are to line up again on it
+            if k == 0:  # the match's clock: the others are to line up again on it
                 for c in cams:
                     c["offset_s"] = None
                 entry["offset_s"] = 0.0
             else:
                 entry["offset_s"] = None
-        fiche.write_text("# NitoMatch football match file (video changed by the interface).\n"
-                         + yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        fiche.write_text(
+            "# NitoMatch football match file (video changed by the interface).\n"
+            + yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
         cam = next((c for c in config.cameras if c.id == camera), None)
         if cam is not None:
             path = self.calibration_path(config, cam)
@@ -1099,7 +1436,7 @@ class App:
                 size = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)), int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
                 capture.release()
                 model = Calibration.load(path).model
-                if (model.width, model.height) != size:   # another picture size: clicks to make again
+                if (model.width, model.height) != size:  # another picture size: clicks to make again
                     path.replace(path.with_name(f"{path.stem}.before-{time.strftime('%Y%m%d-%H%M%S')}.json"))
         put_aside(self.run_dir(config) / camera, "before-change")
         return camera
@@ -1110,41 +1447,53 @@ class App:
         import numpy as np
 
         from .pitch import Calibration
+
         spots = {}
         for c in config.cameras:
             path = self.calibration_path(config, c)
             try:
                 cal = Calibration.load(path)
-            except Exception:   # not calibrated yet
+            except Exception:  # not calibrated yet
                 continue
             spots[c.id] = (cal.model.position()[:2] / [cal.length_m, cal.width_m], cal.length_m)
         out, ids = [], list(spots)
         for i, a in enumerate(ids):
-            for b in ids[i + 1:]:
+            for b in ids[i + 1 :]:
                 if np.linalg.norm(spots[a][0] - spots[b][0]) < 0.15:
-                    out.append(tr(
-                        f"{a} and {b} are calibrated at the same spot of the pitch: are they really side by side? "
-                        "If not, one of them was calibrated the wrong way round (left and right goals swapped): "
-                        "calibrate it again.",
-                        f"{a} et {b} sont calibrées au même endroit du terrain : sont-elles vraiment au même "
-                        "endroit ? Sinon, une des deux a été calibrée à l'envers (but de gauche et de droite "
-                        "inversés) : recalibre-la."))
+                    out.append(
+                        tr(
+                            f"{a} and {b} are calibrated at the same spot of the pitch: are they really side by side? "
+                            "If not, one of them was calibrated the wrong way round (left and right goals swapped): "
+                            "calibrate it again.",
+                            f"{a} et {b} sont calibrées au même endroit du terrain : sont-elles vraiment au même "
+                            "endroit ? Sinon, une des deux a été calibrée à l'envers (but de gauche et de droite "
+                            "inversés) : recalibre-la.",
+                        )
+                    )
         return out
 
     def start(self, match: str, steps: list[Step], kind: str, clean: tuple = ()) -> Job:
         folder = self.run_dir(self.config(match))
         with self.lock:
             if any(j.state in ("waiting", "running") for j in self.jobs.values()):
-                raise RuntimeError(tr("something is already being computed: wait for it to end, or stop it "
-                                      "(Analysis tab)",
-                                      "un calcul tourne déjà : attends qu'il finisse ou arrête-le (onglet Analyse)"))
+                raise RuntimeError(
+                    tr(
+                        "something is already being computed: wait for it to end, or stop it (Analysis tab)",
+                        "un calcul tourne déjà : attends qu'il finisse ou arrête-le (onglet Analyse)",
+                    )
+                )
             if self.busy is not None and self.busy():
-                raise RuntimeError(tr("an analysis of another sport is running: wait for it to end, or stop it",
-                                      "une analyse d'un autre sport tourne : attends qu'elle finisse ou arrête-la"))
+                raise RuntimeError(
+                    tr(
+                        "an analysis of another sport is running: wait for it to end, or stop it",
+                        "une analyse d'un autre sport tourne : attends qu'elle finisse ou arrête-la",
+                    )
+                )
             job = Job(uuid.uuid4().hex[:8], match, kind, steps, folder, also_clean=list(clean), lang=lang())
             if kind in ("analyse", "names", "answers") and folder.exists():
                 # identities are computed with the names and answers saved now: remembered when all went well
                 from .review import mark_computed, names_fingerprint
+
                 seen = names_fingerprint(folder)
                 job.on_done = lambda: mark_computed(folder, seen)
             self.jobs[job.id] = job
@@ -1168,8 +1517,12 @@ class App:
     def timings(self, match: str) -> dict:
         config = self.config(match)
         records = read_timings(self.run_dir(config))
-        return {"records": records[::-1][:60], "rates": rates(records), "cameras": len(config.cameras),
-                "match_s": self.match_seconds(config)}
+        return {
+            "records": records[::-1][:60],
+            "rates": rates(records),
+            "cameras": len(config.cameras),
+            "match_s": self.match_seconds(config),
+        }
 
     def calibrate(self, match: str, camera: str):
         """Opens the calibration window on this PC (clicks on the video and the pitch plan)."""
@@ -1181,6 +1534,7 @@ class App:
         import cv2
 
         from .calibrate import PitchSize
+
         config = self.config(match)
         cam = next((c for c in config.cameras if c.id == camera), None)
         if cam is None:
@@ -1189,8 +1543,13 @@ class App:
         width, height = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)), int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
         capture.release()
         if not width:
-            raise ValueError(tr(f"the video of {camera} cannot be read: {Path(cam.file).name}", f"vidéo de {camera} illisible : {Path(cam.file).name}"))
-        size = PitchSize.of_match(config)   # with its kind, when the match file says how many play
+            raise ValueError(
+                tr(
+                    f"the video of {camera} cannot be read: {Path(cam.file).name}",
+                    f"vidéo de {camera} illisible : {Path(cam.file).name}",
+                )
+            )
+        size = PitchSize.of_match(config)  # with its kind, when the match file says how many play
         output = self.calibration_path(config, cam)
         return config, cam, size, output, output.with_name(output.stem + ".points.yaml"), width, height
 
@@ -1206,6 +1565,7 @@ class App:
         from .calibrate import LINE_LABELS, MARK_LABELS, Clicks, click_times, label_of, line_spans
         from .formats import PITCHES, SMALL
         from .pitch import Calibration
+
         config, cam, size, output, points, width, height = self._calibration_parts(match, camera)
         clicks = Clicks.load(points, size) if points.exists() else None
         nominal = size.nominal()
@@ -1218,39 +1578,71 @@ class App:
             if c.id != camera and path.exists():
                 cal = Calibration.load(path)
                 xyz = cal.model.position()
-                others.append({"camera": c.id, "x": round(float(xyz[0] / cal.length_m), 3),
-                               "y": round(float(xyz[1] / cal.width_m), 3)})
+                others.append(
+                    {
+                        "camera": c.id,
+                        "x": round(float(xyz[0] / cal.length_m), 3),
+                        "y": round(float(xyz[1] / cal.width_m), 3),
+                    }
+                )
         rms = Calibration.load(output).rms_px if output.exists() else None
         seconds = self.length(cam.file)[1] or 0.0
         first = clicks.at_s if clicks else 5.0
-        if follows and clicks and clicks.count():   # the first frame that was clicked
+        if follows and clicks and clicks.count():  # the first frame that was clicked
             first = click_times(clicks)[0]
-        at_s = min(first, max(0.0, seconds - 1.0))   # a short video: its last second
+        at_s = min(first, max(0.0, seconds - 1.0))  # a short video: its last second
 
-        def when(entry):   # a click of a camera that follows play: the second of the video it was made on
+        def when(entry):  # a click of a camera that follows play: the second of the video it was made on
             return {"at_s": clicks.at_s if entry.at_s is None else entry.at_s} if follows else {}
-        return {"camera": camera, "width": width, "height": height, "seconds": seconds,
-                "at_s": round(at_s, 1), "calibrated": output.exists(), "rms_px": rms,
-                "size": {"length_m": nominal.length_m, "width_m": nominal.width_m, "goal_width_m": nominal.goal_width_m,
-                         "known": size.known(), "full": full, "kind": size.layout().name,
-                         "circle_m": size.layout().circle_drawn_m if full else PITCHES[SMALL].circle_drawn_m},
-                "marks": [{"name": n, "label": label_of(MARK_LABELS, n), "x": xy[0], "y": xy[1]}
-                          for n, xy in marks.items()],
-                "lines": [{"name": n, "label": label_of(LINE_LABELS, n), "axis": a, "value": v,
-                           **({"span": list(spans[n])} if n in spans else {})}
-                          for n, (a, v) in size.lines(full).items()],
-                "clicks": {"points": [{"name": p.name, "px": list(p.pixel), **when(p)} for p in clicks.points]
-                           if clicks else [],
-                           "lines": [{"name": ln.name, "px": [list(px) for px in ln.pixels], **when(ln)}
-                                     for ln in clicks.lines] if clicks else []},
-                "others": others,
-                "follows": follows, "said": cam.follows, "motion": follows and self.motion_of(config, cam) is not None,
-                "checks": self.calibration_checks(match, camera) if follows else []}
+
+        return {
+            "camera": camera,
+            "width": width,
+            "height": height,
+            "seconds": seconds,
+            "at_s": round(at_s, 1),
+            "calibrated": output.exists(),
+            "rms_px": rms,
+            "size": {
+                "length_m": nominal.length_m,
+                "width_m": nominal.width_m,
+                "goal_width_m": nominal.goal_width_m,
+                "known": size.known(),
+                "full": full,
+                "kind": size.layout().name,
+                "circle_m": size.layout().circle_drawn_m if full else PITCHES[SMALL].circle_drawn_m,
+            },
+            "marks": [
+                {"name": n, "label": label_of(MARK_LABELS, n), "x": xy[0], "y": xy[1]} for n, xy in marks.items()
+            ],
+            "lines": [
+                {
+                    "name": n,
+                    "label": label_of(LINE_LABELS, n),
+                    "axis": a,
+                    "value": v,
+                    **({"span": list(spans[n])} if n in spans else {}),
+                }
+                for n, (a, v) in size.lines(full).items()
+            ],
+            "clicks": {
+                "points": [{"name": p.name, "px": list(p.pixel), **when(p)} for p in clicks.points] if clicks else [],
+                "lines": [{"name": ln.name, "px": [list(px) for px in ln.pixels], **when(ln)} for ln in clicks.lines]
+                if clicks
+                else [],
+            },
+            "others": others,
+            "follows": follows,
+            "said": cam.follows,
+            "motion": follows and self.motion_of(config, cam) is not None,
+            "checks": self.calibration_checks(match, camera) if follows else [],
+        }
 
     def set_follows(self, match: str, camera: str, follows) -> dict:
         """The owner says whether a camera follows play (it turns and zooms from one place) or stands still:
         written in the match file (cameras[].follows; None: the video tells). Returns the calibration page's state."""
         import yaml
+
         config, cam, *_ = self._calibration_parts(match, camera)
         document = yaml.safe_load(Path(config.path).read_text(encoding="utf-8"))
         entry = next(c for c in document["cameras"] if str(c.get("id")) == camera)
@@ -1266,13 +1658,24 @@ class App:
         frame by frame (`detect`, `drift`), as a job. Only what is not done yet."""
         config, cam, *_ = self._calibration_parts(match, camera)
         if not self.camera_follows(config, cam):
-            raise ValueError(tr(f"{camera} does not follow play: it is calibrated on one frame",
-                                f"{camera} ne suit pas le jeu : elle se calibre sur une seule image"))
-        steps = [s["build"]() for s in self.stages(match)
-                 if s["key"] in (f"detect:{camera}", f"drift:{camera}") and s["state"] != "done"]
+            raise ValueError(
+                tr(
+                    f"{camera} does not follow play: it is calibrated on one frame",
+                    f"{camera} ne suit pas le jeu : elle se calibre sur une seule image",
+                )
+            )
+        steps = [
+            s["build"]()
+            for s in self.stages(match)
+            if s["key"] in (f"detect:{camera}", f"drift:{camera}") and s["state"] != "done"
+        ]
         if not steps:
-            raise ValueError(tr(f"the movement of {camera} is already measured: click its marks",
-                                f"le mouvement de {camera} est déjà mesuré : clique ses repères"))
+            raise ValueError(
+                tr(
+                    f"the movement of {camera} is already measured: click its marks",
+                    f"le mouvement de {camera} est déjà mesuré : clique ses repères",
+                )
+            )
         return self.start(match, steps, "motion")
 
     def calibration_checks(self, match: str, camera: str) -> list[dict]:
@@ -1280,6 +1683,7 @@ class App:
         frame that was clicked (`at_s`: which second), then every frame seen from above in one picture. Those of an
         earlier calibration are left out."""
         from .calibrate import Clicks, click_times
+
         config, cam, size, output, points, *_ = self._calibration_parts(match, camera)
         if not output.exists():
             return []
@@ -1291,10 +1695,15 @@ class App:
             path = output.with_name(name)
             if path.exists() and path.stat().st_mtime >= made - 1:
                 top = n == len(names)
-                out.append({"name": name, "kind": "top" if top else "frame",
-                            "at_s": None if top or n >= len(times) else times[n],
-                            "url": f"{API}/matches/{match}/calibration/{camera}/picture/{name}"
-                                   f"?v={int(path.stat().st_mtime)}"})
+                out.append(
+                    {
+                        "name": name,
+                        "kind": "top" if top else "frame",
+                        "at_s": None if top or n >= len(times) else times[n],
+                        "url": f"{API}/matches/{match}/calibration/{camera}/picture/{name}"
+                        f"?v={int(path.stat().st_mtime)}",
+                    }
+                )
         return out
 
     def calibration_picture(self, match: str, camera: str, name: str) -> Path:
@@ -1307,6 +1716,7 @@ class App:
 
     def video_size(self, match: str, camera: str) -> list[int]:
         import cv2
+
         config = self.config(match)
         cam = next((c for c in config.cameras if c.id == camera), None)
         if cam is None:
@@ -1320,6 +1730,7 @@ class App:
         import cv2
 
         from .calibrate import read_frame
+
         _, cam, *_ = self._calibration_parts(match, camera)
         seconds = self.length(cam.file)[1] or 0.0
         at_s = min(max(0.0, at_s), max(0.0, seconds - 0.5)) if seconds else max(0.0, at_s)
@@ -1331,17 +1742,24 @@ class App:
         moved, and the fit made from them: kept until the clicks change, the page asks for it again each time
         another frame is shown. (None, None, None) for a fixed camera."""
         from .calibrate import clicks_from, fit_following, refusal
+
         config, cam, size, _, _, width, height = self._calibration_parts(match, camera)
         if not self.camera_follows(config, cam):
             return None, None, None
         motion = self.motion_of(config, cam)
         if motion is None:
-            raise ValueError(tr(f"{camera} follows play: its movement is to be measured before its marks are clicked",
-                                f"{camera} suit le jeu : son mouvement est à mesurer avant de cliquer ses repères"))
+            raise ValueError(
+                tr(
+                    f"{camera} follows play: its movement is to be measured before its marks are clicked",
+                    f"{camera} suit le jeu : son mouvement est à mesurer avant de cliquer ses repères",
+                )
+            )
         clicks = clicks_from(data, camera, width, height, str(Path(cam.file).resolve()), size, several=True)
-        key = json.dumps([[p.name, p.pixel, p.at_s] for p in clicks.points]
-                         + [[ln.name, ln.pixels, ln.at_s] for ln in clicks.lines]
-                         + [clicks.at_s, size.values(), id(motion)])
+        key = json.dumps(
+            [[p.name, p.pixel, p.at_s] for p in clicks.points]
+            + [[ln.name, ln.pixels, ln.at_s] for ln in clicks.lines]
+            + [clicks.at_s, size.values(), id(motion)]
+        )
         cached = self._fits.get((match, camera))
         if not cached or cached[0] != key:
             try:
@@ -1355,6 +1773,7 @@ class App:
         """A quick fit of the clicks the page holds, to lay the pitch over the picture. A camera that follows play:
         over the frame the page shows (`view_s`)."""
         from .calibrate import clicks_from, preview
+
         _, cam, size, _, _, width, height = self._calibration_parts(match, camera)
         clicks, motion, result = self._following_clicks(match, camera, data)
         if clicks is not None:
@@ -1366,19 +1785,25 @@ class App:
         """The clicks written to <camera>.points.yaml (as the window would), then `calibrate --no-window` as a job:
         the fit, the pitch size measured on the players when it is not in the match file, the check pictures."""
         from .calibrate import clicks_from, preview
+
         config, cam, size, _, points, width, height = self._calibration_parts(match, camera)
-        clicks, *_ = self._following_clicks(match, camera, data)   # refused here, with the reason, as below
+        clicks, *_ = self._following_clicks(match, camera, data)  # refused here, with the reason, as below
         if clicks is None:
             clicks = clicks_from(data, camera, width, height, str(Path(cam.file).resolve()), size)
-            preview(clicks, size)   # refused here, with the reason, rather than in the job
+            preview(clicks, size)  # refused here, with the reason, rather than in the job
         clicks.save(points)
-        step = Step(f"Calibrage ({camera})", self.cli("calibrate", "--match", config.path, "--camera", camera,
-                                                      "--no-window"), "calibrate", camera)
+        step = Step(
+            f"Calibrage ({camera})",
+            self.cli("calibrate", "--match", config.path, "--camera", camera, "--no-window"),
+            "calibrate",
+            camera,
+        )
         return self.start(match, [step], "calibrate")
 
     # pictures --------------------------------------------------------------------------------------------------
     def boxes(self, match: str, camera: str) -> dict:
         from .review import boxes
+
         run = self.run_dir(self.config(match))
         path = run / camera / "tracks.csv"
         stamp = path.stat().st_mtime
@@ -1393,6 +1818,7 @@ class App:
         close by is not taken for them)."""
         import cv2
         import numpy as np
+
         config = self.config(match)
         video = next(c.file for c in config.cameras if c.id == camera)
         rows = self.boxes(match, camera).get(track)
@@ -1422,15 +1848,22 @@ class App:
         """The players found, with a few views of each: the picture, the piece of track it comes from and what the
         owner said of that piece (a player found can be several people: each view can be named on its own)."""
         from .review import fused_players, picks
+
         config = self.config(match)
-        rows = {c.id: self.boxes(match, c.id) for c in config.cameras
-                if (self.run_dir(config) / c.id / "tracks.csv").exists()}
-        known = {}   # camera -> (pieces per track, {(track, piece): who})
+        rows = {
+            c.id: self.boxes(match, c.id)
+            for c in config.cameras
+            if (self.run_dir(config) / c.id / "tracks.csv").exists()
+        }
+        known = {}  # camera -> (pieces per track, {(track, piece): who})
         for camera in rows:
             try:
                 _, pieces = self.people_index(match, camera)
-                said = {(t["track"], t["piece"]): t["who"] for t in self.camera_tags(match, camera)
-                        if not t["refused"] and t["piece"] is not None}
+                said = {
+                    (t["track"], t["piece"]): t["who"]
+                    for t in self.camera_tags(match, camera)
+                    if not t["refused"] and t["piece"] is not None
+                }
             except (LookupError, OSError):
                 pieces, said = {}, {}
             known[camera] = (pieces, said)
@@ -1440,13 +1873,28 @@ class App:
             for v in picks(p, rows)[:4]:
                 pieces, said = known[v["camera"]]
                 piece = self.piece_at(pieces, v["track"], v["time"])
-                views.append({"camera": v["camera"], "track": v["track"], "time": v["time"], "piece": piece,
-                              "said": said.get((v["track"], piece)),
-                              "picture": f"{API}/matches/{match}/crop?camera={v['camera']}&track={v['track']}"
-                                         f"&frame={v['frame']}"})
-            out.append({"id": p["id"], "name": p.get("name"), "team": p.get("team"), "role": p.get("role"),
-                        "cameras": sorted(p.get("pieces", {})), "views": views,
-                        "pictures": [v["picture"] for v in views]})
+                views.append(
+                    {
+                        "camera": v["camera"],
+                        "track": v["track"],
+                        "time": v["time"],
+                        "piece": piece,
+                        "said": said.get((v["track"], piece)),
+                        "picture": f"{API}/matches/{match}/crop?camera={v['camera']}&track={v['track']}"
+                        f"&frame={v['frame']}",
+                    }
+                )
+            out.append(
+                {
+                    "id": p["id"],
+                    "name": p.get("name"),
+                    "team": p.get("team"),
+                    "role": p.get("role"),
+                    "cameras": sorted(p.get("pieces", {})),
+                    "views": views,
+                    "pictures": [v["picture"] for v in views],
+                }
+            )
         return out
 
     # the composition: teams and players, written in the match file ------------------------------------------------
@@ -1454,16 +1902,31 @@ class App:
         """Writes runs/<match>/composition.json when the teams, players or colours changed: the teams and identities
         are then to do again (see stages). Returns whether it changed."""
         run = self.run_dir(config)
-        found = {"teams": [{"id": t.id, "name": t.name, "colour": t.colour, "goalkeeper": t.goalkeeper,
-                            "goalkeeper_colour": t.goalkeeper_colour, "size": t.size} for t in config.teams],
-                 "players": [{"name": p.name, "team": p.team, "number": p.number, "goalkeeper": p.goalkeeper}
-                             for p in config.players],
-                 "colours": {c.id: c.colours for c in config.cameras}}
+        found = {
+            "teams": [
+                {
+                    "id": t.id,
+                    "name": t.name,
+                    "colour": t.colour,
+                    "goalkeeper": t.goalkeeper,
+                    "goalkeeper_colour": t.goalkeeper_colour,
+                    "size": t.size,
+                }
+                for t in config.teams
+            ],
+            "players": [
+                {"name": p.name, "team": p.team, "number": p.number, "goalkeeper": p.goalkeeper} for p in config.players
+            ],
+            "colours": {c.id: c.colours for c in config.cameras},
+        }
         # the game, once the match file says it (a file that does not keeps the composition it had: nothing to do
         # again): who is set aside, how many players are looked for and the thresholds of the actions follow it
         if config.players_per_side is not None or config.referee is not None:
-            found["game"] = {"players_per_side": config.players_per_side, "referee": config.referee,
-                             "referee_colour": config.referee_colour}
+            found["game"] = {
+                "players_per_side": config.players_per_side,
+                "referee": config.referee,
+                "referee_colour": config.referee_colour,
+            }
         path = run / COMPOSITION
         text = json.dumps(found, ensure_ascii=False, sort_keys=True)
         if path.exists() and path.read_text(encoding="utf-8") == text:
@@ -1487,7 +1950,7 @@ class App:
             try:
                 block["players_per_side"] = int(per_side)
             except (TypeError, ValueError):
-                block["players_per_side"] = per_side   # refused when the match file is checked, with why
+                block["players_per_side"] = per_side  # refused when the match file is checked, with why
         referee = game.get("referee")
         if referee is None:
             block.pop("referee", None)
@@ -1504,13 +1967,17 @@ class App:
         import yaml
 
         from .config import ConfigError, from_dict
+
         fiche = Path(config.path)
         try:
             from_dict(document, base=fiche.parent)
         except ConfigError as error:
             raise ValueError(str(error)) from None
-        fiche.write_text(f"# NitoMatch football match file ({why}).\n"
-                         + yaml.safe_dump(document, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        fiche.write_text(
+            f"# NitoMatch football match file ({why}).\n"
+            + yaml.safe_dump(document, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
 
     def save_composition(self, match: str, data: dict) -> dict:
         """The teams (name, colour, goalkeeper, number of players) and the players (first name, team, bib number,
@@ -1520,6 +1987,7 @@ class App:
         import yaml
 
         from .naming import load_names_file, save_names_file
+
         config = self.config(match)
         fiche = Path(config.path)
         document = yaml.safe_load(fiche.read_text(encoding="utf-8")) or {}
@@ -1565,7 +2033,7 @@ class App:
                 document["match"] = {}
             self.say_game(document["match"], data["game"])
         self.write_fiche(config, document, "teams and players, written by the interface")
-        if renamed:   # what names.yaml said of a player follows their new name
+        if renamed:  # what names.yaml said of a player follows their new name
             run = self.run_dir(config)
             for camera in config.cameras:
                 path = run / camera.id / "names.yaml"
@@ -1591,28 +2059,44 @@ class App:
         import numpy as np
 
         from .teams import read
+
         config = self.config(match)
         folder = self.run_dir(config) / camera
         tracks = folder / "tracks.csv"
         if not tracks.exists():
-            raise LookupError(tr("no player followed on this camera yet: run the analysis",
-                                 "pas encore de joueurs suivis pour cette caméra : lance l'analyse"))
-        stamp = (tracks.stat().st_mtime, (folder / "teams.csv").stat().st_mtime if (folder / "teams.csv").exists()
-                 else 0)
+            raise LookupError(
+                tr(
+                    "no player followed on this camera yet: run the analysis",
+                    "pas encore de joueurs suivis pour cette caméra : lance l'analyse",
+                )
+            )
+        stamp = (
+            tracks.stat().st_mtime,
+            (folder / "teams.csv").stat().st_mtime if (folder / "teams.csv").exists() else 0,
+        )
         cached = self._people.get((match, camera))
         if not cached or cached[0] != stamp:
             rows = self.boxes(match, camera)
-            every = np.concatenate([np.c_[r[:, 1], np.full(len(r), t), r[:, 2:6], r[:, 0]] for t, r in rows.items()]) \
-                if rows else np.zeros((0, 7))
+            every = (
+                np.concatenate([np.c_[r[:, 1], np.full(len(r), t), r[:, 2:6], r[:, 0]] for t, r in rows.items()])
+                if rows
+                else np.zeros((0, 7))
+            )
             every = every[np.argsort(every[:, 0], kind="stable")]
             pieces = {}
             for track, found in read(folder / "teams.csv").items():
                 r = rows.get(track)
                 if r is None:
                     continue
-                pieces[track] = [(p["first_frame"], p["last_frame"],
-                                  float(np.interp(p["first_frame"], r[:, 0], r[:, 1])),
-                                  float(np.interp(p["last_frame"], r[:, 0], r[:, 1]))) for p in found]
+                pieces[track] = [
+                    (
+                        p["first_frame"],
+                        p["last_frame"],
+                        float(np.interp(p["first_frame"], r[:, 0], r[:, 1])),
+                        float(np.interp(p["last_frame"], r[:, 0], r[:, 1])),
+                    )
+                    for p in found
+                ]
             cached = (stamp, every, pieces)
             self._people[(match, camera)] = cached
         return cached[1], cached[2]
@@ -1630,6 +2114,7 @@ class App:
     def camera_tags(self, match: str, camera: str) -> list[dict]:
         """What names.yaml of a camera says, line by line: {who, track, at, refused, piece}."""
         from .naming import load_names_file, parse_anchor
+
         config = self.config(match)
         _, pieces = self.people_index(match, camera)
         out = []
@@ -1639,8 +2124,15 @@ class App:
                     track, at = parse_anchor(value.lstrip("!"))
                 except ValueError:
                     continue
-                out.append({"who": who, "track": track, "at": at, "refused": value.startswith("!"),
-                            "piece": self.piece_at(pieces, track, at)})
+                out.append(
+                    {
+                        "who": who,
+                        "track": track,
+                        "at": at,
+                        "refused": value.startswith("!"),
+                        "piece": self.piece_at(pieces, track, at),
+                    }
+                )
         return out
 
     def people(self, match: str, camera: str, start: float, end: float) -> dict:
@@ -1648,6 +2140,7 @@ class App:
         match, else of the camera) and what the owner said of its piece (names.yaml)."""
         from .identify import read as read_camera_players
         from .review import fused_players
+
         config = self.config(match)
         self._camera(config, camera)
         run = self.run_dir(config)
@@ -1655,7 +2148,7 @@ class App:
         end = min(end, start + PEOPLE_WINDOW_S)
         part = every[(every[:, 0] >= start - 0.05) & (every[:, 0] <= end + 0.05)]
         players = fused_players(run)
-        spans = {}   # track -> [(first, last, player index)]
+        spans = {}  # track -> [(first, last, player index)]
         if players:
             listed = [(p, p.get("pieces", {}).get(camera, [])) for p in players]
         else:
@@ -1675,18 +2168,44 @@ class App:
             track, frame = int(track), int(frame)
             who = next((k for a, b, k in spans.get(track, []) if a <= frame <= b), -1)
             piece = next((a for a, b, *_ in pieces.get(track, []) if a <= frame <= b), -1)
-            rows.append([round(t, 2), track, round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1), who, piece,
-                         said.get((track, piece), -1)])
-        return {"camera": camera, "start": start, "end": end, "size": self.video_size(match, camera),
-                "players": [{"id": p["id"], "name": p.get("name"), "number": p.get("number"), "team": p.get("team"),
-                             "role": p.get("role")} for p in players],
-                "rows": rows, "tags": tags}
+            rows.append(
+                [
+                    round(t, 2),
+                    track,
+                    round(x1, 1),
+                    round(y1, 1),
+                    round(x2, 1),
+                    round(y2, 1),
+                    who,
+                    piece,
+                    said.get((track, piece), -1),
+                ]
+            )
+        return {
+            "camera": camera,
+            "start": start,
+            "end": end,
+            "size": self.video_size(match, camera),
+            "players": [
+                {
+                    "id": p["id"],
+                    "name": p.get("name"),
+                    "number": p.get("number"),
+                    "team": p.get("team"),
+                    "role": p.get("role"),
+                }
+                for p in players
+            ],
+            "rows": rows,
+            "tags": tags,
+        }
 
     def tag(self, match: str, camera: str, track: int, at: float, who: str) -> list[dict]:
         """The owner says who the box of `track` at `at` seconds is: a first name, "@A" (someone of team A), "@none"
         (not a player), or "" (forget what was said of that piece). One line of names.yaml; whatever was said
         of the same piece before goes (a piece is one person)."""
         from .naming import NOT_A_PLAYER, TAG, load_names_file, parse_anchor, save_names_file
+
         config = self.config(match)
         self._camera(config, camera)
         who = str(who or "").strip()
@@ -1697,7 +2216,7 @@ class App:
         _, pieces = self.people_index(match, camera)
         piece = self.piece_at(pieces, int(track), float(at))
         entries = load_names_file(path)
-        for key, values in entries.items():   # what was said of that piece goes, for or against anyone
+        for key, values in entries.items():  # what was said of that piece goes, for or against anyone
             kept = []
             for value in values:
                 try:
@@ -1720,6 +2239,7 @@ class App:
         import numpy as np
 
         from .teams import hex_of, read
+
         config = self.config(match)
         run = self.run_dir(config)
         out = []
@@ -1734,8 +2254,18 @@ class App:
                 for p in found:
                     if p["role"] in ("sideline", "unknown") or not p["L"]:
                         continue
-                    g = groups.setdefault(p["group"], {"group": p["group"], "team": p["team"], "role": p["role"],
-                                                       "labs": [], "weights": [], "frames": 0, "pieces": []})
+                    g = groups.setdefault(
+                        p["group"],
+                        {
+                            "group": p["group"],
+                            "team": p["team"],
+                            "role": p["role"],
+                            "labs": [],
+                            "weights": [],
+                            "frames": 0,
+                            "pieces": [],
+                        },
+                    )
                     g["labs"].append([float(p["L"]), float(p["a"]), float(p["b"])])
                     g["weights"].append(p["samples"])
                     g["frames"] += p["last_frame"] - p["first_frame"] + 1
@@ -1748,11 +2278,20 @@ class App:
                 lab = np.average(np.array(g["labs"]), axis=0, weights=np.maximum(g["weights"], 1))
                 pictures = []
                 for _, track, first, last in sorted(g["pieces"], reverse=True)[:6]:
-                    pictures.append(f"{API}/matches/{match}/crop?camera={c.id}&track={track}&frame={(first + last) // 2}"
-                                    "&height=140")
-                found.append({"group": g["group"], "team": g["team"], "role": g["role"], "hex": hex_of(lab),
-                              "minutes": round(g["frames"] / fps / 60, 1), "pieces": len(g["pieces"]),
-                              "pictures": pictures})
+                    pictures.append(
+                        f"{API}/matches/{match}/crop?camera={c.id}&track={track}&frame={(first + last) // 2}&height=140"
+                    )
+                found.append(
+                    {
+                        "group": g["group"],
+                        "team": g["team"],
+                        "role": g["role"],
+                        "hex": hex_of(lab),
+                        "minutes": round(g["frames"] / fps / 60, 1),
+                        "pieces": len(g["pieces"]),
+                        "pictures": pictures,
+                    }
+                )
             out.append({"camera": c.id, "groups": found, "given": c.colours})
         return out
 
@@ -1760,6 +2299,7 @@ class App:
         """The owner says which team each colour group of a camera is ({group: team id, "other" for not a
         player, "" to let the analysis decide}): their colours become the camera's `colours` in the match file."""
         import yaml
+
         config = self.config(match)
         self._camera(config, camera)
         groups = {g["group"]: g for c in self.colour_groups(match) if c["camera"] == camera for g in c["groups"]}
@@ -1769,7 +2309,9 @@ class App:
             if not team:
                 continue
             if team not in teams or group not in groups:
-                raise ValueError(tr(f"{group} → {team}: unknown group or team", f"{group} → {team} : groupe ou équipe inconnus"))
+                raise ValueError(
+                    tr(f"{group} → {team}: unknown group or team", f"{group} → {team} : groupe ou équipe inconnus")
+                )
             colours.setdefault(team, [])
             if groups[group]["hex"] not in colours[team]:
                 colours[team].append(groups[group]["hex"])
@@ -1791,6 +2333,7 @@ class App:
         from .minimap import team_colours
         from .pitch import Calibration
         from .review import fused_players
+
         config = self.config(match)
         run = self.run_dir(config)
         path = run / "positions.csv"
@@ -1799,24 +2342,41 @@ class App:
         found = read_positions(path, ball=True)
         fused = fused_players(run)
         roles = {p["id"]: p.get("role") for p in fused}
-        worn = {p["id"]: p.get("number") for p in fused}   # the shirt numbers read on the video
+        worn = {p["id"]: p.get("number") for p in fused}  # the shirt numbers read on the video
         calib = Calibration.load(self.calibration_path(config, config.cameras[0]))
         colours = {k: "#%02x%02x%02x" % (v[2], v[1], v[0]) for k, v in team_colours(config).items()}
         cameras = {}
         for c in config.cameras:
             cal = Calibration.load(self.calibration_path(config, c))
-            cameras[c.id] = {"offset_s": c.offset_s or 0.0, "position": [round(float(v), 2) for v in
-                                                                         cal.model.position()[:2]],
-                             "video_url": f"{API}/matches/{match}/video/{c.id}"}
-        players = {pid: {"name": p["name"], "number": worn.get(pid), "team": p["team"], "role": roles.get(pid),
-                         "rows": [[round(float(t), 2), round(float(x), 2), round(float(y), 2)] for t, x, y in p["rows"]]}
-                   for pid, p in found.items() if pid != BALL}
-        ball = [[round(float(t), 2), round(float(x), 2), round(float(y), 2)]
-                for t, x, y in found.get(BALL, {}).get("rows", [])]
-        return {"pitch": {"length_m": calib.length_m, "width_m": calib.width_m, "goal_width_m": calib.goal_width_m},
-                "teams": [{"id": t.id, "name": t.name} for t in config.teams],
-                "colours": colours, "cameras": cameras, "players": players, "ball": ball,
-                "events": self.actions(match)}
+            cameras[c.id] = {
+                "offset_s": c.offset_s or 0.0,
+                "position": [round(float(v), 2) for v in cal.model.position()[:2]],
+                "video_url": f"{API}/matches/{match}/video/{c.id}",
+            }
+        players = {
+            pid: {
+                "name": p["name"],
+                "number": worn.get(pid),
+                "team": p["team"],
+                "role": roles.get(pid),
+                "rows": [[round(float(t), 2), round(float(x), 2), round(float(y), 2)] for t, x, y in p["rows"]],
+            }
+            for pid, p in found.items()
+            if pid != BALL
+        }
+        ball = [
+            [round(float(t), 2), round(float(x), 2), round(float(y), 2)]
+            for t, x, y in found.get(BALL, {}).get("rows", [])
+        ]
+        return {
+            "pitch": {"length_m": calib.length_m, "width_m": calib.width_m, "goal_width_m": calib.goal_width_m},
+            "teams": [{"id": t.id, "name": t.name} for t in config.teams],
+            "colours": colours,
+            "cameras": cameras,
+            "players": players,
+            "ball": ball,
+            "events": self.actions(match),
+        }
 
     def actions(self, match: str) -> list[dict]:
         """The actions computed last (events.json), as the video screen lists them: read again alone after a
@@ -1827,6 +2387,7 @@ class App:
 
     def results(self, match: str) -> dict:
         from .review import pending, timeline
+
         config = self.config(match)
         run = self.run_dir(config)
         path = run / "match.json"
@@ -1834,11 +2395,18 @@ class App:
             raise LookupError("no results yet: run the analysis")
         document = json.loads(path.read_text(encoding="utf-8"))
         from .review import fused_players
+
         roles = {p["id"]: p.get("role") for p in fused_players(run)}
         for p in document.get("players", []):
             p["role"] = roles.get(p["id"])
-        return {"match": document, "timeline": timeline(run), "name": config.name, "date": config.date,
-                "teams": [{"id": t.id, "name": t.name} for t in config.teams], "pending": pending(run)}
+        return {
+            "match": document,
+            "timeline": timeline(run),
+            "name": config.name,
+            "date": config.date,
+            "teams": [{"id": t.id, "name": t.name} for t in config.teams],
+            "pending": pending(run),
+        }
 
     def file(self, match: str, relative: str) -> Path:
         run = self.run_dir(self.config(match)).resolve()
@@ -1851,17 +2419,26 @@ class App:
     def state(self) -> dict:
         """The computer (graphics card, detection profile, ffmpeg) and the jobs running now."""
         from .hardware import pick_profile, system_info
+
         info = system_info()
         profile = pick_profile(info["accelerated"], info["vram_gb"])
-        return {"gpu": info["gpu"], "profile": profile.name, "ffmpeg": bool(info["ffmpeg"]),
-                "jobs": [j.to_json() for j in self.jobs.values() if j.state in ("waiting", "running")]}
+        return {
+            "gpu": info["gpu"],
+            "profile": profile.name,
+            "ffmpeg": bool(info["ffmpeg"]),
+            "jobs": [j.to_json() for j in self.jobs.values() if j.state in ("waiting", "running")],
+        }
 
     def analyse(self, match: str, redo=(), minimap: bool = False, video_lang: str | None = None) -> Job:
         """Takes the analysis up where it is: only the steps not done (see stages), plus those asked again."""
         steps = self.plan(match, set(redo or ()), minimap, video_lang)
         if not steps:
-            raise ValueError(tr("everything is up to date: tick a step to run it again if needed",
-                                "tout est déjà à jour : coche une étape à refaire si besoin"))
+            raise ValueError(
+                tr(
+                    "everything is up to date: tick a step to run it again if needed",
+                    "tout est déjà à jour : coche une étape à refaire si besoin",
+                )
+            )
         return self.start(match, steps, "analyse")
 
     def stages_view(self, match: str, redo=(), minimap: bool = False) -> list[dict]:
@@ -1886,6 +2463,7 @@ class App:
         """The questions the analysis asks, each with the moment of doubt: the camera's video around it and the
         player's box to follow on it."""
         from .review import pending, questions
+
         config = self.config(match)
         run = self.run_dir(config)
         found = questions(run, config)
@@ -1897,8 +2475,11 @@ class App:
                 sizes[q["camera"]] = self.video_size(match, q["camera"])
             q["size"] = sizes[q["camera"]]
             rows = self.boxes(match, q["camera"]).get(q["track"])
-            near = rows[(rows[:, 1] >= q["time"] - DOUBT_CLIP_S) & (rows[:, 1] <= q["time"] + DOUBT_CLIP_S)][::2] \
-                if rows is not None else []
+            near = (
+                rows[(rows[:, 1] >= q["time"] - DOUBT_CLIP_S) & (rows[:, 1] <= q["time"] + DOUBT_CLIP_S)][::2]
+                if rows is not None
+                else []
+            )
             q["boxes"] = [[round(float(r[1]), 2), *(round(float(v), 1) for v in r[2:6])] for r in near]
             q["clip"] = [max(0.0, q["time"] - DOUBT_CLIP_S + 1), q["time"] + DOUBT_CLIP_S - 1]
         return {"questions": found, "pending": pending(run)}
@@ -1906,6 +2487,7 @@ class App:
     def answer(self, match: str, answers: list[dict]) -> int:
         """Answers saved in names.yaml (recomputed when the owner asks)."""
         from .review import apply_answer
+
         config = self.config(match)
         for a in answers:
             apply_answer(self.run_dir(config), config, a["question"], a["choice"])
@@ -1913,6 +2495,7 @@ class App:
 
     def undo_answer(self, match: str, question: dict, choice) -> dict:
         from .review import pending, undo_answer
+
         config = self.config(match)
         run = self.run_dir(config)
         undo_answer(run, config, question, choice)
@@ -1920,11 +2503,13 @@ class App:
 
     def skip_question(self, match: str, question_id: str, back: bool = False) -> dict:
         from .review import skip_question
+
         skip_question(self.run_dir(self.config(match)), question_id, back=back)
         return {"ok": True}
 
     def save_names(self, match: str, names: dict) -> Job:
         from .review import apply_names
+
         config = self.config(match)
         apply_names(self.run_dir(config), config, names or {})
         return self.start(match, self.recompute(match), "names")
@@ -1932,11 +2517,18 @@ class App:
     def tag_and_pending(self, match: str, camera: str, track: int, at: float, who) -> dict:
         """Who a box is, saved in names.yaml; recomputed when the owner asks."""
         from .review import pending
+
         tags = self.tag(match, camera, track, at, who)
         return {"tags": tags, "pending": pending(self.run_dir(self.config(match)))}
 
-    def minimap(self, match: str, camera: str | None = None, start: float = 0.0, duration: float | None = None,
-                video_lang: str | None = None) -> Job:
+    def minimap(
+        self,
+        match: str,
+        camera: str | None = None,
+        start: float = 0.0,
+        duration: float | None = None,
+        video_lang: str | None = None,
+    ) -> Job:
         """A video of a camera with the top view drawn on it, as a job; its result is the file's address. Its texts
         are in `video_lang` (the job's language when None)."""
         config = self.config(match)
@@ -1954,8 +2546,11 @@ class App:
         if total and seconds:
             seconds = min(seconds, max(0.0, total - start))
         count = int(seconds * frames / total) if frames and total and seconds else None
-        job = self.start(match, [Step(f"Top view video ({camera})", self.cli(*args), "minimap", camera, seconds,
-                                      total_frames=count)], "minimap")
+        job = self.start(
+            match,
+            [Step(f"Top view video ({camera})", self.cli(*args), "minimap", camera, seconds, total_frames=count)],
+            "minimap",
+        )
         job.result = f"{API}/matches/{match}/files/{name}"
         return job
 
@@ -1963,6 +2558,7 @@ class App:
         """Is this video good enough? The checks of the `check` step, and the detection time on this computer."""
         from .check import advice
         from .video import probe_any
+
         video = self.safe_video(path)
         return {"path": path, "name": video.name, **advice(probe_any(video), machine().get("profile"))}
 
@@ -1973,8 +2569,10 @@ class App:
     def disk(self) -> dict:
         """Room left for videos sent from the browser (the margin kept for the analysis taken off)."""
         self.uploads.mkdir(parents=True, exist_ok=True)
-        return {"free_bytes": max(0, shutil.disk_usage(self.uploads).free - UPLOAD_MARGIN),
-                "video_folders": [str(f) for f in self.video_folders]}
+        return {
+            "free_bytes": max(0, shutil.disk_usage(self.uploads).free - UPLOAD_MARGIN),
+            "video_folders": [str(f) for f in self.video_folders],
+        }
 
     def upload_target(self, name: str, size: int) -> tuple[Path, Path]:
         """Where a video sent from the browser goes, and the name it has while it is being written (not listed as
@@ -1987,13 +2585,16 @@ class App:
         free = shutil.disk_usage(self.uploads).free
         if size + UPLOAD_MARGIN > free:
             room = max(0, free - UPLOAD_MARGIN) / 1e9
-            raise ValueError(tr(
-                f"not enough room on the data disk: {size / 1e9:.1f} GB to copy, {room:.1f} GB free. If the video "
-                "is on another disk, give its folder to NitoMatch (NITOMATCH_VIDEOS): it is then offered without "
-                "being copied.",
-                f"pas assez de place sur le disque des données : {size / 1e9:.1f} Go à copier, {room:.1f} Go "
-                "disponibles. Si la vidéo est sur un autre disque, donne son dossier à NitoMatch "
-                "(NITOMATCH_VIDEOS) : elle est alors proposée sans être copiée."))
+            raise ValueError(
+                tr(
+                    f"not enough room on the data disk: {size / 1e9:.1f} GB to copy, {room:.1f} GB free. If the video "
+                    "is on another disk, give its folder to NitoMatch (NITOMATCH_VIDEOS): it is then offered without "
+                    "being copied.",
+                    f"pas assez de place sur le disque des données : {size / 1e9:.1f} Go à copier, {room:.1f} Go "
+                    "disponibles. Si la vidéo est sur un autre disque, donne son dossier à NitoMatch "
+                    "(NITOMATCH_VIDEOS) : elle est alors proposée sans être copiée.",
+                )
+            )
         target = self.uploads / name
         return target, target.with_name(target.name + ".part")
 

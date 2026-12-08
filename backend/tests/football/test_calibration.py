@@ -1,4 +1,5 @@
 """Calibration on synthetic cameras: a known camera films a known pitch, the fit must find it again."""
+
 import numpy as np
 import pytest
 
@@ -17,8 +18,13 @@ def venue_camera() -> CameraModel:
 
 
 def in_image(pixels):
-    return np.isfinite(pixels).all(axis=1) & (pixels[:, 0] >= 0) & (pixels[:, 0] < W) & \
-        (pixels[:, 1] >= 0) & (pixels[:, 1] < H)
+    return (
+        np.isfinite(pixels).all(axis=1)
+        & (pixels[:, 0] >= 0)
+        & (pixels[:, 0] < W)
+        & (pixels[:, 1] >= 0)
+        & (pixels[:, 1] < H)
+    )
 
 
 def film(camera: CameraModel, noise: float = 0.7, names=None, lines=True, seed: int = 1) -> Clicks:
@@ -70,7 +76,7 @@ def test_fit_finds_a_fisheye_camera_again():
     result = fit_clicks(film(truth))
     errors = ground_error(result.model, truth)
     assert result.rms_px < 2
-    assert errors.mean() < 0.05 and errors.max() < 0.3          # cm-level on the whole visible pitch
+    assert errors.mean() < 0.05 and errors.max() < 0.3  # cm-level on the whole visible pitch
     assert np.allclose(result.model.position(), truth.position(), atol=0.15)
     assert abs(result.model.field_of_view() - truth.field_of_view()) < 2
 
@@ -94,8 +100,9 @@ def test_four_marks_are_enough_for_a_linear_lens():
 def test_lines_without_corners():
     """Near corners out of the picture (test clips): a few marks plus line points still fix the camera."""
     truth = venue_camera()
-    clicks = film(truth, names={"top-right corner", "bottom-left corner", "left goal, top post",
-                                "left goal, bottom post"})
+    clicks = film(
+        truth, names={"top-right corner", "bottom-left corner", "left goal, top post", "left goal, bottom post"}
+    )
     assert len(clicks.points) == 4
     errors = ground_error(fit_clicks(clicks).model, truth)
     assert errors.mean() < 0.1 and errors.max() < 0.5
@@ -106,8 +113,9 @@ def test_low_corner_camera_with_marks_almost_in_a_row():
     corner as marks; the lines do the rest."""
     rotation, translation = look_at([30.2, 20.5, 3.5], [10.0, 6.0, 0.0])
     truth = CameraModel(W, H, 0.6, -0.35, -0.2, rotation, translation)
-    clicks = film(truth, names={"bottom-left corner", "left goal, bottom post", "left goal, top post",
-                                "top-right corner"})
+    clicks = film(
+        truth, names={"bottom-left corner", "left goal, bottom post", "left goal, top post", "top-right corner"}
+    )
     assert len(clicks.points) == 4
     result = fit_clicks(clicks)
     errors = ground_error(result.model, truth)
@@ -118,7 +126,7 @@ def test_low_corner_camera_with_marks_almost_in_a_row():
 def test_unknown_straight_line_is_located():
     truth = venue_camera()
     clicks = film(truth)
-    ground = np.c_[np.full(10, 7.0), np.linspace(0, 20, 10)]   # a turf stripe at x = 7 m, position not given
+    ground = np.c_[np.full(10, 7.0), np.linspace(0, 20, 10)]  # a turf stripe at x = 7 m, position not given
     pixels = truth.to_image(ground)
     clicks.lines.append(LinePoints("stripe", "x", None, [tuple(p) for p in pixels[in_image(pixels)]]))
     result = fit_clicks(clicks)
@@ -140,10 +148,13 @@ def test_height_check_against_the_match_file():
     assert any("match file says" in line for line in report(result, expected_height=2.0))
 
 
-@pytest.mark.parametrize("names, message", [
-    ({"top-right corner", "bottom-right corner", "centre spot"}, "at least 4"),
-    ({"top-right corner", "halfway line, top end"}, "at least 4"),
-])
+@pytest.mark.parametrize(
+    "names, message",
+    [
+        ({"top-right corner", "bottom-right corner", "centre spot"}, "at least 4"),
+        ({"top-right corner", "halfway line, top end"}, "at least 4"),
+    ],
+)
 def test_too_few_marks(names, message):
     with pytest.raises(ValueError, match=message):
         fit_clicks(film(venue_camera(), names=names, lines=False))
@@ -204,14 +215,15 @@ def test_click_window_pairs_video_and_map(tmp_path):
     """The window logic without a screen: video click, then map click near a mark or a line; undo."""
     import cv2
     from nitomatch.sports.football.calibrate import _Window
+
     path = tmp_path / "cam1.points.yaml"
     window = _Window(np.zeros((H, W, 3), np.uint8), Clicks("cam1", W, H), SIZE, path)
     window.on_mouse(cv2.EVENT_LBUTTONDOWN, 300, 200)
     window.on_mouse(cv2.EVENT_LBUTTONDOWN, *window.to_map(SIZE.landmarks()["centre spot"]))
     assert [p.name for p in window.clicks.points] == ["centre spot"] and path.exists()
     window.on_mouse(cv2.EVENT_LBUTTONDOWN, 100, 400)
-    window.on_mouse(cv2.EVENT_LBUTTONDOWN, *window.to_map((7.0, 20.2)))        # near the bottom touchline
-    window.on_mouse(cv2.EVENT_RBUTTONDOWN, 140, 380)                            # one more on the same line
+    window.on_mouse(cv2.EVENT_LBUTTONDOWN, *window.to_map((7.0, 20.2)))  # near the bottom touchline
+    window.on_mouse(cv2.EVENT_RBUTTONDOWN, 140, 380)  # one more on the same line
     line = window.clicks.lines[0]
     assert (line.name, len(line.pixels)) == ("bottom touchline", 2)
     window.undo()
@@ -226,15 +238,16 @@ def test_the_click_window_fits_the_screen(tmp_path):
     click still lands on the right pixel of the video."""
     import cv2
     from nitomatch.sports.football.calibrate import FRAME_PX, _Window
+
     frame = np.zeros((1080, 1920, 3), np.uint8)
     window = _Window(frame, Clicks("cam1", 1920, 1080), SIZE, tmp_path / "p.yaml", screen=(1280, 680))
     image = window.render()
     assert image.shape[1] + FRAME_PX[0] <= 1280 and image.shape[0] + FRAME_PX[1] <= 680
-    corner = window.to_map((SIZE.length_m, SIZE.width_m))   # the far corner of the map is on the window
+    corner = window.to_map((SIZE.length_m, SIZE.width_m))  # the far corner of the map is on the window
     assert corner[0] < image.shape[1] and corner[1] < image.shape[0]
-    window.on_mouse(cv2.EVENT_LBUTTONDOWN, window.view_w - 1, 10)   # the right edge of the video
+    window.on_mouse(cv2.EVENT_LBUTTONDOWN, window.view_w - 1, 10)  # the right edge of the video
     assert window.pending[0] == pytest.approx(1919, abs=2 / window.zoom)
-    window.set_zoom(window.zoom * 1.25)   # "+": bigger, the map unchanged
+    window.set_zoom(window.zoom * 1.25)  # "+": bigger, the map unchanged
     assert window.render().shape[1] == window.view_w + window.map_w
 
 
@@ -248,6 +261,7 @@ def test_check_images():
 
 
 # ------------------------------------------------------------------------------- pitch size not given
+
 
 def players(camera: CameraModel, count: int = 80, seed: int = 2) -> list:
     """Detection-like boxes around people of ~1.75 m standing on the pitch."""
@@ -271,6 +285,7 @@ def test_pitch_shape_is_found_from_one_known_length():
 
 def test_whole_pitch_measured_with_the_players():
     from nitomatch.sports.football.calibrate import pitch_scale
+
     truth = venue_camera()
     result = fit_clicks(film(truth), PitchSize())
     assert not result.scale_known
@@ -282,6 +297,7 @@ def test_whole_pitch_measured_with_the_players():
 
 def test_whole_pitch_measured_with_the_camera_height():
     from nitomatch.sports.football.calibrate import pitch_scale
+
     truth = venue_camera()
     result = fit_clicks(film(truth), PitchSize())
     factor, source, _ = pitch_scale(result, None, 5.0, [])
@@ -292,6 +308,7 @@ def test_whole_pitch_measured_with_the_camera_height():
 
 def test_nothing_to_measure_with_keeps_a_typical_size():
     from nitomatch.sports.football.calibrate import pitch_scale
+
     result = fit_clicks(film(venue_camera()), PitchSize())
     factor, source, _ = pitch_scale(result, None, None, [])
     assert factor == 1.0 and source.startswith("nothing")
@@ -299,6 +316,7 @@ def test_nothing_to_measure_with_keeps_a_typical_size():
 
 def test_cameras_of_a_match_share_one_pitch(tmp_path):
     from nitomatch.sports.football.calibrate import refit_others, shared_size
+
     rotation, translation = look_at([32.0, 23.0, 5.0], [14.0, 9.0, 0.0])
     cameras = {"cam1": venue_camera(), "cam2": CameraModel(W, H, 0.62, -0.30, 0.02, rotation, translation)}
     estimates = {}
@@ -308,12 +326,20 @@ def test_cameras_of_a_match_share_one_pitch(tmp_path):
         clicks.save(tmp_path / f"{name}.points.yaml")
         result = fit_clicks(clicks, PitchSize(30.0, None, None))
         estimates[name] = {"length_m": 30.0, "width_m": result.size[1], "goal_width_m": result.size[2]}
-        Calibration(name, 30.0, result.size[1], result.model, result.rms_px, f"{name}.points.yaml",
-                    result.size[2], estimates[name]).save(tmp_path / f"{name}.json")
+        Calibration(
+            name,
+            30.0,
+            result.size[1],
+            result.model,
+            result.rms_px,
+            f"{name}.points.yaml",
+            result.size[2],
+            estimates[name],
+        ).save(tmp_path / f"{name}.json")
     shared = shared_size(tmp_path, "cam2", estimates["cam2"])
     assert shared[1] == pytest.approx((estimates["cam1"]["width_m"] + estimates["cam2"]["width_m"]) / 2)
-    assert refit_others(tmp_path, "cam2", shared) == ["cam1"]   # cam2 is the one being calibrated
-    assert refit_others(tmp_path, "cam2", shared) == []         # already on the shared size
+    assert refit_others(tmp_path, "cam2", shared) == ["cam1"]  # cam2 is the one being calibrated
+    assert refit_others(tmp_path, "cam2", shared) == []  # already on the shared size
     cam1 = Calibration.load(tmp_path / "cam1.json")
     assert cam1.width_m == pytest.approx(shared[1]) and cam1.estimate == estimates["cam1"]
 
@@ -335,9 +361,12 @@ def sent_with_corners_out_of_frame(truth: CameraModel) -> tuple[dict, dict]:
     seen = film(truth)
     marks = SIZE.landmarks()
     out = {n: tuple(round(float(v), 1) for v in truth.to_image([marks[n]])[0]) for n in NEAR_CORNERS}
-    sent = {"at_s": 5, "points": [{"name": p.name, "px": list(p.pixel)} for p in seen.points] +
-            [{"name": n, "px": list(px)} for n, px in out.items()],
-            "lines": [{"name": ln.name, "px": [list(px) for px in ln.pixels]} for ln in seen.lines]}
+    sent = {
+        "at_s": 5,
+        "points": [{"name": p.name, "px": list(p.pixel)} for p in seen.points]
+        + [{"name": n, "px": list(px)} for n, px in out.items()],
+        "lines": [{"name": ln.name, "px": [list(px) for px in ln.pixels]} for ln in seen.lines],
+    }
     return sent, out
 
 
@@ -347,6 +376,7 @@ def test_corners_out_of_the_frame_are_kept_and_used(tmp_path):
     back onto the corner."""
     from nitomatch.sports.football.calibrate import clicks_from
     from nitomatch.sports.football.lens import fold_radius
+
     truth = side_camera()
     sent, out = sent_with_corners_out_of_frame(truth)
     assert out["top-left corner"][0] < 0 and out["top-right corner"][0] > W
@@ -361,7 +391,7 @@ def test_corners_out_of_the_frame_are_kept_and_used(tmp_path):
     assert result.rms_px < 2 and max(errors[n] for n in NEAR_CORNERS) < 2
     assert np.allclose(result.model.position(), truth.position(), atol=0.15)
     farthest = np.linalg.norm((np.array(list(kept.values())) - [W / 2, H / 2]) / np.hypot(W, H) * 2, axis=1).max()
-    assert farthest > 1 and fold_radius(result.model.k1, result.model.k2) > farthest   # the lens holds out there
+    assert farthest > 1 and fold_radius(result.model.k1, result.model.k2) > farthest  # the lens holds out there
     Calibration("cam1", 30.0, 20.0, result.model, result.rms_px, path.name).save(tmp_path / "cam1.json")
     saved = Calibration.load(tmp_path / "cam1.json")
     for name, px in out.items():
@@ -387,6 +417,7 @@ def test_the_page_preview_with_corners_out_of_frame():
     import json
 
     from nitomatch.sports.football.calibrate import clicks_from, preview
+
     sent, out = sent_with_corners_out_of_frame(side_camera())
     found = preview(clicks_from(sent, "cam1", W, H, None, SIZE), SIZE)
     json.dumps(found, allow_nan=False)

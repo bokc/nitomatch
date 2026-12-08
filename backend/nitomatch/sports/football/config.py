@@ -5,6 +5,7 @@ Pitch size, cameras, teams, players (names, bib numbers, goalkeeper habits) and 
 and the analysis uses whatever is given to make better guesses and to check its own results.
 Template: templates/match.yaml (`football match --new <path>` copies it).
 """
+
 import hashlib
 import json
 import re
@@ -23,6 +24,7 @@ class ConfigError(ValueError):
 @dataclass
 class Pitch:
     """Pitch size in metres. None = not known: `calibrate` estimates it (measuring stays more accurate)."""
+
     length_m: float | None = None
     width_m: float | None = None
     goal_width_m: float | None = None
@@ -32,12 +34,12 @@ class Pitch:
 class Camera:
     id: str
     file: Path
-    offset_s: float | None = 0.0      # seconds to add to this video's time to get match time; None = run `sync`
-    calibration: Path | None = None   # output of `football calibrate`
-    height_m: float | None = None     # mounting height, informative (higher = fewer occlusions)
+    offset_s: float | None = 0.0  # seconds to add to this video's time to get match time; None = run `sync`
+    calibration: Path | None = None  # output of `football calibrate`
+    height_m: float | None = None  # mounting height, informative (higher = fewer occlusions)
     note: str | None = None
-    source: Path | None = None        # the original video, when `file` is a part of it cut out (`prepare`)
-    cut: tuple[float, float | None] | None = None   # ...seconds of the original kept: start, end (None = to the end)
+    source: Path | None = None  # the original video, when `file` is a part of it cut out (`prepare`)
+    cut: tuple[float, float | None] | None = None  # ...seconds of the original kept: start, end (None = to the end)
     # the colours of each team as THIS camera sees them (light and white balance change them: a fluo yellow bib can
     # look grey), given in the interface: team id, or "other" (not a player), -> ["#rrggbb", ...]
     colours: dict[str, list[str]] = field(default_factory=dict)
@@ -50,10 +52,10 @@ class Camera:
 class Team:
     id: str
     name: str
-    colour: str | None = None             # shirt or bib colour, helps split the teams
-    goalkeeper: str = "rotating"          # rotating | fixed | none
+    colour: str | None = None  # shirt or bib colour, helps split the teams
+    goalkeeper: str = "rotating"  # rotating | fixed | none
     goalkeeper_colour: str | None = None  # e.g. a yellow goalkeeper bib
-    size: int | None = None               # how many different players it has in this match (substitutes
+    size: int | None = None  # how many different players it has in this match (substitutes
     #                                       included), when the names are not all listed
 
 
@@ -61,17 +63,17 @@ class Team:
 class Player:
     name: str
     team: str
-    number: int | None = None   # bib number, the strongest clue to recognise someone
-    goalkeeper: bool = False    # True = always in goal (team goalkeeper mode "fixed")
-    note: str | None = None     # anything that helps tell them apart: "red shoes", "headband"
+    number: int | None = None  # bib number, the strongest clue to recognise someone
+    goalkeeper: bool = False  # True = always in goal (team goalkeeper mode "fixed")
+    note: str | None = None  # anything that helps tell them apart: "red shoes", "headband"
 
 
 @dataclass
 class Goal:
-    team: str | None = None     # None: the analysis finds it (the goal mouth the ball went into)
+    team: str | None = None  # None: the analysis finds it (the goal mouth the ball went into)
     scorer: str | None = None
     assist: str | None = None
-    t: float | None = None      # match time in seconds (the time of the analysed video, as the Vidéo tab shows it),
+    t: float | None = None  # match time in seconds (the time of the analysed video, as the Vidéo tab shows it),
     #                             from "mm:ss" or a number; approximate is enough (the ball entry within 30 s is used)
 
 
@@ -80,21 +82,22 @@ class Correction:
     """What the owner saw at one moment of the match when he looked at the actions the analysis found (the list of
     the interface): it wins over the analysis, which is run again with it every time. Written by hand in the match
     file, or by the interface (the Video tab), which gives the very time of the action it corrects."""
-    t: float                        # match time in seconds, as the interface shows the action (a few seconds off is fine)
-    kind: str                       # "goal", "shot", "pass", "interception", "save", or "none": no such action there
-    player: str | None = None       # who scored, shot, passed, intercepted or saved; None: whoever the analysis found
-    assist: str | None = None       # goal: who gave the ball...
-    no_assist: bool = False         # ...or nobody (assist: false)
-    on_target: bool | None = None   # shot: on target or not; None: as found
-    saved_by: str | None = None     # shot: the goalkeeper who stopped it...
-    saved: bool | None = None       # ...or true: stopped, by the goalkeeper of the moment; false: not stopped
-    to: str | None = None           # pass: who got the ball
-    team: str | None = None         # a goal to add: the team that scored, when nobody is named
-    new: bool = False               # an action the analysis did not find: added, whatever was found near that time
-    what: str | None = None         # none: the kind of action that did not happen there ("goal", "shot", "pass"...)
+
+    t: float  # match time in seconds, as the interface shows the action (a few seconds off is fine)
+    kind: str  # "goal", "shot", "pass", "interception", "save", or "none": no such action there
+    player: str | None = None  # who scored, shot, passed, intercepted or saved; None: whoever the analysis found
+    assist: str | None = None  # goal: who gave the ball...
+    no_assist: bool = False  # ...or nobody (assist: false)
+    on_target: bool | None = None  # shot: on target or not; None: as found
+    saved_by: str | None = None  # shot: the goalkeeper who stopped it...
+    saved: bool | None = None  # ...or true: stopped, by the goalkeeper of the moment; false: not stopped
+    to: str | None = None  # pass: who got the ball
+    team: str | None = None  # a goal to add: the team that scored, when nobody is named
+    new: bool = False  # an action the analysis did not find: added, whatever was found near that time
+    what: str | None = None  # none: the kind of action that did not happen there ("goal", "shot", "pass"...)
 
 
-ACTIONS = ("goal", "shot", "pass", "interception", "save")   # the kinds of actions a correction is about
+ACTIONS = ("goal", "shot", "pass", "interception", "save")  # the kinds of actions a correction is about
 
 
 @dataclass
@@ -118,8 +121,8 @@ class MatchConfig:
     players: list[Player]
     known: Known
     path: Path | None = None
-    referee_colour: str | None = None   # a referee on the pitch, and their shirt colour: not a player
-    runs: Path | None = None            # where the results go (default: runs/<match folder name>)
+    referee_colour: str | None = None  # a referee on the pitch, and their shirt colour: not a player
+    runs: Path | None = None  # where the results go (default: runs/<match folder name>)
     # how many players each team has ON THE PITCH at one time, goalkeeper included: 5 to 11 (`teams[].size` is the
     # squad, substitutes included). None = not said: five-a-side, as before this key existed (formats.py)
     players_per_side: int | None = None
@@ -214,29 +217,44 @@ def from_dict(data: dict, base: Path | None = None) -> MatchConfig:
     per_side = match.get("players_per_side")
     if per_side is not None:
         from .formats import MAX_PLAYERS, MIN_PLAYERS
+
         if isinstance(per_side, bool) or not isinstance(per_side, int) or not MIN_PLAYERS <= per_side <= MAX_PLAYERS:
-            raise ConfigError(f"match.players_per_side: {per_side!r} must be a whole number from {MIN_PLAYERS} to "
-                              f"{MAX_PLAYERS} (the players of a team on the pitch, goalkeeper included)")
+            raise ConfigError(
+                f"match.players_per_side: {per_side!r} must be a whole number from {MIN_PLAYERS} to "
+                f"{MAX_PLAYERS} (the players of a team on the pitch, goalkeeper included)"
+            )
     referee = match.get("referee")
     if referee is not None and not isinstance(referee, bool):
-        raise ConfigError(f"match.referee: {referee!r} must be true or false (their colour goes in "
-                          f"match.referee_colour)")
+        raise ConfigError(
+            f"match.referee: {referee!r} must be true or false (their colour goes in match.referee_colour)"
+        )
     pitch_data = data.get("pitch") or {}
-    pitch = Pitch(**{k: _number(pitch_data[k], f"pitch.{k}") for k in ("length_m", "width_m", "goal_width_m")
-                     if pitch_data.get(k) is not None})
+    pitch = Pitch(
+        **{
+            k: _number(pitch_data[k], f"pitch.{k}")
+            for k in ("length_m", "width_m", "goal_width_m")
+            if pitch_data.get(k) is not None
+        }
+    )
 
     cameras = []
     for i, c in enumerate(data.get("cameras") or []):
         where = f"cameras[{i}]"
         offset = c.get("offset_s", 0.0)
-        cameras.append(Camera(
-            id=str(_need(c, "id", where)), file=path_of(_need(c, "file", where)),
-            offset_s=None if offset is None else _number(offset, f"{where}.offset_s", positive=False),
-            calibration=path_of(c.get("calibration")),
-            height_m=None if c.get("height_m") is None else _number(c["height_m"], f"{where}.height_m"),
-            note=c.get("note"), source=path_of(c.get("source")), cut=_cut(c.get("cut"), where),
-            colours=_colours(c.get("colours"), where),
-            follows=None if c.get("follows") is None else bool(c["follows"])))
+        cameras.append(
+            Camera(
+                id=str(_need(c, "id", where)),
+                file=path_of(_need(c, "file", where)),
+                offset_s=None if offset is None else _number(offset, f"{where}.offset_s", positive=False),
+                calibration=path_of(c.get("calibration")),
+                height_m=None if c.get("height_m") is None else _number(c["height_m"], f"{where}.height_m"),
+                note=c.get("note"),
+                source=path_of(c.get("source")),
+                cut=_cut(c.get("cut"), where),
+                colours=_colours(c.get("colours"), where),
+                follows=None if c.get("follows") is None else bool(c["follows"]),
+            )
+        )
     if not cameras:
         raise ConfigError("cameras: at least one camera (video file) is needed")
     _unique([c.id for c in cameras], "cameras: two cameras have the same id")
@@ -252,8 +270,16 @@ def from_dict(data: dict, base: Path | None = None) -> MatchConfig:
             size = int(_number(size, f"{where}.size"))
             if not 1 <= size <= 30:
                 raise ConfigError(f"{where}.size: between 1 and 30 players")
-        teams.append(Team(id=str(_need(t, "id", where)), name=str(t.get("name") or t["id"]), colour=t.get("colour"),
-                          goalkeeper=mode, goalkeeper_colour=t.get("goalkeeper_colour"), size=size))
+        teams.append(
+            Team(
+                id=str(_need(t, "id", where)),
+                name=str(t.get("name") or t["id"]),
+                colour=t.get("colour"),
+                goalkeeper=mode,
+                goalkeeper_colour=t.get("goalkeeper_colour"),
+                size=size,
+            )
+        )
     if len(teams) != 2:
         raise ConfigError(f"teams: exactly 2 teams are expected, found {len(teams)}")
     _unique([t.id for t in teams], "teams: the two teams have the same id")
@@ -270,10 +296,15 @@ def from_dict(data: dict, base: Path | None = None) -> MatchConfig:
         if team not in team_ids:
             raise ConfigError(f"{where}.team: {team!r} is not a team id ({', '.join(sorted(team_ids))})")
         number = p.get("number")
-        players.append(Player(name=str(_need(p, "name", where)), team=team,
-                              number=None if number is None else int(_number(number, f"{where}.number",
-                                                                             positive=False)),
-                              goalkeeper=bool(p.get("goalkeeper", False)), note=p.get("note")))
+        players.append(
+            Player(
+                name=str(_need(p, "name", where)),
+                team=team,
+                number=None if number is None else int(_number(number, f"{where}.number", positive=False)),
+                goalkeeper=bool(p.get("goalkeeper", False)),
+                note=p.get("note"),
+            )
+        )
     _unique([p.name for p in players], "players: two players have the same name (add an initial)")
     for team in teams:
         numbers = [p.number for p in players if p.team == team.id and p.number is not None]
@@ -283,8 +314,10 @@ def from_dict(data: dict, base: Path | None = None) -> MatchConfig:
         if team.goalkeeper == "fixed" and len(keepers) > 1:
             raise ConfigError(f"team {team.id} has a fixed goalkeeper: mark one player only with goalkeeper: true")
         if team.goalkeeper != "fixed" and keepers:
-            raise ConfigError(f"team {team.id}: {keepers[0]} is marked goalkeeper but the team mode is "
-                              f"{team.goalkeeper!r} (use goalkeeper: fixed)")
+            raise ConfigError(
+                f"team {team.id}: {keepers[0]} is marked goalkeeper but the team mode is "
+                f"{team.goalkeeper!r} (use goalkeeper: fixed)"
+            )
 
     known_data = data.get("known") or {}
     names = {p.name for p in players}
@@ -296,13 +329,13 @@ def from_dict(data: dict, base: Path | None = None) -> MatchConfig:
     goals = []
     for i, g in enumerate(known_data.get("goals") or []):
         where = f"known.goals[{i}]"
-        if not isinstance(g, dict):   # just a time: "12:30"
+        if not isinstance(g, dict):  # just a time: "12:30"
             g = {"t": g}
         team = None if g.get("team") in (None, "") else str(g["team"])
         if team is not None and team not in team_ids:
             raise ConfigError(f"{where}.team: {team!r} is not a team id")
         if team is None and g.get("t") is None:
-            raise ConfigError(f"{where}: give its time (t: \"mm:ss\") or its team")
+            raise ConfigError(f'{where}: give its time (t: "mm:ss") or its team')
         for role in ("scorer", "assist"):
             if g.get(role) is not None and g[role] not in names:
                 raise ConfigError(f"{where}.{role}: {g[role]!r} is not in players")
@@ -312,9 +345,11 @@ def from_dict(data: dict, base: Path | None = None) -> MatchConfig:
         where = f"known.corrections[{i}]"
         kinds = [k for k in (*ACTIONS, "none") if isinstance(c, dict) and c.get(k) not in (None, False)]
         if len(kinds) != 1 or c.get("t") is None:
-            raise ConfigError(f"{where}: give its time (t: \"mm:ss\") and one of goal, shot, pass, interception, "
-                              f"save (a player's name, or true for whoever the analysis found), or none (the kind "
-                              f"of action that did not happen)")
+            raise ConfigError(
+                f'{where}: give its time (t: "mm:ss") and one of goal, shot, pass, interception, '
+                f"save (a player's name, or true for whoever the analysis found), or none (the kind "
+                f"of action that did not happen)"
+            )
         kind = kinds[0]
         if kind == "none":
             if c["none"] not in ACTIONS:
@@ -344,10 +379,21 @@ def from_dict(data: dict, base: Path | None = None) -> MatchConfig:
             if on_target is False:
                 raise ConfigError(f"{where}: a shot off target is not saved")
             on_target = True
-        corrections.append(Correction(t=parse_clock(c["t"]), kind=kind, player=people["player"],
-                                      assist=people["assist"], no_assist=c.get("assist") is False,
-                                      on_target=on_target, saved_by=people["saved_by"], saved=saved,
-                                      to=people["to"], team=team, new=bool(c.get("new"))))
+        corrections.append(
+            Correction(
+                t=parse_clock(c["t"]),
+                kind=kind,
+                player=people["player"],
+                assist=people["assist"],
+                no_assist=c.get("assist") is False,
+                on_target=on_target,
+                saved_by=people["saved_by"],
+                saved=saved,
+                to=people["to"],
+                team=team,
+                new=bool(c.get("new")),
+            )
+        )
     start, end = (parse_clock(known_data.get(k)) for k in ("start", "end"))
     if start is not None and start < 0:
         raise ConfigError("known.start: a time of the video (mm:ss), not negative")
@@ -357,15 +403,23 @@ def from_dict(data: dict, base: Path | None = None) -> MatchConfig:
         for team_id in team_ids:
             listed = sum(g.team == team_id for g in goals)
             if listed > score[team_id]:
-                raise ConfigError(f"known: {listed} goals listed for team {team_id} but the score says "
-                                  f"{score[team_id]}")
+                raise ConfigError(
+                    f"known: {listed} goals listed for team {team_id} but the score says {score[team_id]}"
+                )
 
-    return MatchConfig(name=str(match.get("name") or base.name or "match"),
-                       date=None if match.get("date") is None else str(match["date"]),
-                       pitch=pitch, cameras=cameras, teams=teams, players=players,
-                       known=Known(score=score, goals=goals, corrections=corrections, start=start, end=end),
-                       referee_colour=match.get("referee_colour") or None,
-                       runs=path_of(match.get("runs")), players_per_side=per_side, referee=referee)
+    return MatchConfig(
+        name=str(match.get("name") or base.name or "match"),
+        date=None if match.get("date") is None else str(match["date"]),
+        pitch=pitch,
+        cameras=cameras,
+        teams=teams,
+        players=players,
+        known=Known(score=score, goals=goals, corrections=corrections, start=start, end=end),
+        referee_colour=match.get("referee_colour") or None,
+        runs=path_of(match.get("runs")),
+        players_per_side=per_side,
+        referee=referee,
+    )
 
 
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -376,7 +430,7 @@ def _colours(value, where: str) -> dict[str, list[str]]:
     if value in (None, ""):
         return {}
     if not isinstance(value, dict):
-        raise ConfigError(f"{where}.colours: give {{team id: [\"#rrggbb\", ...]}}")
+        raise ConfigError(f'{where}.colours: give {{team id: ["#rrggbb", ...]}}')
     out = {}
     for team, found in value.items():
         found = found if isinstance(found, list) else [found]
@@ -436,14 +490,19 @@ def known_marks(known: Known) -> dict:
     """Short fingerprints of what the actions depend on in `known`: the score and the goals given (`facts`), and
     each correction. They are kept with the actions computed from them (events.json), to tell later whether those
     still match the match file, whatever the dates of the files."""
+
     def mark(value) -> str:
         return hashlib.sha1(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
-    return {"facts": mark([known.score, [asdict(g) for g in known.goals]]),
-            "corrections": [mark(asdict(c)) for c in known.corrections]}
+
+    return {
+        "facts": mark([known.score, [asdict(g) for g in known.goals]]),
+        "corrections": [mark(asdict(c)) for c in known.corrections],
+    }
 
 
 def load(path: Path) -> MatchConfig:
     import yaml
+
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as error:
@@ -464,26 +523,44 @@ def new(path: Path) -> Path:
 
 def summary(config: MatchConfig) -> str:
     size = config.pitch
-    known = (f"pitch {size.length_m:g} x {size.width_m:g} m" if size.length_m and size.width_m else
-             "pitch size not given: calibrate will estimate it (measure it to be sure)")
+    known = (
+        f"pitch {size.length_m:g} x {size.width_m:g} m"
+        if size.length_m and size.width_m
+        else "pitch size not given: calibrate will estimate it (measure it to be sure)"
+    )
     lines = [f"{config.name} ({config.date or 'no date'}) - {known}"]
     if config.players_per_side is not None or config.referee is not None:
         from .formats import of
+
         game = of(config)
-        referee = ("no referee" if not game.referee else f"a referee in {game.referee_colour}"
-                   if game.referee_colour else "a referee (colour not given: not set aside)")
-        lines.append(f"  {game.players}-a-side" + ("" if game.said else " (not said)")
-                     + f", {game.pitch.name} pitch, {referee}")
+        referee = (
+            "no referee"
+            if not game.referee
+            else f"a referee in {game.referee_colour}"
+            if game.referee_colour
+            else "a referee (colour not given: not set aside)"
+        )
+        lines.append(
+            f"  {game.players}-a-side" + ("" if game.said else " (not said)") + f", {game.pitch.name} pitch, {referee}"
+        )
     for c in config.cameras:
         offset = "to compute (football sync)" if c.offset_s is None else f"{c.offset_s:+.2f} s"
         state = "" if c.file.exists() else "  [file not found]"
-        lines.append(f"  camera {c.id}: {c.file.name}, offset {offset}"
-                     f"{', calibrated' if c.calibration and c.calibration.exists() else ''}{state}")
+        lines.append(
+            f"  camera {c.id}: {c.file.name}, offset {offset}"
+            f"{', calibrated' if c.calibration and c.calibration.exists() else ''}{state}"
+        )
     for t in config.teams:
         roster = config.players_of(t.id)
-        lines.append(f"  team {t.id} '{t.name}' ({t.colour or 'colour ?'}, goalkeeper {t.goalkeeper}): "
-                     f"{config.team_size(t.id) or len(roster)} players" + (": " + ", ".join(
-                         p.name + (f" #{p.number}" if p.number is not None else "") for p in roster) if roster else ""))
+        lines.append(
+            f"  team {t.id} '{t.name}' ({t.colour or 'colour ?'}, goalkeeper {t.goalkeeper}): "
+            f"{config.team_size(t.id) or len(roster)} players"
+            + (
+                ": " + ", ".join(p.name + (f" #{p.number}" if p.number is not None else "") for p in roster)
+                if roster
+                else ""
+            )
+        )
     if config.known.score:
         lines.append("  known score: " + " - ".join(f"{k} {v}" for k, v in config.known.score.items()))
     if config.known.goals:
@@ -491,6 +568,8 @@ def summary(config: MatchConfig) -> str:
     if config.known.corrections:
         lines.append(f"  corrections of the owner: {len(config.known.corrections)}")
     if config.known.start is not None or config.known.end is not None:
-        lines.append(f"  play: from {config.known.start or 0:g} s to "
-                     + ("the end" if config.known.end is None else f"{config.known.end:g} s"))
+        lines.append(
+            f"  play: from {config.known.start or 0:g} s to "
+            + ("the end" if config.known.end is None else f"{config.known.end:g} s")
+        )
     return "\n".join(lines)

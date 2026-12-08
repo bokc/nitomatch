@@ -25,6 +25,7 @@ other, a player would jump by a metre. With two cameras at opposite corners (30 
 Writes, in the run folder: positions.csv (time, player, x, y, the cameras that saw them) and players.json (the
 players of the match, with their pieces of track in each camera). `football stats positions.csv` gives match.json.
 """
+
 import csv
 import json
 from collections import Counter, defaultdict
@@ -33,78 +34,79 @@ from pathlib import Path
 
 import numpy as np
 
-RATE = 10.0          # positions per second in positions.csv
-NEAR_M = 1.5         # two cameras see the same person when they place them this close...
-ALONE_M = 2.5        # ...and nobody else is this close (in either camera)
+RATE = 10.0  # positions per second in positions.csv
+NEAR_M = 1.5  # two cameras see the same person when they place them this close...
+ALONE_M = 2.5  # ...and nobody else is this close (in either camera)
 MIN_TOGETHER_S = 10  # two players of two cameras seen together at least this long can be paired
-MOVE_SHARE = 0.6     # a piece goes to another player when, on most of the instants a nearer camera sees it...
-MOVE_MIN_S = 2.0     # ...(at least this long), that camera sees that other player there
-SPLIT_S = 1.5        # a track is cut where a nearer camera sees it go from one player to another, each of the two
+MOVE_SHARE = 0.6  # a piece goes to another player when, on most of the instants a nearer camera sees it...
+MOVE_MIN_S = 2.0  # ...(at least this long), that camera sees that other player there
+SPLIT_S = 1.5  # a track is cut where a nearer camera sees it go from one player to another, each of the two
 #                      seen there (alone) for this long at least
-SETTLE_S = 3.0       # two cameras that place a player metres apart for a while: the one that is wrong is told by
+SETTLE_S = 3.0  # two cameras that place a player metres apart for a while: the one that is wrong is told by
 #                      where they both placed him at most this long before and after (see `settle`)
-SETTLE_MIN_S = 0.5   # ...a while: this long at least (shorter, two players crossing: `positions` keeps the nearer one)
-SHIRT_SHARE = 0.85   # ...and to a player of the other team (this camera mistook a shirt: a pale bib over a white
-SHIRT_MIN_S = 4.0    # shirt, seen from far) only when the nearer camera sees him there nearly all that time, this long
-CONFLICT_M = 2.5     # two cameras placing one player further apart than this: keep the nearer camera
-DEPTH_NEAR_M = 3.0   # to measure how a camera misjudges distances: two cameras see one person this close...
+SETTLE_MIN_S = 0.5  # ...a while: this long at least (shorter, two players crossing: `positions` keeps the nearer one)
+SHIRT_SHARE = 0.85  # ...and to a player of the other team (this camera mistook a shirt: a pale bib over a white
+SHIRT_MIN_S = 4.0  # shirt, seen from far) only when the nearer camera sees him there nearly all that time, this long
+CONFLICT_M = 2.5  # two cameras placing one player further apart than this: keep the nearer camera
+DEPTH_NEAR_M = 3.0  # to measure how a camera misjudges distances: two cameras see one person this close...
 DEPTH_ALONE_M = 4.0  # ...nobody else being this close (in either camera)...
-DEPTH_MIN = 300      # ...on this many instants at least (30 s in all), else nothing is corrected
-DEPTH_MAX_M = 2.0    # ...and nobody is moved further than this
-DEPTH_COND = 30.0    # lines of sight that tell the cameras apart: the measure is no worse conditioned than this
-CROSS_GAP_M = 1.0    # two cameras see one ball: their lines of sight pass this close to each other...
-CROSS_SINE = 0.17    # ...and cross at 10 degrees at least (its sine): along one line, two cameras say no more than one
-CROSS_NEAR_S = 0.009   # the ball "at the same instant" in the other camera: between its frames just before and after
+DEPTH_MIN = 300  # ...on this many instants at least (30 s in all), else nothing is corrected
+DEPTH_MAX_M = 2.0  # ...and nobody is moved further than this
+DEPTH_COND = 30.0  # lines of sight that tell the cameras apart: the measure is no worse conditioned than this
+CROSS_GAP_M = 1.0  # two cameras see one ball: their lines of sight pass this close to each other...
+CROSS_SINE = 0.17  # ...and cross at 10 degrees at least (its sine): along one line, two cameras say no more than one
+CROSS_NEAR_S = 0.009  # the ball "at the same instant" in the other camera: between its frames just before and after
 #                        (its line of sight worked out between the two), or in the one this close when one is missing
-CROSS_HIGH_M = 8.0   # no ball higher than this
+CROSS_HIGH_M = 8.0  # no ball higher than this
 SYNC_REACH_S = 0.15  # the clocks of two cameras lined up with the ball: no more than this is added to what the match
 SYNC_STEP_S = 0.005  # file says (the sound gives it to 0.05 s), tried by steps of this
-SYNC_MIN = 300       # ...when the ball is seen by both at once this many times at least
-SYNC_GAIN_M = 0.03   # ...and the lines of sight pass this much closer at the best shift than at the worst
-RANGE_M = 0.3        # how well a camera knows how far someone stands: this, plus RANGE_PER_M2 x distance² (a row of
+SYNC_MIN = 300  # ...when the ball is seen by both at once this many times at least
+SYNC_GAIN_M = 0.03  # ...and the lines of sight pass this much closer at the best shift than at the worst
+RANGE_M = 0.3  # how well a camera knows how far someone stands: this, plus RANGE_PER_M2 x distance² (a row of
 RANGE_PER_M2 = 0.0012  # pixels at the feet is 4 cm of pitch at 10 m, 40 cm at 30 m, and the feet are known to 2-3)
-SIDE_M = 0.15        # ...and in which direction: this, plus SIDE_PER_M x distance (the middle of a box is known to
-SIDE_PER_M = 0.005   # a few pixels whatever the distance)
-BALL = "ball"        # the ball's rows in positions.csv
-BALL_CONF = 0.25     # ball boxes kept from tracks.csv, when there is no detections.csv to follow the ball in (ball.py)
-BALL_SPEED = 35.0    # m/s: the ball cannot be further than this from where it was (a hard shot ~ 30 m/s)
-BALL_LOST_S = 2.0    # unseen longer than this: the next sighting starts afresh
-BALL_FILL_S = 1.5    # holes shorter than this are filled in a straight line
+SIDE_M = 0.15  # ...and in which direction: this, plus SIDE_PER_M x distance (the middle of a box is known to
+SIDE_PER_M = 0.005  # a few pixels whatever the distance)
+BALL = "ball"  # the ball's rows in positions.csv
+BALL_CONF = 0.25  # ball boxes kept from tracks.csv, when there is no detections.csv to follow the ball in (ball.py)
+BALL_SPEED = 35.0  # m/s: the ball cannot be further than this from where it was (a hard shot ~ 30 m/s)
+BALL_LOST_S = 2.0  # unseen longer than this: the next sighting starts afresh
+BALL_FILL_S = 1.5  # holes shorter than this are filled in a straight line
 BALL_MARGIN_M = 1.5  # a ball this far off the pitch is still the ball (on the boards, in the net: see on_pitch)
-AIR_MARGIN_M = 3.0   # ...this far when it is in the air: placed from its width in pixels, to a metre or two
-AIR_CALM_S = 0.25    # ...so averaged over this spread (seconds) while it flies
-LONE_S = 0.3         # the ball seen for less than this, with nothing LONE_GAP_S before nor after, LONE_M from where it
-LONE_GAP_S = 0.7     # was before and is after: not the ball (a shoe the detector liked for an instant)
+AIR_MARGIN_M = 3.0  # ...this far when it is in the air: placed from its width in pixels, to a metre or two
+AIR_CALM_S = 0.25  # ...so averaged over this spread (seconds) while it flies
+LONE_S = 0.3  # the ball seen for less than this, with nothing LONE_GAP_S before nor after, LONE_M from where it
+LONE_GAP_S = 0.7  # was before and is after: not the ball (a shoe the detector liked for an instant)
 LONE_M = 5.0
-COAST_S = 1.0        # the ball lost while it moves: it goes on its way for this long, slowing down (COAST_SLOW per
-COAST_SLOW = 0.8     # second), no further than the boards; lost while still, it stays there for as long
-HOLD_S = 1.5         # the ball lost at a player's feet (CARRY_M), going with him: it stays with him this long
-COAST_MIN = 1.5      # m/s: slower than this, the ball is "still"
-CARRY_M = 1.5        # the ball lost at a player's feet (this close) and found again at his feet: he kept it, it is
-CARRY_MAX_S = 10.0   # where he is all that time (hidden by his legs, by someone in front), for this long at most
+COAST_S = 1.0  # the ball lost while it moves: it goes on its way for this long, slowing down (COAST_SLOW per
+COAST_SLOW = 0.8  # second), no further than the boards; lost while still, it stays there for as long
+HOLD_S = 1.5  # the ball lost at a player's feet (CARRY_M), going with him: it stays with him this long
+COAST_MIN = 1.5  # m/s: slower than this, the ball is "still"
+CARRY_M = 1.5  # the ball lost at a player's feet (this close) and found again at his feet: he kept it, it is
+CARRY_MAX_S = 10.0  # where he is all that time (hidden by his legs, by someone in front), for this long at most
 UNSEEN_PASS_S = 3.0  # lost at a player's feet and found at another one's this long after at most: a straight line
-BRIDGE_S = 3.0       # a player unseen for less than this, between two places he can run to (BRIDGE_SPEED): he went
-BRIDGE_SPEED = 7.0   # straight from one to the other (positions.csv then names no camera for those instants)
-STEADY_S = 1.0       # a position further than SLIP_M from the median of its neighbours over this long is a slip
-SLIP_M = 1.5         # (a box on someone else for an instant, a camera disagreeing): replaced by its neighbours
-SMOOTH_S = 0.3       # then a gaussian average of this spread (seconds): no more shaking dots, no delay
-MEND_S = 3.0         # a player jumping further than he can run (BRIDGE_SPEED, 1 m of slack), within reach again of
+BRIDGE_S = 3.0  # a player unseen for less than this, between two places he can run to (BRIDGE_SPEED): he went
+BRIDGE_SPEED = 7.0  # straight from one to the other (positions.csv then names no camera for those instants)
+STEADY_S = 1.0  # a position further than SLIP_M from the median of its neighbours over this long is a slip
+SLIP_M = 1.5  # (a box on someone else for an instant, a camera disagreeing): replaced by its neighbours
+SMOOTH_S = 0.3  # then a gaussian average of this spread (seconds): no more shaking dots, no delay
+MEND_S = 3.0  # a player jumping further than he can run (BRIDGE_SPEED, 1 m of slack), within reach again of
 #                      where he was at most this long after (or before): what is in between is not him there
-KEEPER_SHARE = 0.6   # a player standing in one goal zone this share of the time seen is that goal's goalkeeper
-GOAL_DEPTH_M = 0.8   # nobody stands further than this behind a goal line (the depth of a small goal)
+KEEPER_SHARE = 0.6  # a player standing in one goal zone this share of the time seen is that goal's goalkeeper
+GOAL_DEPTH_M = 0.8  # nobody stands further than this behind a goal line (the depth of a small goal)
 FIELDS = ["time", "player", "name", "team", "x_m", "y_m", "cameras", "z_m"]
 
-Pieces = list[tuple[int, int, int]]   # (track, first frame, last frame), as in players.json
+Pieces = list[tuple[int, int, int]]  # (track, first frame, last frame), as in players.json
 
 
 @dataclass
 class View:
     """What one camera saw: its players (players.json) and where each track was, in match time."""
+
     camera: str
-    position: np.ndarray                 # the camera on the pitch (x, y)
-    players: dict[str, dict]             # id -> entry of players.json
-    tracks: dict[int, np.ndarray]        # track -> rows (frame, time, x_m, y_m), on the pitch, in match time
-    said: dict[str, list] = field(default_factory=dict)   # what the owner said in this camera's names.yaml:
+    position: np.ndarray  # the camera on the pitch (x, y)
+    players: dict[str, dict]  # id -> entry of players.json
+    tracks: dict[int, np.ndarray]  # track -> rows (frame, time, x_m, y_m), on the pitch, in match time
+    said: dict[str, list] = field(default_factory=dict)  # what the owner said in this camera's names.yaml:
     #                                      name -> [(track, match time or None)], "this piece of track is him"
 
     def named(self, piece) -> set[str]:
@@ -115,13 +117,20 @@ class View:
         mine = rows[(rows[:, 0] >= piece[1]) & (rows[:, 0] <= piece[2]), 1]
         if not len(mine):
             return set()
-        return {name for name, anchors in self.said.items() for track, at in anchors
-                if track == piece[0] and (at is None or mine[0] - 1.0 <= at <= mine[-1] + 1.0)}
+        return {
+            name
+            for name, anchors in self.said.items()
+            for track, at in anchors
+            if track == piece[0] and (at is None or mine[0] - 1.0 <= at <= mine[-1] + 1.0)
+        }
 
     def path(self, pieces: Pieces) -> np.ndarray:
         """Rows (time, x_m, y_m) of these pieces, in time order."""
-        parts = [self.tracks[t][(self.tracks[t][:, 0] >= a) & (self.tracks[t][:, 0] <= b), 1:4]
-                 for t, a, b in pieces if t in self.tracks]
+        parts = [
+            self.tracks[t][(self.tracks[t][:, 0] >= a) & (self.tracks[t][:, 0] <= b), 1:4]
+            for t, a, b in pieces
+            if t in self.tracks
+        ]
         if not parts:
             return np.zeros((0, 3))
         rows = np.concatenate(parts)
@@ -135,8 +144,11 @@ def sample(path: np.ndarray, times: np.ndarray) -> np.ndarray:
         return out
     i = np.clip(np.searchsorted(path[:, 0], times), 1, max(len(path) - 1, 1))
     i0 = np.maximum(i - 1, 0)
-    nearest = np.where(np.abs(path[i0, 0] - times) < np.abs(path[np.minimum(i, len(path) - 1), 0] - times),
-                       i0, np.minimum(i, len(path) - 1))
+    nearest = np.where(
+        np.abs(path[i0, 0] - times) < np.abs(path[np.minimum(i, len(path) - 1), 0] - times),
+        i0,
+        np.minimum(i, len(path) - 1),
+    )
     close = np.abs(path[nearest, 0] - times) <= 0.5 / RATE + 1e-6
     out[close] = path[nearest[close], 1:3]
     return out
@@ -150,20 +162,23 @@ def load_view(camera: str, folder: Path, calibration, offset_s: float) -> View:
     from .naming import read_names
     from .stats import on_pitch
     from .teams import load_people
-    calibration = follow(calibration, folder)   # the camera may have turned since it was calibrated
+
+    calibration = follow(calibration, folder)  # the camera may have turned since it was calibrated
     found = read(folder / "players.json")
     if found is None:
         raise FileNotFoundError(f"{folder / 'players.json'} not found: run `football identify` for {camera}")
     tracks = {}
     for tid, r in load_people(folder / "tracks.csv")[0].items():
-        metres, _ = place(calibration, r[:, 1], r[:, 2:6])   # the feet, or where they must be (legs hidden)
+        metres, _ = place(calibration, r[:, 1], r[:, 2:6])  # the feet, or where they must be (legs hidden)
         inside = on_pitch(metres, calibration.length_m, calibration.width_m, goal_width_m=calibration.goal_width_m)
         if inside.any():
             # a goalkeeper measured metres behind his line stands in his goal: just behind it
             x = np.clip(metres[inside, 0], -GOAL_DEPTH_M, calibration.length_m + GOAL_DEPTH_M)
             tracks[tid] = np.c_[r[inside, 0], r[inside, 1] + offset_s, x, metres[inside, 1]]
-    said = {name: [(track, None if at is None else at + offset_s) for track, at in anchors]
-            for name, anchors in read_names(folder / "names.yaml").items()}
+    said = {
+        name: [(track, None if at is None else at + offset_s) for track, at in anchors]
+        for name, anchors in read_names(folder / "names.yaml").items()
+    }
     return View(camera, calibration.model.position()[:2], {p["id"]: p for p in found["players"]}, tracks, said)
 
 
@@ -176,7 +191,9 @@ def grid(views: list[View], play: tuple[float | None, float | None] = (None, Non
     start, stop = min(a for a, _ in ends), max(b for _, b in ends)
     times = np.round(np.arange(np.floor(start * RATE), np.ceil(stop * RATE) + 1) / RATE, 3)
     first, last = play
-    keep = (times >= (-np.inf if first is None else first - 1e-6)) & (times <= (np.inf if last is None else last + 1e-6))
+    keep = (times >= (-np.inf if first is None else first - 1e-6)) & (
+        times <= (np.inf if last is None else last + 1e-6)
+    )
     return times[keep]
 
 
@@ -216,12 +233,11 @@ def depth_bias(views: list["View"], times: np.ndarray) -> dict[str, tuple[float,
     seen = [v for v in views if v.players]
     if len(seen) < 2 or not len(times):
         return {}
-    where = {v.camera: np.stack([sample(v.path(p["pieces"]), times) for p in v.players.values()], axis=1)
-             for v in seen}
+    where = {v.camera: np.stack([sample(v.path(p["pieces"]), times) for p in v.players.values()], axis=1) for v in seen}
     column = {v.camera: 2 * k for k, v in enumerate(seen)}
     rows, gaps = [], []
     for i, a in enumerate(seen):
-        for b in seen[i + 1:]:
+        for b in seen[i + 1 :]:
             match = alone_together(where[a.camera], where[b.camera], DEPTH_NEAR_M, DEPTH_ALONE_M)
             t, k = np.nonzero(match >= 0)
             if not len(t):
@@ -229,21 +245,21 @@ def depth_bias(views: list["View"], times: np.ndarray) -> dict[str, tuple[float,
             pa, pb = where[a.camera][t, k], where[b.camera][t, match[t, k]]
             (ra, ua), (rb, ub) = sight(pa, a.position), sight(pb, b.position)
             block = np.zeros((len(t), 2, 2 * len(seen)))
-            block[:, :, column[a.camera]], block[:, :, column[a.camera] + 1] = ua, ua * (ra ** 2)[:, None]
-            block[:, :, column[b.camera]], block[:, :, column[b.camera] + 1] = -ub, -ub * (rb ** 2)[:, None]
+            block[:, :, column[a.camera]], block[:, :, column[a.camera] + 1] = ua, ua * (ra**2)[:, None]
+            block[:, :, column[b.camera]], block[:, :, column[b.camera] + 1] = -ub, -ub * (rb**2)[:, None]
             rows.append(block.reshape(-1, 2 * len(seen)))
             gaps.append((pa - pb).reshape(-1))
     if not rows or sum(len(g) for g in gaps) < 2 * DEPTH_MIN:
         return {}
     design, gap = np.concatenate(rows), np.concatenate(gaps)
-    scale = np.abs(design).max(axis=0)   # the r² columns are hundreds of times the others
+    scale = np.abs(design).max(axis=0)  # the r² columns are hundreds of times the others
     if (scale == 0).any():
         return {}
     design = design / scale
     if np.linalg.cond(design) > DEPTH_COND:
         return {}
     weight = np.ones(len(gap))
-    for _ in range(10):   # the pairs that are not one person (two players crossing) weigh less and less
+    for _ in range(10):  # the pairs that are not one person (two players crossing) weigh less and less
         root = np.sqrt(weight)
         found = np.linalg.lstsq(design * root[:, None], gap * root, rcond=None)[0]
         left = np.abs(gap - design @ found)
@@ -257,7 +273,7 @@ def pushed(points: np.ndarray, camera: np.ndarray, bias: tuple[float, float]) ->
     """Points (N, 2) seen by a camera, put back where they are: moved along its line of sight by what it
     misjudges at that distance (`depth_bias`), DEPTH_MAX_M at most."""
     far, way = sight(points, camera)
-    off = np.clip(bias[0] + bias[1] * far ** 2, -DEPTH_MAX_M, DEPTH_MAX_M)
+    off = np.clip(bias[0] + bias[1] * far**2, -DEPTH_MAX_M, DEPTH_MAX_M)
     return np.asarray(points, float).reshape(-1, 2) - off[:, None] * way
 
 
@@ -269,8 +285,10 @@ def merged(points: np.ndarray, cameras: np.ndarray) -> np.ndarray:
     for point, camera in zip(np.asarray(points, float), np.asarray(cameras, float)):
         far, way = sight(point, camera)
         along, across = way[0], np.array([-way[0, 1], way[0, 0]])
-        trust = (np.outer(along, along) / (RANGE_M + RANGE_PER_M2 * far[0] ** 2) ** 2
-                 + np.outer(across, across) / (SIDE_M + SIDE_PER_M * far[0]) ** 2)
+        trust = (
+            np.outer(along, along) / (RANGE_M + RANGE_PER_M2 * far[0] ** 2) ** 2
+            + np.outer(across, across) / (SIDE_M + SIDE_PER_M * far[0]) ** 2
+        )
         total += trust
         target += trust @ point
     return np.linalg.solve(total, target)
@@ -279,13 +297,14 @@ def merged(points: np.ndarray, cameras: np.ndarray) -> np.ndarray:
 @dataclass
 class Fused:
     """A player of the match: their pieces of track in each camera."""
+
     id: str
     team: str | None
     role: str
-    names: dict[str, str | None]                              # camera -> name given in that camera
-    views: dict[str, str] = field(default_factory=dict)       # camera -> the player id there it was paired with
-    pieces: dict[str, Pieces] = field(default_factory=dict)   # camera -> pieces of track
-    numbers: dict[str, int | None] = field(default_factory=dict)   # camera -> the shirt number read in that camera
+    names: dict[str, str | None]  # camera -> name given in that camera
+    views: dict[str, str] = field(default_factory=dict)  # camera -> the player id there it was paired with
+    pieces: dict[str, Pieces] = field(default_factory=dict)  # camera -> pieces of track
+    numbers: dict[str, int | None] = field(default_factory=dict)  # camera -> the shirt number read in that camera
 
     @property
     def name(self) -> str | None:
@@ -301,9 +320,18 @@ def pair(views: list[View], times: np.ndarray) -> tuple[list[Fused], list[tuple[
     camera's players join the fused player they are seen alone with the longest (same team, at least
     MIN_TOGETHER_S, one each). Returns the fused players and the (camera, id) left alone."""
     first = views[0]
-    fused = [Fused(pid, p.get("team"), p.get("role", "player"), {first.camera: p.get("name")}, {first.camera: pid},
-                   {first.camera: [tuple(x) for x in p["pieces"]]}, {first.camera: p.get("number")})
-             for pid, p in first.players.items()]
+    fused = [
+        Fused(
+            pid,
+            p.get("team"),
+            p.get("role", "player"),
+            {first.camera: p.get("name")},
+            {first.camera: pid},
+            {first.camera: [tuple(x) for x in p["pieces"]]},
+            {first.camera: p.get("number")},
+        )
+        for pid, p in first.players.items()
+    ]
     alone = []
     for view in views[1:]:
         ids = list(view.players)
@@ -351,7 +379,9 @@ def _told(view: View, others: list[View], where: dict, mine: np.ndarray, any_cam
     said = np.full(int(seen.sum()), -1)
     for other in others:
         match = alone_together(mine[seen][:, None], where[other.camera][seen])[:, 0]
-        nearer = np.linalg.norm(mine[seen] - other.position, axis=1) < np.linalg.norm(mine[seen] - view.position, axis=1)
+        nearer = np.linalg.norm(mine[seen] - other.position, axis=1) < np.linalg.norm(
+            mine[seen] - view.position, axis=1
+        )
         said = np.where((said < 0) & (match >= 0) & (nearer | any_camera), match, said)
     out[seen] = said
     return out
@@ -368,8 +398,10 @@ def split(views: list[View], fused: list[Fused], times: np.ndarray, alone: list[
         others = [v for v in views if v is not view]
         if not others:
             continue
-        where = {v.camera: np.stack([sample(v.path(f.pieces.get(v.camera, [])), times) for f in fused], axis=1)
-                 for v in others}
+        where = {
+            v.camera: np.stack([sample(v.path(f.pieces.get(v.camera, [])), times) for f in fused], axis=1)
+            for v in others
+        }
         holders = [f.pieces[view.camera] for f in fused if f.pieces.get(view.camera)]
         holders += [view.players[pid]["pieces"] for camera, pid in alone if camera == view.camera]
         for pieces in holders:
@@ -377,7 +409,7 @@ def split(views: list[View], fused: list[Fused], times: np.ndarray, alone: list[
                 piece = tuple(piece)
                 said = _told(view, others, where, sample(view.path([piece]), times))
                 known = np.flatnonzero(said >= 0)
-                while True:   # the players said for less than SPLIT_S in a row do not count
+                while True:  # the players said for less than SPLIT_S in a row do not count
                     runs, start = [], 0
                     for k in range(1, len(known) + 1):
                         if k == len(known) or said[known[k]] != said[known[start]]:
@@ -402,7 +434,7 @@ def split(views: list[View], fused: list[Fused], times: np.ndarray, alone: list[
                 ends = frames + [piece[2]]
                 index = next(k for k, p in enumerate(pieces) if tuple(p) == piece)
                 kind = type(pieces[index])
-                pieces[index:index + 1] = [kind((piece[0], a, b)) for a, b in zip(starts, ends)]
+                pieces[index : index + 1] = [kind((piece[0], a, b)) for a, b in zip(starts, ends)]
                 cuts += len(frames)
     return cuts
 
@@ -447,15 +479,16 @@ def settle(views: list[View], fused: list[Fused], times: np.ndarray, log: list |
     by_camera = {v.camera: v for v in views}
     freed = []
     reach = int(SETTLE_S * RATE)
-    everyone = {v.camera: np.stack([sample(v.path(g.pieces.get(v.camera, [])), times) for g in fused], axis=1)
-                for v in views}
+    everyone = {
+        v.camera: np.stack([sample(v.path(g.pieces.get(v.camera, [])), times) for g in fused], axis=1) for v in views
+    }
     index = {g.id: k for k, g in enumerate(fused)}
     for f in fused:
         cams = [c for c, p in f.pieces.items() if p and c in by_camera]
         for n, ca in enumerate(cams):
-            for cb in cams[n + 1:]:
+            for cb in cams[n + 1 :]:
                 seen = {c: sample(by_camera[c].path(f.pieces[c]), times) for c in (ca, cb)}
-                gap = np.linalg.norm(seen[ca] - seen[cb], axis=1)   # NaN when one of them does not see him
+                gap = np.linalg.norm(seen[ca] - seen[cb], axis=1)  # NaN when one of them does not see him
                 with np.errstate(invalid="ignore"):
                     apart, agreed = gap > CONFLICT_M, gap <= NEAR_M
                 bad = np.flatnonzero(apart)
@@ -468,21 +501,27 @@ def settle(views: list[View], fused: list[Fused], times: np.ndarray, log: list |
                     if last - first + 1 < SETTLE_MIN_S * RATE:
                         continue
                     before = next((k for k in range(first - 1, max(first - reach, 0) - 1, -1) if agreed[k]), None)
-                    after = next((k for k in range(last + 1, min(last + reach, len(times) - 1) + 1) if agreed[k]),
-                                 None)
+                    after = next((k for k in range(last + 1, min(last + reach, len(times) - 1) + 1) if agreed[k]), None)
                     wrong = {}
-                    for c in (ca, cb):   # does this camera's version join up with where both placed him?
+                    for c in (ca, cb):  # does this camera's version join up with where both placed him?
                         wrong[c] = any(
-                            anchor is not None and float(np.linalg.norm(seen[c][edge] - middle[anchor]))
+                            anchor is not None
+                            and float(np.linalg.norm(seen[c][edge] - middle[anchor]))
                             > 1.0 + BRIDGE_SPEED * abs(edge - anchor) / RATE
-                            for anchor, edge in ((before, first), (after, last)))
+                            for anchor, edge in ((before, first), (after, last))
+                        )
                     mine = {n for n in f.names.values() if n}
-                    told = {c: any(by_camera[c].named(p) & mine for p in f.pieces[c]
-                                   if _overlaps(by_camera[c].path([p])[:, 0], times[first:last + 1], 0.0))
-                            for c in (ca, cb)}
-                    if told[ca] != told[cb]:   # the owner said who that is, in one of the two cameras
+                    told = {
+                        c: any(
+                            by_camera[c].named(p) & mine
+                            for p in f.pieces[c]
+                            if _overlaps(by_camera[c].path([p])[:, 0], times[first : last + 1], 0.0)
+                        )
+                        for c in (ca, cb)
+                    }
+                    if told[ca] != told[cb]:  # the owner said who that is, in one of the two cameras
                         wrong = {c: not told[c] for c in (ca, cb)}
-                    if wrong[ca] == wrong[cb]:   # the other players, then
+                    if wrong[ca] == wrong[cb]:  # the other players, then
                         run = bad[a:b]
                         for c, other in ((ca, cb), (cb, ca)):
                             there = alone_together(seen[c][run][:, None], everyone[other][run])[:, 0]
@@ -492,8 +531,9 @@ def settle(views: list[View], fused: list[Fused], times: np.ndarray, log: list |
                     camera = ca if wrong[ca] else cb
                     view, kept = by_camera[camera], []
                     for piece in f.pieces[camera]:
-                        outside, inside, lasts = _cut(view, tuple(piece), float(times[first]) - 0.5 / RATE,
-                                                      float(times[last]) + 0.5 / RATE)
+                        outside, inside, lasts = _cut(
+                            view, tuple(piece), float(times[first]) - 0.5 / RATE, float(times[last]) + 0.5 / RATE
+                        )
                         if inside is not None and outside and lasts < 0.3 * (last - first) / RATE:
                             # the edge of a piece that ends or starts there, not the stretch itself: left whole
                             outside, inside = [tuple(piece)], None
@@ -506,8 +546,15 @@ def settle(views: list[View], fused: list[Fused], times: np.ndarray, log: list |
     return freed
 
 
-def repair(views: list[View], fused: list[Fused], times: np.ndarray, alone: list[tuple[str, str]],
-           rounds: int = 2, log: list | None = None, loose: list[tuple] | None = None) -> int:
+def repair(
+    views: list[View],
+    fused: list[Fused],
+    times: np.ndarray,
+    alone: list[tuple[str, str]],
+    rounds: int = 2,
+    log: list | None = None,
+    loose: list[tuple] | None = None,
+) -> int:
     """Piece by piece, the nearer camera decides: when, on most of the instants another camera sees a piece's
     place (alone) and is nearer to it, that camera sees another fused player there, the piece goes to that player.
     Even to a player of the other team, when it sees him there nearly all along (SHIRT_SHARE, SHIRT_MIN_S): a
@@ -516,20 +563,25 @@ def repair(views: list[View], fused: list[Fused], times: np.ndarray, alone: list
     near or far. Returns how many pieces moved; `log` gets (camera, piece, from player or None, to player (None:
     taken from its player and given to nobody)) for each move."""
     by_camera = {v.camera: v for v in views}
-    orphans = [(camera, tuple(p), by_camera[camera].players[pid].get("team"))
-               for camera, pid in alone for p in by_camera[camera].players[pid]["pieces"]]
-    orphans += list(loose or [])   # pieces taken from a player (`settle`): to whoever another camera sees there
+    orphans = [
+        (camera, tuple(p), by_camera[camera].players[pid].get("team"))
+        for camera, pid in alone
+        for p in by_camera[camera].players[pid]["pieces"]
+    ]
+    orphans += list(loose or [])  # pieces taken from a player (`settle`): to whoever another camera sees there
     moved = 0
     for _ in range(rounds):
         before = moved
         for view in views:
             others = [v for v in views if v is not view]
-            where = {v.camera: np.stack([sample(v.path(f.pieces.get(v.camera, [])), times) for f in fused], axis=1)
-                     for v in others}
+            where = {
+                v.camera: np.stack([sample(v.path(f.pieces.get(v.camera, [])), times) for f in fused], axis=1)
+                for v in others
+            }
             owned = [(f, piece, f.team) for f in fused for piece in f.pieces.get(view.camera, [])]
             owned += [(None, piece, team) for camera, piece, team in orphans if camera == view.camera]
             for owner, piece, team in owned:
-                if owner is not None:   # a swap earlier in this round may have given it to someone else
+                if owner is not None:  # a swap earlier in this round may have given it to someone else
                     owner = next((f for f in fused if piece in f.pieces.get(view.camera, [])), None)
                     if owner is None:
                         continue
@@ -542,8 +594,13 @@ def repair(views: list[View], fused: list[Fused], times: np.ndarray, alone: list
                 votes, looked = Counter(), 0
                 for other in others:
                     match = alone_together(mine[seen][:, None], where[other.camera][seen])[:, 0]
-                    trusted = (match >= 0) & ((np.linalg.norm(mine[seen] - other.position, axis=1)
-                                               < np.linalg.norm(mine[seen] - view.position, axis=1)) | (owner is None))
+                    trusted = (match >= 0) & (
+                        (
+                            np.linalg.norm(mine[seen] - other.position, axis=1)
+                            < np.linalg.norm(mine[seen] - view.position, axis=1)
+                        )
+                        | (owner is None)
+                    )
                     looked += int(trusted.sum())
                     votes.update(fused[k].id for k in match[trusted])
                 if not votes:
@@ -553,18 +610,19 @@ def repair(views: list[View], fused: list[Fused], times: np.ndarray, alone: list
                 if target is owner or n < MOVE_MIN_S * RATE or n < MOVE_SHARE * looked:
                     continue
                 if owner is not None and view.named(piece) & {name for name in owner.names.values() if name}:
-                    continue   # the owner said this piece is this player: the other camera is the one mistaken
-                shirt = bool(target.team and team and target.team != team)   # the shirt this camera saw was wrong
+                    continue  # the owner said this piece is this player: the other camera is the one mistaken
+                shirt = bool(target.team and team and target.team != team)  # the shirt this camera saw was wrong
                 if shirt and (owner is None or n < SHIRT_MIN_S * RATE or n < SHIRT_SHARE * looked):
                     continue
                 # this camera swapped the two players: what the target had here at that time goes back to the owner
                 span = view.path([piece])[:, 0]
-                clash = [p for p in target.pieces.get(view.camera, [])
-                         if len(span) and _overlaps(view.path([p])[:, 0], span)]
+                clash = [
+                    p for p in target.pieces.get(view.camera, []) if len(span) and _overlaps(view.path([p])[:, 0], span)
+                ]
                 if clash and owner is None:
-                    continue   # nobody to swap with: the target is already seen here by this camera
+                    continue  # nobody to swap with: the target is already seen here by this camera
                 if any(view.named(p) & {name for name in target.names.values() if name} for p in clash):
-                    continue   # ...in a piece the owner named as him: it is the other camera that swapped them
+                    continue  # ...in a piece the owner named as him: it is the other camera that swapped them
                 if clash and shirt:
                     # not this player's piece, but the other one is already followed here: it is nobody's
                     owner.pieces[view.camera].remove(piece)
@@ -600,9 +658,9 @@ def positions(views: list[View], fused: list[Fused], times: np.ndarray) -> tuple
         result = np.full((len(times), 2), np.nan)
         who = [""] * len(times)
         if seen:
-            pos = np.stack([s for _, s, _ in seen], axis=1)                                     # (T, C, 2)
-            dist = np.stack([np.linalg.norm(s - cam, axis=1) for _, s, cam in seen], axis=1)   # (T, C)
-            apart = []   # the instants the cameras disagree
+            pos = np.stack([s for _, s, _ in seen], axis=1)  # (T, C, 2)
+            dist = np.stack([np.linalg.norm(s - cam, axis=1) for _, s, cam in seen], axis=1)  # (T, C)
+            apart = []  # the instants the cameras disagree
             for t in range(len(times)):
                 ok = ~np.isnan(dist[t])
                 if not ok.any():
@@ -625,9 +683,10 @@ def positions(views: list[View], fused: list[Fused], times: np.ndarray) -> tuple
             for a, b in zip(starts, np.r_[starts[1:], len(apart)]):
                 run = apart[a:b]
                 far = np.where(np.isnan(dist[run]), 0.0, dist[run]).sum(axis=0) / np.maximum(
-                    (~np.isnan(dist[run])).sum(axis=0), 1)
+                    (~np.isnan(dist[run])).sum(axis=0), 1
+                )
                 far[(~np.isnan(dist[run])).sum(axis=0) == 0] = np.inf
-                near = int(np.argmin(far))   # the nearer camera over the stretch
+                near = int(np.argmin(far))  # the nearer camera over the stretch
                 for t in run:
                     k = near if not np.isnan(dist[t, near]) else int(np.nanargmin(dist[t]))
                     result[t], who[t] = pos[t, k], seen[k][0]
@@ -649,16 +708,23 @@ def mend(path: np.ndarray) -> np.ndarray:
 
     def within_reach(a: int, b: int) -> bool:
         return float(np.linalg.norm(out[b] - out[a])) <= 1.0 + BRIDGE_SPEED * (b - a) / RATE
+
     jumps = [int(j) for j in range(len(known) - 1) if not within_reach(known[j], known[j + 1])]
     n = 0
     while n < len(jumps):
         before = known[jumps[n]]
-        back = next((k for k in range(n + 1, len(jumps)) if known[jumps[k] + 1] - before <= MEND_S * RATE
-                     and within_reach(before, known[jumps[k] + 1])), None)
+        back = next(
+            (
+                k
+                for k in range(n + 1, len(jumps))
+                if known[jumps[k] + 1] - before <= MEND_S * RATE and within_reach(before, known[jumps[k] + 1])
+            ),
+            None,
+        )
         if back is None:
             n += 1
             continue
-        out[known[jumps[n] + 1:jumps[back] + 1]] = np.nan
+        out[known[jumps[n] + 1 : jumps[back] + 1]] = np.nan
         n = back + 1
     return out
 
@@ -670,14 +736,16 @@ def steady(path: np.ndarray) -> np.ndarray:
     import warnings
 
     from numpy.lib.stride_tricks import sliding_window_view
+
     ok = ~np.isnan(path[:, 0])
     if ok.sum() < 3:
         return path
     half = max(1, int(STEADY_S * RATE / 2))
-    windows = sliding_window_view(np.pad(path, ((half, half), (0, 0)), constant_values=np.nan), 2 * half + 1,
-                                  axis=0)   # (T, 2, window)
+    windows = sliding_window_view(
+        np.pad(path, ((half, half), (0, 0)), constant_values=np.nan), 2 * half + 1, axis=0
+    )  # (T, 2, window)
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)   # windows with nobody seen
+        warnings.simplefilter("ignore", RuntimeWarning)  # windows with nobody seen
         median = np.nanmedian(windows, axis=2)
     count = (~np.isnan(windows[:, 0, :])).sum(axis=1)
     slip = ok & (count >= 3) & (np.linalg.norm(path - median, axis=1) > SLIP_M)
@@ -694,15 +762,16 @@ def steady(path: np.ndarray) -> np.ndarray:
         weight = good[a:b].astype(float)
         if not weight.any():
             continue
-        total = np.convolve(weight, kernel, "full")[radius:radius + b - a]   # centred, any length
+        total = np.convolve(weight, kernel, "full")[radius : radius + b - a]  # centred, any length
         for j in range(2):
-            summed = np.convolve(np.where(weight > 0, path[a:b, j], 0.0), kernel, "full")[radius:radius + b - a]
+            summed = np.convolve(np.where(weight > 0, path[a:b, j], 0.0), kernel, "full")[radius : radius + b - a]
             out[a:b, j] = np.where(ok[a:b] & (total > 1e-6), summed / np.maximum(total, 1e-9), np.nan)
     return out
 
 
-def goalkeepers_by_goal(fused: list["Fused"], where: dict, ball: np.ndarray | None, length_m: float,
-                        width_m: float, team_of=None, game=None) -> list[tuple[str, str | None, str]]:
+def goalkeepers_by_goal(
+    fused: list["Fused"], where: dict, ball: np.ndarray | None, length_m: float, width_m: float, team_of=None, game=None
+) -> list[tuple[str, str | None, str]]:
     """A player who stands in a goal zone most of the time (KEEPER_SHARE) is a goalkeeper, of the team that defends
     that goal: a goalkeeper often wears no bib (or another shirt) and the colours put him in the other team. Which
     goal each team defends comes from the outfield players and the kick-offs (events.team_sides). A player named
@@ -710,6 +779,7 @@ def goalkeepers_by_goal(fused: list["Fused"], where: dict, ball: np.ndarray | No
     game played (formats.Format: its goal zone; None: five-a-side). Returns the players moved: (id, team by colour,
     team by goal)."""
     from .events import DEFINITIONS, in_goal_zone, team_sides
+
     if not fused:
         return []
     d = game.event_definitions(DEFINITIONS) if game else DEFINITIONS
@@ -747,7 +817,8 @@ def load_balls(folder: Path, calibration, offset_s: float) -> np.ndarray:
     from .ball import blur_px, follow_file, lift, read
     from .drift import follow
     from .stats import on_pitch
-    calibration = follow(calibration, folder)   # the camera may have turned since it was calibrated
+
+    calibration = follow(calibration, folder)  # the camera may have turned since it was calibrated
     path, detections = folder / "ball.csv", folder / "detections.csv"
     # made again when the detections are newer, or the way to follow the ball is (ball.py): 3 s for a match
     newer = max(detections.stat().st_mtime, Path(following.__file__).stat().st_mtime) if detections.exists() else 0
@@ -757,28 +828,31 @@ def load_balls(folder: Path, calibration, offset_s: float) -> np.ndarray:
         found = read(path)
         if not len(found):
             return np.zeros((0, 5))
-        boxes = calibration.still(found[:, 1], found[:, 3:7])   # as the calibration frame would show them
+        boxes = calibration.still(found[:, 1], found[:, 3:7])  # as the calibration frame would show them
         place, kind = lift(calibration.model, boxes, blur_px(calibration.model, boxes), found[:, 1], found[:, 2])
-        rolling = (kind == 0) & on_pitch(place[:, :2], calibration.length_m, calibration.width_m, BALL_MARGIN_M,
-                                         calibration.goal_width_m)
+        rolling = (kind == 0) & on_pitch(
+            place[:, :2], calibration.length_m, calibration.width_m, BALL_MARGIN_M, calibration.goal_width_m
+        )
         flying = (kind == 1) & on_pitch(place[:, :2], calibration.length_m, calibration.width_m, AIR_MARGIN_M)
         alone = rolling | flying
         middle = np.c_[(boxes[:, 0] + boxes[:, 2]) / 2, (boxes[:, 1] + boxes[:, 3]) / 2]
         sight = calibration.model.rays(middle) @ calibration.model.rotation
         sight = sight / np.linalg.norm(sight, axis=1)[:, None]
-        sight[:, 2] *= following._up(calibration.model)   # heights count upwards
+        sight[:, 2] *= following._up(calibration.model)  # heights count upwards
         keep = (kind >= 0) & np.isfinite(sight).all(axis=1)
         with np.errstate(invalid="ignore"):
             where = np.where(alone[:, None], place[:, :2], np.nan)
-        return np.c_[found[:, 1] + offset_s, where, found[:, 2], np.where(flying, place[:, 2], 0.0), sight,
-                     alone.astype(float)][keep]
+        return np.c_[
+            found[:, 1] + offset_s, where, found[:, 2], np.where(flying, place[:, 2], 0.0), sight, alone.astype(float)
+        ][keep]
     else:
         rows = []
         with (folder / "tracks.csv").open(encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r["kind"] == "ball" and float(r["conf"]) >= BALL_CONF:
-                    rows.append((float(r["time"]), (float(r["x1"]) + float(r["x2"])) / 2, float(r["y2"]),
-                                 float(r["conf"])))
+                    rows.append(
+                        (float(r["time"]), (float(r["x1"]) + float(r["x2"])) / 2, float(r["y2"]), float(r["conf"]))
+                    )
         rows = np.array(rows, float).reshape(-1, 4)
     if not len(rows):
         return np.zeros((0, 5))
@@ -796,7 +870,7 @@ def bridge(path: np.ndarray) -> np.ndarray:
         gap = (b - a) / RATE
         if b - a > 1 and gap <= BRIDGE_S and np.linalg.norm(path[b] - path[a]) <= 1.0 + BRIDGE_SPEED * gap:
             share = (np.arange(a + 1, b) - a)[:, None] / (b - a)
-            out[a + 1:b] = path[a] + (path[b] - path[a]) * share
+            out[a + 1 : b] = path[a] + (path[b] - path[a]) * share
     return out
 
 
@@ -808,7 +882,7 @@ def carry(ball: np.ndarray, where: dict[str, np.ndarray]) -> np.ndarray:
     if not where:
         return out
     ids = sorted(where)
-    paths = np.stack([where[pid] for pid in ids])   # (P, T, 2)
+    paths = np.stack([where[pid] for pid in ids])  # (P, T, 2)
     known = np.flatnonzero(~np.isnan(ball[:, 0]))
 
     def holder(k):
@@ -817,6 +891,7 @@ def carry(ball: np.ndarray, where: dict[str, np.ndarray]) -> np.ndarray:
         gap = np.where(np.isnan(gap), np.inf, gap)
         p = int(np.argmin(gap))
         return p if gap[p] <= CARRY_M else None
+
     for a, b in zip(known, known[1:]):
         if b - a <= 1:
             continue
@@ -828,12 +903,12 @@ def carry(ball: np.ndarray, where: dict[str, np.ndarray]) -> np.ndarray:
             continue
         share = (np.arange(a + 1, b) - a)[:, None] / (b - a)
         if p == q:
-            his = paths[p, a + 1:b]
+            his = paths[p, a + 1 : b]
             offset = (ball[a] - paths[p, a]) * (1 - share) + (ball[b] - paths[p, b]) * share
             straight = ball[a] + (ball[b] - ball[a]) * share
-            out[a + 1:b] = np.where(np.isnan(his), straight, his + offset)   # him unseen too: a straight line
+            out[a + 1 : b] = np.where(np.isnan(his), straight, his + offset)  # him unseen too: a straight line
         elif gap <= UNSEEN_PASS_S:
-            out[a + 1:b] = ball[a] + (ball[b] - ball[a]) * share
+            out[a + 1 : b] = ball[a] + (ball[b] - ball[a]) * share
     return out
 
 
@@ -859,8 +934,16 @@ def crossing(a: np.ndarray, b: np.ndarray, origin_a: np.ndarray, origin_b: np.nd
     nearer the line of the nearer camera), `gap` (metres between the lines), `sine` (of the angle they cross at),
     `conf` (B's score), `ahead` (False: the lines only meet behind a camera), `before`, `after` (the rows of b
     used; -1 for none)."""
-    empty = {"row": np.zeros(0, int), "point": np.zeros((0, 3)), "gap": np.zeros(0), "sine": np.zeros(0),
-             "conf": np.zeros(0), "ahead": np.zeros(0, bool), "before": np.zeros(0, int), "after": np.zeros(0, int)}
+    empty = {
+        "row": np.zeros(0, int),
+        "point": np.zeros((0, 3)),
+        "gap": np.zeros(0),
+        "sine": np.zeros(0),
+        "conf": np.zeros(0),
+        "ahead": np.zeros(0, bool),
+        "before": np.zeros(0, int),
+        "after": np.zeros(0, int),
+    }
     if not len(a) or not len(b) or a.shape[1] < 8 or b.shape[1] < 8:
         return empty
     tb, last = b[:, 0] + shift, len(b) - 1
@@ -883,14 +966,21 @@ def crossing(a: np.ndarray, b: np.ndarray, origin_a: np.ndarray, origin_b: np.nd
     here = a[use, 5:8]
     apart = np.asarray(origin_a, float) - np.asarray(origin_b, float)
     cos, d, e = (here * there).sum(axis=1), here @ apart, there @ apart
-    sine2 = np.maximum(1 - cos ** 2, 1e-9)
+    sine2 = np.maximum(1 - cos**2, 1e-9)
     along_a, along_b = (cos * e - d) / sine2, (e - cos * d) / sine2
     on_a, on_b = origin_a + along_a[:, None] * here, origin_b + along_b[:, None] * there
-    trust_a, trust_b = 1 / np.maximum(along_a, 1.0), 1 / np.maximum(along_b, 1.0)   # the nearer camera aims better
+    trust_a, trust_b = 1 / np.maximum(along_a, 1.0), 1 / np.maximum(along_b, 1.0)  # the nearer camera aims better
     point = (on_a * trust_a[:, None] + on_b * trust_b[:, None]) / (trust_a + trust_b)[:, None]
-    return {"row": use, "point": point, "gap": np.linalg.norm(on_a - on_b, axis=1), "sine": np.sqrt(sine2),
-            "conf": (1 - w) * b[i, 3] + w * b[j, 3], "ahead": (along_a > 0) & (along_b > 0),
-            "before": np.where(w < 1, i, -1), "after": np.where(w > 0, j, -1)}
+    return {
+        "row": use,
+        "point": point,
+        "gap": np.linalg.norm(on_a - on_b, axis=1),
+        "sine": np.sqrt(sine2),
+        "conf": (1 - w) * b[i, 3] + w * b[j, 3],
+        "ahead": (along_a > 0) & (along_b > 0),
+        "before": np.where(w < 1, i, -1),
+        "after": np.where(w > 0, j, -1),
+    }
 
 
 def _slower_first(balls: dict[str, np.ndarray], a: str, b: str) -> tuple[str, str]:
@@ -906,9 +996,10 @@ def ball_offset(reference: np.ndarray, other: np.ndarray, origin: np.ndarray, or
     (a ball that hardly moves tells nothing)."""
     if not len(reference) or not len(other) or reference.shape[1] < 8 or other.shape[1] < 8:
         return 0.0
-    swapped = period(reference) < period(other)   # the lines are crossed at the slower camera's instants
-    a, b, origin_a, origin_b = (other, reference, origin_other, origin) if swapped else \
-        (reference, other, origin, origin_other)
+    swapped = period(reference) < period(other)  # the lines are crossed at the slower camera's instants
+    a, b, origin_a, origin_b = (
+        (other, reference, origin_other, origin) if swapped else (reference, other, origin, origin_other)
+    )
     shifts = np.arange(-SYNC_REACH_S, SYNC_REACH_S + SYNC_STEP_S / 2, SYNC_STEP_S)
     costs = np.full(len(shifts), np.nan)
     for n, shift in enumerate(shifts):
@@ -921,10 +1012,10 @@ def ball_offset(reference: np.ndarray, other: np.ndarray, origin: np.ndarray, or
     best = int(np.argmin(costs))
     if best in (0, len(shifts) - 1) or costs.max() - costs[best] < SYNC_GAIN_M:
         return 0.0
-    left, mid, right = costs[best - 1:best + 2]   # the bottom of the parabola through the three
+    left, mid, right = costs[best - 1 : best + 2]  # the bottom of the parabola through the three
     bend = left - 2 * mid + right
     shift = shifts[best] + (0.5 * (left - right) / bend * SYNC_STEP_S if bend > 1e-12 else 0.0)
-    return float(-shift if swapped else shift)   # shifting the reference by s = shifting the other by -s
+    return float(-shift if swapped else shift)  # shifting the reference by s = shifting the other by -s
 
 
 def cross(balls: dict[str, np.ndarray], origins: dict[str, np.ndarray], length: float, width: float):
@@ -935,31 +1026,39 @@ def cross(balls: dict[str, np.ndarray], origins: dict[str, np.ndarray], length: 
     CROSS_HIGH_M. Under AIR_M the ball is on the ground (height 0, as a camera alone says it)."""
     from .ball import AIR_M
     from .stats import on_pitch
+
     left = {c: np.ones(len(rows), bool) for c, rows in balls.items()}
     crossed = []
     cams = [c for c, rows in balls.items() if len(rows) and rows.shape[1] >= 8 and c in origins]
     for n, one in enumerate(cams):
-        for two in cams[n + 1:]:
+        for two in cams[n + 1 :]:
             a, b = _slower_first(balls, one, two)
             found = crossing(balls[a], balls[b], origins[a], origins[b])
             point = found["point"]
-            good = (found["ahead"] & (found["gap"] <= CROSS_GAP_M) & (found["sine"] >= CROSS_SINE)
-                    & (point[:, 2] <= CROSS_HIGH_M) & (point[:, 2] >= -CROSS_GAP_M))
+            good = (
+                found["ahead"]
+                & (found["gap"] <= CROSS_GAP_M)
+                & (found["sine"] >= CROSS_SINE)
+                & (point[:, 2] <= CROSS_HIGH_M)
+                & (point[:, 2] >= -CROSS_GAP_M)
+            )
             good[good] = on_pitch(point[good, :2], length, width, AIR_MARGIN_M)
             if not good.any():
                 continue
             rows = found["row"][good]
             height = np.where(point[good, 2] >= AIR_M, point[good, 2], 0.0)
-            crossed.append(((a, b), np.c_[balls[a][rows, 0], point[good, :2], balls[a][rows, 3] + found["conf"][good],
-                                          height]))
-            left[a][rows] = False   # not counted a second time, each camera on its own
+            crossed.append(
+                ((a, b), np.c_[balls[a][rows, 0], point[good, :2], balls[a][rows, 3] + found["conf"][good], height])
+            )
+            left[a][rows] = False  # not counted a second time, each camera on its own
             for used in (found["before"][good], found["after"][good]):
                 left[b][used[used >= 0]] = False
     return {c: rows[left[c]] for c, rows in balls.items()}, crossed
 
 
-def ball_track(balls: dict[str, np.ndarray], positions_of: dict[str, np.ndarray], times: np.ndarray,
-               crossed: list | None = None):
+def ball_track(
+    balls: dict[str, np.ndarray], positions_of: dict[str, np.ndarray], times: np.ndarray, crossed: list | None = None
+):
     """The ball at each time (T, 2), NaN when unknown, the cameras that saw it, and its height (T,). balls =
     camera -> rows of load_balls (time, x, y, conf and, when known, height); positions_of = camera -> where the
     camera stands; crossed = the ball placed by two cameras together (`cross`), which counts as a camera standing
@@ -968,18 +1067,28 @@ def ball_track(balls: dict[str, np.ndarray], positions_of: dict[str, np.ndarray]
     neighbouring pitches and false detections; a sighting alone in time and far from the others is left out
     (`lone`); holes shorter than BALL_FILL_S are filled in a straight line; in the air its place is averaged
     (`calm`), except where two cameras placed it together."""
-    candidates = defaultdict(list)   # instant index -> [(x, y, conf, cameras, distance to the camera, height)]
+    candidates = defaultdict(list)  # instant index -> [(x, y, conf, cameras, distance to the camera, height)]
 
     def add(row, cameras, far):
         t, x, y, conf = row[:4]
         k = int(round((t - times[0]) * RATE)) if len(times) else 0
         if 0 <= k < len(times) and abs(times[k] - t) <= 0.5 / RATE + 1e-6:
-            candidates[k].append((x, y, conf, cameras, far if far is not None else float(
-                np.hypot(x - positions_of[cameras[0]][0], y - positions_of[cameras[0]][1])),
-                float(row[4]) if len(row) > 4 else 0.0))
+            candidates[k].append(
+                (
+                    x,
+                    y,
+                    conf,
+                    cameras,
+                    far
+                    if far is not None
+                    else float(np.hypot(x - positions_of[cameras[0]][0], y - positions_of[cameras[0]][1])),
+                    float(row[4]) if len(row) > 4 else 0.0,
+                )
+            )
+
     for camera, rows in balls.items():
         for row in rows:
-            if len(row) < 9 or row[8] > 0:   # a sighting the camera places on the pitch by itself
+            if len(row) < 9 or row[8] > 0:  # a sighting the camera places on the pitch by itself
                 add(row, (camera,), None)
     for cameras, rows in crossed or []:
         for row in rows:
@@ -988,12 +1097,12 @@ def ball_track(balls: dict[str, np.ndarray], positions_of: dict[str, np.ndarray]
     height = np.full(len(times), np.nan)
     seen_by = [""] * len(times)
     exact = np.zeros(len(times), bool)
-    last, last_k = None, -10 ** 9
+    last, last_k = None, -(10**9)
     for k in range(len(times)):
         here = candidates.get(k, [])
         if not here:
             continue
-        clusters = []   # sightings within 2 m: one ball, nearer cameras weighing more
+        clusters = []  # sightings within 2 m: one ball, nearer cameras weighing more
         for x, y, conf, camera, d, h in sorted(here, key=lambda c: -c[2]):
             for c in clusters:
                 if np.hypot(c["x"] - x, c["y"] - y) < 2.0:
@@ -1028,7 +1137,7 @@ def ball_track(balls: dict[str, np.ndarray], positions_of: dict[str, np.ndarray]
         out[k], height[k], seen_by[k] = np.nan, np.nan, ""
     out = np.where(exact[:, None], out, calm(out, height))
     known = np.flatnonzero(~np.isnan(out[:, 0]))
-    for a, b in zip(known, known[1:]):   # short holes: straight line
+    for a, b in zip(known, known[1:]):  # short holes: straight line
         if 1 < b - a <= BALL_FILL_S * RATE:
             for k in range(a + 1, b):
                 out[k] = out[a] + (out[b] - out[a]) * (k - a) / (b - a)
@@ -1054,7 +1163,7 @@ def lone(ball: np.ndarray) -> np.ndarray:
         if first - before > BALL_LOST_S * RATE or after - last > BALL_LOST_S * RATE:
             continue
         if np.linalg.norm(ball[first] - ball[before]) >= LONE_M and np.linalg.norm(ball[after] - ball[last]) >= LONE_M:
-            out[first:last + 1] = True
+            out[first : last + 1] = True
     return out
 
 
@@ -1064,6 +1173,7 @@ def calm(ball: np.ndarray, height: np.ndarray) -> np.ndarray:
     instants in the air in a row, holes of 0.3 s allowed), with where it left the ground and where it came down
     when they are seen just before and after."""
     from .ball import AIR_M
+
     out = ball.copy()
     with np.errstate(invalid="ignore"):
         air = np.flatnonzero(~np.isnan(ball[:, 0]) & (height >= AIR_M))
@@ -1091,11 +1201,11 @@ def coast(ball: np.ndarray, where: dict[str, np.ndarray], length_m: float, width
     if len(known) < 2:
         return out
     paths = np.stack([where[pid] for pid in sorted(where)]) if where else np.zeros((0, len(ball), 2))
-    ends = known[np.r_[np.diff(known) > 1, True]]   # the last instant before each hole
+    ends = known[np.r_[np.diff(known) > 1, True]]  # the last instant before each hole
     for a in ends:
         if a + 1 >= len(ball):
             continue
-        hole = int(np.argmax(~np.isnan(ball[a + 1:, 0]))) if (~np.isnan(ball[a + 1:, 0])).any() else len(ball) - a - 1
+        hole = int(np.argmax(~np.isnan(ball[a + 1 :, 0]))) if (~np.isnan(ball[a + 1 :, 0])).any() else len(ball) - a - 1
         recent = known[(known >= a - 3) & (known <= a)]
         speed = (ball[a] - ball[recent[0]]) / ((a - recent[0]) / RATE) if len(recent) > 1 else np.zeros(2)
         holder = None
@@ -1105,33 +1215,43 @@ def coast(ball: np.ndarray, where: dict[str, np.ndarray], length_m: float, width
             gap = np.where(np.isnan(gap), np.inf, gap)
             if gap.min() <= CARRY_M:
                 p = int(np.argmin(gap))
-                his = (paths[p, a] - paths[p, max(a - 3, 0)]) * RATE / 3 if not np.isnan(paths[p, max(a - 3, 0), 0]) \
+                his = (
+                    (paths[p, a] - paths[p, max(a - 3, 0)]) * RATE / 3
+                    if not np.isnan(paths[p, max(a - 3, 0), 0])
                     else np.zeros(2)
+                )
                 if np.linalg.norm(speed - his) <= 3.0:
                     holder = p
         if holder is not None:
             n = min(hole, int(HOLD_S * RATE))
-            his = paths[holder, a + 1:a + 1 + n]
+            his = paths[holder, a + 1 : a + 1 + n]
             ahead = np.isnan(his[:, 0])
-            n = int(np.argmax(ahead)) if ahead.any() else n   # as long as he is seen
-            out[a + 1:a + 1 + n] = his[:n] + (ball[a] - paths[holder, a])
+            n = int(np.argmax(ahead)) if ahead.any() else n  # as long as he is seen
+            out[a + 1 : a + 1 + n] = his[:n] + (ball[a] - paths[holder, a])
             continue
         n = min(hole, int(COAST_S * RATE))
         if np.linalg.norm(speed) < COAST_MIN:
-            out[a + 1:a + 1 + n] = ball[a]
+            out[a + 1 : a + 1 + n] = ball[a]
             continue
         t = np.arange(1, n + 1) / RATE
         gone = (1 - np.exp(-COAST_SLOW * t)) / COAST_SLOW
         ahead = ball[a] + speed * gone[:, None]
         ahead[:, 0] = np.clip(ahead[:, 0], -GOAL_DEPTH_M, length_m + GOAL_DEPTH_M)
         ahead[:, 1] = np.clip(ahead[:, 1], 0.0, width_m)
-        out[a + 1:a + 1 + n] = ahead
+        out[a + 1 : a + 1 + n] = ahead
     return out
 
 
-def write_positions(path: Path, times: np.ndarray, fused: list[Fused], where: dict, cams: dict,
-                    ball: np.ndarray | None = None, ball_cams: list | None = None,
-                    ball_height: np.ndarray | None = None) -> Path:
+def write_positions(
+    path: Path,
+    times: np.ndarray,
+    fused: list[Fused],
+    where: dict,
+    cams: dict,
+    ball: np.ndarray | None = None,
+    ball_cams: list | None = None,
+    ball_height: np.ndarray | None = None,
+) -> Path:
     with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(FIELDS)
@@ -1139,12 +1259,32 @@ def write_positions(path: Path, times: np.ndarray, fused: list[Fused], where: di
             for p in fused:
                 xy = where[p.id][k]
                 if not np.isnan(xy[0]):
-                    writer.writerow([t, p.id, p.name or "", p.team or "", round(float(xy[0]), 2),
-                                     round(float(xy[1]), 2), cams[p.id][k], ""])
+                    writer.writerow(
+                        [
+                            t,
+                            p.id,
+                            p.name or "",
+                            p.team or "",
+                            round(float(xy[0]), 2),
+                            round(float(xy[1]), 2),
+                            cams[p.id][k],
+                            "",
+                        ]
+                    )
             if ball is not None and not np.isnan(ball[k, 0]):
                 high = None if ball_height is None or np.isnan(ball_height[k]) else round(float(ball_height[k]), 1)
-                writer.writerow([t, BALL, "", "", round(float(ball[k, 0]), 2), round(float(ball[k, 1]), 2),
-                                 (ball_cams or [""] * len(times))[k], "" if high is None else high])
+                writer.writerow(
+                    [
+                        t,
+                        BALL,
+                        "",
+                        "",
+                        round(float(ball[k, 0]), 2),
+                        round(float(ball[k, 1]), 2),
+                        (ball_cams or [""] * len(times))[k],
+                        "" if high is None else high,
+                    ]
+                )
     return path
 
 
@@ -1157,8 +1297,10 @@ def read_positions(path: Path, ball: bool = False) -> dict[str, dict]:
         for r in csv.DictReader(f):
             if r["player"] == BALL and not ball:
                 continue
-            p = out.setdefault(r["player"], {"name": r["name"] or None, "team": r["team"] or None, "rows": [],
-                                             "seen": [], "several": [], "z": []})
+            p = out.setdefault(
+                r["player"],
+                {"name": r["name"] or None, "team": r["team"] or None, "rows": [], "seen": [], "several": [], "z": []},
+            )
             p["rows"].append((float(r["time"]), float(r["x_m"]), float(r["y_m"])))
             p["seen"].append(bool(r.get("cameras")))
             p["several"].append("+" in (r.get("cameras") or ""))
@@ -1171,12 +1313,21 @@ def read_positions(path: Path, ball: bool = False) -> dict[str, dict]:
     return out
 
 
-def mark_goalkeepers(fused: list[Fused], where: dict, times: np.ndarray, config, length_m: float, width_m: float,
-                     share: float = 0.5, game=None):
+def mark_goalkeepers(
+    fused: list[Fused],
+    where: dict,
+    times: np.ndarray,
+    config,
+    length_m: float,
+    width_m: float,
+    share: float = 0.5,
+    game=None,
+):
     """A team with a fixed goalkeeper in its own shirt colour: its goalkeeper is the player who spends most of the
     time in a goal zone (more than `share` of the time seen). `game`: the game played (formats.Format: its goal
     zone; None: five-a-side)."""
     from .stats import DEFINITIONS, in_goal
+
     definitions = game.keeper_definitions(DEFINITIONS) if game else DEFINITIONS
     for team in config.teams:
         mine = [f for f in fused if f.team == team.id]
@@ -1196,8 +1347,11 @@ def mark_goalkeepers(fused: list[Fused], where: dict, times: np.ndarray, config,
 
 def seen_per_instant(views: list[View], fused: list[Fused], times: np.ndarray, where: dict) -> dict:
     """Players seen at each instant, on average: by each camera alone (its own players), and fused."""
-    out = {v.camera: sum(int((~np.isnan(sample(v.path(p["pieces"]), times)[:, 0])).sum())
-                         for p in v.players.values()) / len(times) for v in views}
+    out = {
+        v.camera: sum(int((~np.isnan(sample(v.path(p["pieces"]), times)[:, 0])).sum()) for p in v.players.values())
+        / len(times)
+        for v in views
+    }
     out["fused"] = sum(int((~np.isnan(where[f.id][:, 0])).sum()) for f in fused) / len(times)
     return out
 
@@ -1206,6 +1360,7 @@ def run(run_dir: Path, config) -> dict:
     """The whole step: every camera of the match file, with its folder run_dir/<camera> (tracks.csv,
     players.json), its calibration and its time offset."""
     from .pitch import Calibration
+
     views, balls, calibs, origins = [], {}, {}, {}
     for camera in config.cameras:
         if camera.offset_s is None:
@@ -1213,7 +1368,7 @@ def run(run_dir: Path, config) -> dict:
         calib = Calibration.load(camera.calibration or Path(config.path).parent / "calib" / f"{camera.id}.json")
         calibs[camera.id] = calib
         balls[camera.id] = load_balls(run_dir / camera.id, calib, camera.offset_s)
-        origins[camera.id] = np.r_[calib.model.position()[:2], abs(calib.model.position()[2])]   # heights upwards
+        origins[camera.id] = np.r_[calib.model.position()[:2], abs(calib.model.position()[2])]  # heights upwards
     # the clocks, lined up with the ball: what each camera's times get on top of the match file's offset
     first = config.cameras[0].id
     sync = {c.id: ball_offset(balls[first], balls[c.id], origins[first], origins[c.id]) for c in config.cameras[1:]}
@@ -1221,11 +1376,11 @@ def run(run_dir: Path, config) -> dict:
         late = sync.get(camera.id, 0.0)
         balls[camera.id][:, 0] += late
         views.append(load_view(camera.id, run_dir / camera.id, calibs[camera.id], camera.offset_s + late))
-    views.sort(key=lambda v: -sum(len(r) for r in v.tracks.values()))   # the camera that sees most gives the players
+    views.sort(key=lambda v: -sum(len(r) for r in v.tracks.values()))  # the camera that sees most gives the players
     times = grid(views, (config.known.start, config.known.end))
     if not len(times):
         raise ValueError("nothing seen between the start and the end of play (match file, known.start / known.end)")
-    bias = depth_bias(views, times)   # the cameras measure each other, then each one is put right
+    bias = depth_bias(views, times)  # the cameras measure each other, then each one is put right
     for view in views:
         if view.camera in bias:
             for rows in view.tracks.values():
@@ -1245,8 +1400,11 @@ def run(run_dir: Path, config) -> dict:
         freed += loose
         taken += len(loose)
         moved += repair(views, fused, times, [], log=moves, loose=freed)
-        freed = [(camera, piece, team) for camera, piece, team in freed
-                 if not any(piece in f.pieces.get(camera, []) for f in fused)]
+        freed = [
+            (camera, piece, team)
+            for camera, piece, team in freed
+            if not any(piece in f.pieces.get(camera, []) for f in fused)
+        ]
     where, cams, counts = positions(views, fused, times)
     counts["depth"] = {camera: [round(a, 3), round(b, 6)] for camera, (a, b) in bias.items()}
     counts["tracks cut"] = cuts
@@ -1261,35 +1419,59 @@ def run(run_dir: Path, config) -> dict:
     counts["ball seen"] = int((~np.isnan(ball[:, 0])).sum())
     with np.errstate(invalid="ignore"):
         counts["ball in the air"] = int((ball_height >= 0.4).sum())
-    ball = carry(ball, where)   # the instants filled name no camera
+    ball = carry(ball, where)  # the instants filled name no camera
     ball = coast(ball, where, calib.length_m, calib.width_m)
     from .formats import of as game_of
+
     game = game_of(config, calib.goal_width_m)
     mark_goalkeepers(fused, where, times, config, calib.length_m, calib.width_m, game=game)
     keepers = goalkeepers_by_goal(fused, where, ball, calib.length_m, calib.width_m, config.team_of, game)
     counts["ball"] = int((~np.isnan(ball[:, 0])).sum())
-    counts["ball by camera"] = {c: len({int(round(t * RATE)) for t in rows[(rows[:, 8] > 0) if rows.shape[1] > 8
-                                                                         else slice(None), 0]})
-                                for c, rows in balls.items()}
+    counts["ball by camera"] = {
+        c: len({int(round(t * RATE)) for t in rows[(rows[:, 8] > 0) if rows.shape[1] > 8 else slice(None), 0]})
+        for c, rows in balls.items()
+    }
     write_positions(run_dir / "positions.csv", times, fused, where, cams, ball, ball_cams, ball_height)
     offsets = {c.id: round(c.offset_s + sync.get(c.id, 0.0), 3) for c in config.cameras}
-    document = {"format": "nitofoot.players", "version": 1, "cameras": [v.camera for v in views],
-                "offsets_s": {v.camera: offsets[v.camera] for v in views},
-                "players": [{"id": f.id, "name": f.name, "number": f.number, "team": f.team, "role": f.role,
-                             "paired": f.views,
-                             "pieces": {c: [list(p) for p in sorted(ps, key=lambda p: p[1])]
-                                        for c, ps in f.pieces.items()}} for f in fused],
-                "left_alone": [list(a) for a in alone], "moved_pieces": moved,
-                "moved": [[c, *map(int, p), a, b] for c, p, a, b in moves], "counts": counts,
-                "goalkeepers_moved": [list(k) for k in keepers]}
-    (run_dir / "players.json").write_text(json.dumps(document, ensure_ascii=False, indent=1) + "\n",
-                                          encoding="utf-8")
+    document = {
+        "format": "nitofoot.players",
+        "version": 1,
+        "cameras": [v.camera for v in views],
+        "offsets_s": {v.camera: offsets[v.camera] for v in views},
+        "players": [
+            {
+                "id": f.id,
+                "name": f.name,
+                "number": f.number,
+                "team": f.team,
+                "role": f.role,
+                "paired": f.views,
+                "pieces": {c: [list(p) for p in sorted(ps, key=lambda p: p[1])] for c, ps in f.pieces.items()},
+            }
+            for f in fused
+        ],
+        "left_alone": [list(a) for a in alone],
+        "moved_pieces": moved,
+        "moved": [[c, *map(int, p), a, b] for c, p, a, b in moves],
+        "counts": counts,
+        "goalkeepers_moved": [list(k) for k in keepers],
+    }
+    (run_dir / "players.json").write_text(json.dumps(document, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     names = defaultdict(set)
     for f in fused:
         names[f.id].update(n for n in f.names.values() if n)
-    return {"fused": fused, "alone": alone, "moved": moved, "counts": counts, "times": times, "where": where,
-            "seen": seen_per_instant(views, fused, times, where), "views": views, "keepers": keepers,
-            "name_conflicts": {k: v for k, v in names.items() if len(v) > 1}}
+    return {
+        "fused": fused,
+        "alone": alone,
+        "moved": moved,
+        "counts": counts,
+        "times": times,
+        "where": where,
+        "seen": seen_per_instant(views, fused, times, where),
+        "views": views,
+        "keepers": keepers,
+        "name_conflicts": {k: v for k, v in names.items() if len(v) > 1},
+    }
 
 
 def _fast_steps(where: dict) -> float:

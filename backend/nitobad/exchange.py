@@ -9,6 +9,7 @@ The match video is not in it. On the other computer it is dropped in NitoMatch a
 imported into the analysis it opened: the settings fill the set-up pages, or the results show at once. The
 bundle says which video it was made from (picture size and length): another video is refused.
 """
+
 from __future__ import annotations
 
 import json
@@ -25,7 +26,7 @@ SPORT = "badminton"
 SETTINGS = "job/settings.json"
 RESULTS = ("stats.json", "tracks.npz", "scene.npz", "output.mp4")
 CACHES = ("cache_key.json", "detections.pkl", "detections_zoom.pkl", "shuttle.npy", "background.jpg", "takes.npz")
-HUD_VIDEO = "run/output.mp4"   # the one video a bundle may hold: a result of the analysis, not the match video
+HUD_VIDEO = "run/output.mp4"  # the one video a bundle may hold: a result of the analysis, not the match video
 
 
 def export_job(store, job_id: str, kind: str, version: str = "dev", target: Path | None = None) -> Path:
@@ -35,16 +36,26 @@ def export_job(store, job_id: str, kind: str, version: str = "dev", target: Path
     job = store.get(job_id)
     folder = store.dir(job_id)
     # the settings of the result shown; before any result, those typed last
-    settings = job.get("settings") if job.get("status") == "done" else job.get("cancelled_settings") or job.get("settings")
+    settings = (
+        job.get("settings") if job.get("status") == "done" else job.get("cancelled_settings") or job.get("settings")
+    )
     if not settings:
         raise ValueError("nothing is set for this video yet: go through the set-up pages first")
     if kind != "setup" and (job.get("status") != "done" or not (folder / "stats.json").exists()):
         raise ValueError("this video has no results yet: export its preparation, or run the analysis first")
     meta = job.get("meta") or {}
-    video = {"name": job.get("filename"), "width": meta.get("width"), "height": meta.get("height"),
-             "duration_s": meta.get("duration_s"), "fps": meta.get("fps")}
+    video = {
+        "name": job.get("filename"),
+        "width": meta.get("width"),
+        "height": meta.get("height"),
+        "duration_s": meta.get("duration_s"),
+        "fps": meta.get("fps"),
+    }
     info = exchange.manifest(SPORT, kind, job_id, job.get("filename") or job_id, version, video=video)
-    target = target or store.root.parent / "exports" / f"nitomatch-badminton-{job_id}-{kind}-{time.strftime('%Y%m%d-%H%M%S')}.zip"
+    target = (
+        target
+        or store.root.parent / "exports" / f"nitomatch-badminton-{job_id}-{kind}-{time.strftime('%Y%m%d-%H%M%S')}.zip"
+    )
     target.parent.mkdir(parents=True, exist_ok=True)
     made = [target.with_name(target.name + ".settings.json")]
     try:
@@ -54,8 +65,14 @@ def export_job(store, job_id: str, kind: str, version: str = "dev", target: Path
             # the public file too: whoever opens the bundle finds the data without NitoMatch
             made.append(target.with_name(target.name + ".match.json"))
             stats = json.loads((folder / "stats.json").read_text(encoding="utf-8"))
-            made[1].write_text(json.dumps(match_document(stats, job.get("filename"), job.get("created_at"), version),
-                                          ensure_ascii=False, indent=1), encoding="utf-8")
+            made[1].write_text(
+                json.dumps(
+                    match_document(stats, job.get("filename"), job.get("created_at"), version),
+                    ensure_ascii=False,
+                    indent=1,
+                ),
+                encoding="utf-8",
+            )
             files.append(("match.json", made[1]))
             names = RESULTS + (CACHES if kind == "analysis" else ())
             files += [(f"run/{name}", folder / name) for name in names if (folder / name).exists()]
@@ -69,9 +86,10 @@ def _same_video(info: dict, job: dict) -> bool:
     """Was the bundle made from the video of this job? The same picture size, the same length to the second."""
     theirs, ours = info.get("video") or {}, job.get("meta") or {}
     if not theirs.get("width") or not ours.get("width"):
-        return True   # an old bundle that does not say: trusted
-    return (theirs.get("width"), theirs.get("height")) == (ours.get("width"), ours.get("height")) \
-        and abs(float(theirs.get("duration_s") or 0) - float(ours.get("duration_s") or 0)) <= 1.0
+        return True  # an old bundle that does not say: trusted
+    return (theirs.get("width"), theirs.get("height")) == (ours.get("width"), ours.get("height")) and abs(
+        float(theirs.get("duration_s") or 0) - float(ours.get("duration_s") or 0)
+    ) <= 1.0
 
 
 def import_into(store, job_id: str, bundle: Path) -> dict:
@@ -87,8 +105,10 @@ def import_into(store, job_id: str, bundle: Path) -> dict:
         raise BundleError(
             f"this file was made from another video ({theirs.get('name')}: {theirs.get('width')}×{theirs.get('height')}, "
             f"{float(theirs.get('duration_s') or 0):.0f} s), not this one ({ours.get('width')}×{ours.get('height')}, "
-            f"{float(ours.get('duration_s') or 0):.0f} s)")
+            f"{float(ours.get('duration_s') or 0):.0f} s)"
+        )
     import zipfile
+
     try:
         with zipfile.ZipFile(bundle) as archive:
             settings = json.loads(archive.read(SETTINGS).decode("utf-8"))
@@ -110,15 +130,29 @@ def import_into(store, job_id: str, bundle: Path) -> dict:
         exchange.extract(bundle, "run", staging, videos=(HUD_VIDEO,))
         if not (staging / "stats.json").exists():
             raise BundleError("this file holds no results")
-        for name in RESULTS + CACHES:   # what the bundle does not have would not match what it brings
+        for name in RESULTS + CACHES:  # what the bundle does not have would not match what it brings
             (folder / name).unlink(missing_ok=True)
         for path in staging.iterdir():
             if path.is_file() and path.name in RESULTS + CACHES:
                 path.replace(folder / path.name)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
-    return store.update(job_id, settings=settings, status="done", stage="done", progress=1.0, error=None,
-                        error_memory=None, has_output=(folder / "output.mp4").exists(), finished_at=time.time(),
-                        result_settings=None, cancelling=False, cancelled_at=None, cancelled_settings=None,
-                        # the video that came with the results is taken as theirs
-                        video_settings=None, video_stale=False, video_at=None)
+    return store.update(
+        job_id,
+        settings=settings,
+        status="done",
+        stage="done",
+        progress=1.0,
+        error=None,
+        error_memory=None,
+        has_output=(folder / "output.mp4").exists(),
+        finished_at=time.time(),
+        result_settings=None,
+        cancelling=False,
+        cancelled_at=None,
+        cancelled_settings=None,
+        # the video that came with the results is taken as theirs
+        video_settings=None,
+        video_stale=False,
+        video_at=None,
+    )

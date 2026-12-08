@@ -66,7 +66,11 @@ export function progress(m: MatchInfo): Progress {
     running,
     share: running ? jobShare(m.job) : null,
     // a running analysis first, then the first step not done, else the results
-    action: running ? { what: 'follow', tab: 'analysis' } : next ? { what: next.id, tab: next.tab } : { what: 'results', tab: 'results' },
+    action: running
+      ? { what: 'follow', tab: 'analysis' }
+      : next
+        ? { what: next.id, tab: next.tab }
+        : { what: 'results', tab: 'results' },
     count: steps.filter((s) => s.done).length,
   }
 }

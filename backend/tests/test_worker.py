@@ -1,5 +1,6 @@
 """The worker (nitobad/worker.py) against a small server that speaks its protocol. The
 pipeline is replaced by a function that writes result files: no model, no graphics card."""
+
 import json
 import threading
 import time
@@ -18,10 +19,10 @@ class Fake:
     """What the server was told, and how it answers."""
 
     def __init__(self):
-        self.calls: list[tuple[str, dict]] = []   # every POST under api/worker/, in order
+        self.calls: list[tuple[str, dict]] = []  # every POST under api/worker/, in order
         self.files: dict[str, tuple[str, bytes]] = {}  # what was sent to the links it gave
-        self.job: dict | None = None              # handed out at the next claim
-        self.gone = False                         # the job is not the worker's any more
+        self.job: dict | None = None  # handed out at the next claim
+        self.gone = False  # the job is not the worker's any more
         self.url = ""
 
     def named(self, end: str) -> list[dict]:
@@ -64,8 +65,14 @@ class Fake:
                     self.answer(409, {"code": "job_gone"})
                 elif path.endswith("/outputs/"):
                     # a link relative to the server, as its own storage gives them
-                    self.answer(200, {"url": f"/storage/{body['name']}", "method": "PUT",
-                                      "headers": {"Content-Type": body["content_type"]}})
+                    self.answer(
+                        200,
+                        {
+                            "url": f"/storage/{body['name']}",
+                            "method": "PUT",
+                            "headers": {"Content-Type": body["content_type"]},
+                        },
+                    )
                 else:
                     self.answer(200, {"ok": True})
 
@@ -87,19 +94,25 @@ def fake(monkeypatch):
 
 
 def job(**video):
-    return {"id": "0a1b2c3d-job", "sport": "badminton", "attempt": 1, "silence_seconds": 0.2,
-            "settings": {"corners": [[0, 0], [1, 0], [1, 1], [0, 1]], "mode": "singles"},
-            "video": {"url": "/storage/source.mp4", "name": "source.mp4", "size": len(VIDEO), "duration_s": 12,
-                      **video}}
+    return {
+        "id": "0a1b2c3d-job",
+        "sport": "badminton",
+        "attempt": 1,
+        "silence_seconds": 0.2,
+        "settings": {"corners": [[0, 0], [1, 0], [1, 1], [0, 1]], "mode": "singles"},
+        "video": {"url": "/storage/source.mp4", "name": "source.mp4", "size": len(VIDEO), "duration_s": 12, **video},
+    }
 
 
-STATS = {"players": [{"name": "Ana", "distance_m": 412.345, "max_speed_kmh": 21.26, "heatmap": [[0] * 50] * 50}],
-         "events": {"rally_count": 7, "shots_total": 61, "score_start": [0, 0], "score_end": [4, 3],
-                    "rallies": [{}] * 7}}
+STATS = {
+    "players": [{"name": "Ana", "distance_m": 412.345, "max_speed_kmh": 21.26, "heatmap": [[0] * 50] * 50}],
+    "events": {"rally_count": 7, "shots_total": 61, "score_start": [0, 0], "score_end": [4, 3], "rallies": [{}] * 7},
+}
 
 
 def analysis(seen: dict):
     """Stands for the pipeline: notes what it was given, reports, leaves two of the files."""
+
     def run(video, out, settings, progress):
         seen.update(video=video.read_bytes(), name=video.name, settings=settings)
         out.mkdir()
@@ -107,6 +120,7 @@ def analysis(seen: dict):
         (out / "stats.json").write_text(json.dumps(STATS))
         progress("detect", 0.5)
         return STATS
+
     return run
 
 
@@ -130,14 +144,18 @@ def test_a_job_goes_from_its_video_to_its_results(fake, tmp_path):
     assert worker.work(server(fake), job(), tmp_path, "Test GPU", analysis(seen)) == "done"
     assert seen == {"video": VIDEO, "name": "source.mp4", "settings": job()["settings"]}
     # only what the run left is sent, each file with its type
-    assert fake.files == {"output.mp4": ("video/mp4", b"the video with its display"),
-                          "stats.json": ("application/json", json.dumps(STATS).encode())}
+    assert fake.files == {
+        "output.mp4": ("video/mp4", b"the video with its display"),
+        "stats.json": ("application/json", json.dumps(STATS).encode()),
+    }
     # the server heard from the worker before the video was even downloaded
     assert fake.calls[0] == ("jobs/0a1b2c3d-job/progress/", {"stage": "", "progress": 0.0})
     done = fake.calls[-1]
     assert done[0] == "jobs/0a1b2c3d-job/done/"
-    assert done[1]["outputs"] == [{"name": "output.mp4", "content_type": "video/mp4"},
-                                  {"name": "stats.json", "content_type": "application/json"}]
+    assert done[1]["outputs"] == [
+        {"name": "output.mp4", "content_type": "video/mp4"},
+        {"name": "stats.json", "content_type": "application/json"},
+    ]
     summary = done[1]["summary"]
     assert summary["players"] == [{"name": "Ana", "distance_m": 412.3, "max_speed_kmh": 21.3}]
     assert (summary["rally_count"], summary["shots_total"], summary["score_end"]) == (7, 61, [4, 3])
@@ -173,12 +191,15 @@ def test_a_job_the_server_took_back_is_dropped_without_a_word(fake, tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize("error, retry", [
-    (ValueError("corners do not make a court"), False),   # the same video would fail again
-    (RuntimeError("CUDA out of memory"), True),            # this machine was the problem
-    (MemoryError(), True),
-    (OSError("No space left on device"), True),
-])
+@pytest.mark.parametrize(
+    "error, retry",
+    [
+        (ValueError("corners do not make a court"), False),  # the same video would fail again
+        (RuntimeError("CUDA out of memory"), True),  # this machine was the problem
+        (MemoryError(), True),
+        (OSError("No space left on device"), True),
+    ],
+)
 def test_a_failure_says_whether_another_attempt_is_worth_it(fake, tmp_path, error, retry):
     def run(video, out, settings, progress):
         raise error
@@ -219,21 +240,39 @@ def test_the_name_of_the_video_cannot_lead_out_of_its_folder(fake, tmp_path):
 
 def test_summary_of_a_run_without_events():
     summary = worker.summary({"players": [], "events": None}, 12.34, "CPU")
-    assert summary == {"players": [], "rally_count": None, "shots_total": None, "score_start": None,
-                       "score_end": None, "processing_s": 12.3, "device": "CPU"}
+    assert summary == {
+        "players": [],
+        "rally_count": None,
+        "shots_total": None,
+        "score_start": None,
+        "score_end": None,
+        "processing_s": 12.3,
+        "device": "CPU",
+    }
 
 
 def football_job():
-    return {**job(), "sport": "football", "settings": {"lang": "fr"},
-            "videos": [{"camera": "cam1", "url": "/storage/source.mp4", "name": "source.mp4", "size": len(VIDEO)},
-                       {"camera": "cam2", "url": "/storage/cam2.mp4", "name": "cam2.mp4", "size": len(VIDEO)}],
-            "setup": {"url": "/storage/setup.zip", "size": len(VIDEO)}}
+    return {
+        **job(),
+        "sport": "football",
+        "settings": {"lang": "fr"},
+        "videos": [
+            {"camera": "cam1", "url": "/storage/source.mp4", "name": "source.mp4", "size": len(VIDEO)},
+            {"camera": "cam2", "url": "/storage/cam2.mp4", "name": "cam2.mp4", "size": len(VIDEO)},
+        ],
+        "setup": {"url": "/storage/setup.zip", "size": len(VIDEO)},
+    }
 
 
-MATCH = {"teams": [{"id": "A", "name": "Blancs", "goals": 2, "passes": 31, "shots": 6},
-                   {"id": "B", "name": "Autres", "goals": 1, "passes": 24, "shots": 4}],
-         "players": [{"id": "A1", "name": "Max", "team": "A", "number": 7,
-                      "stats": {"distance_m": 1234.56, "top_speed_kmh": 24.44}}]}
+MATCH = {
+    "teams": [
+        {"id": "A", "name": "Blancs", "goals": 2, "passes": 31, "shots": 6},
+        {"id": "B", "name": "Autres", "goals": 1, "passes": 24, "shots": 4},
+    ],
+    "players": [
+        {"id": "A1", "name": "Max", "team": "A", "number": 7, "stats": {"distance_m": 1234.56, "top_speed_kmh": 24.44}}
+    ],
+}
 
 
 def test_a_football_job_sends_back_what_the_football_engine_made(fake, tmp_path):
@@ -243,19 +282,26 @@ def test_a_football_job_sends_back_what_the_football_engine_made(fake, tmp_path)
         progress("detect", 0.5)
         (folder / "analysis.zip").write_bytes(b"the whole analysis")
         (folder / "match.json").write_text(json.dumps(MATCH))
-        return [("analysis.zip", folder / "analysis.zip", "application/zip"),
-                ("match.json", folder / "match.json", "application/json")], MATCH
+        return [
+            ("analysis.zip", folder / "analysis.zip", "application/zip"),
+            ("match.json", folder / "match.json", "application/json"),
+        ], MATCH
 
     assert worker.work(server(fake), football_job(), tmp_path, "Test GPU", run) == "done"
-    assert fake.files == {"analysis.zip": ("application/zip", b"the whole analysis"),
-                          "match.json": ("application/json", json.dumps(MATCH).encode())}
+    assert fake.files == {
+        "analysis.zip": ("application/zip", b"the whole analysis"),
+        "match.json": ("application/json", json.dumps(MATCH).encode()),
+    }
     (done,) = fake.named("/done/")
-    assert done["outputs"] == [{"name": "analysis.zip", "content_type": "application/zip"},
-                               {"name": "match.json", "content_type": "application/json"}]
+    assert done["outputs"] == [
+        {"name": "analysis.zip", "content_type": "application/zip"},
+        {"name": "match.json", "content_type": "application/json"},
+    ]
     summary = done["summary"]
     assert summary["score_end"] == [2, 1] and summary["shots_total"] == 10 and summary["device"] == "Test GPU"
-    assert summary["players"] == [{"name": "Max", "team": "A", "number": 7, "distance_m": 1234.6,
-                                   "max_speed_kmh": 24.4}]
+    assert summary["players"] == [
+        {"name": "Max", "team": "A", "number": 7, "distance_m": 1234.6, "max_speed_kmh": 24.4}
+    ]
     assert list(tmp_path.iterdir()) == []
 
 

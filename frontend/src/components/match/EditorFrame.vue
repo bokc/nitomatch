@@ -17,9 +17,13 @@ const { t } = useI18n()
     <slot />
     <div v-if="$slots.more" class="frame-more"><slot name="more" /></div>
     <div class="frame-foot">
-      <button type="submit" class="btn primary sm" :disabled="saving || canSave === false">{{ t('review.save') }}</button>
+      <button type="submit" class="btn primary sm" :disabled="saving || canSave === false">
+        {{ t('review.save') }}
+      </button>
       <button type="button" class="btn ghost sm" @click="$emit('cancel')">{{ t('review.cancel') }}</button>
-      <button v-if="undo" type="button" class="btn ghost sm frame-undo" :disabled="saving" @click="$emit('undo')">↺ {{ t('review.undo') }}</button>
+      <button v-if="undo" type="button" class="btn ghost sm frame-undo" :disabled="saving" @click="$emit('undo')">
+        ↺ {{ t('review.undo') }}
+      </button>
     </div>
   </form>
 </template>

@@ -109,7 +109,9 @@ const show = (e: MouseEvent, r: ZoneRow, p: Part) => {
         />
       </g>
     </svg>
-    <div v-if="tip" class="tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px', whiteSpace: 'pre-line' }">{{ tip.text }}</div>
+    <div v-if="tip" class="tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px', whiteSpace: 'pre-line' }">
+      {{ tip.text }}
+    </div>
   </div>
 </template>
 

@@ -1,4 +1,5 @@
 """Ball tracker options: checkpoints and heatmap threshold (needs PyTorch, skipped without it)."""
+
 import numpy as np
 import pytest
 
@@ -12,7 +13,7 @@ def _heatmap(blobs):
     """Empty 512x288 heatmap with square blobs: (x, y, half size in pixels, value)."""
     hm = np.zeros((NET_H, NET_W), np.float32)
     for x, y, r, v in blobs:
-        hm[y - r:y + r + 1, x - r:x + r + 1] = v
+        hm[y - r : y + r + 1, x - r : x + r + 1] = v
     return hm
 
 

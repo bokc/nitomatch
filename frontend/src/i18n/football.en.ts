@@ -48,7 +48,14 @@ export default {
     results: 'See the results',
     follow: 'Follow the analysis',
   },
-  tabs: { analysis: 'Analysis', players: 'Players', questions: 'Questions', results: 'Results', export: 'Export', video: 'Video' },
+  tabs: {
+    analysis: 'Analysis',
+    players: 'Players',
+    questions: 'Questions',
+    results: 'Results',
+    export: 'Export',
+    video: 'Video',
+  },
   header: {
     steps: 'Steps of the match',
     tabs: 'Screens of the match',
@@ -82,12 +89,30 @@ export default {
     minimap: 'Top view video',
     cut: 'Cutting a video',
   },
-  state: { waiting: 'to do', running: 'in progress', done: 'done', failed: 'failed', cancelled: 'stopped', notDone: 'not done' },
+  state: {
+    waiting: 'to do',
+    running: 'in progress',
+    done: 'done',
+    failed: 'failed',
+    cancelled: 'stopped',
+    notDone: 'not done',
+  },
   stage: { done: 'done', todo: 'to do', stale: 'to redo (a step before it changes)', redo: 'to redo (asked)' },
   goalkeeper: { rotating: 'Rotating', fixed: 'Always the same', none: 'No goalkeeper' },
   colour: {
-    white: 'White', black: 'Black', grey: 'Grey', red: 'Red', blue: 'Blue', sky_blue: 'Sky blue', navy: 'Navy',
-    yellow: 'Yellow', fluo_yellow: 'Fluo yellow', green: 'Green', orange: 'Orange', purple: 'Purple', pink: 'Pink',
+    white: 'White',
+    black: 'Black',
+    grey: 'Grey',
+    red: 'Red',
+    blue: 'Blue',
+    sky_blue: 'Sky blue',
+    navy: 'Navy',
+    yellow: 'Yellow',
+    fluo_yellow: 'Fluo yellow',
+    green: 'Green',
+    orange: 'Orange',
+    purple: 'Purple',
+    pink: 'Pink',
   },
   metric: {
     distance_m: 'Distance',
@@ -150,7 +175,8 @@ export default {
     noGpu: 'No usable graphics card: slower, but it works',
     matches: 'Your matches',
     empty: 'No match yet. Start with a new match: you only need its videos.',
-    confirmDelete: 'Delete the match "{name}"? Its match file and everything the analysis wrote are removed; the videos stay where they are.',
+    confirmDelete:
+      'Delete the match "{name}"? Its match file and everything the analysis wrote are removed; the videos stay where they are.',
     how: 'How it goes',
     steps: {
       film: {
@@ -195,7 +221,8 @@ export default {
     cancel: 'Cancel',
     replaceHelp: 'Replacing puts the match that is here aside (data/football/replaced): nothing is deleted.',
     done: '"{name}" is imported.',
-    missing: 'Its videos are not in the file. Not found on this computer: {videos}. Put them in a folder NitoMatch sees, then point each camera at its video in the Analysis tab.',
+    missing:
+      'Its videos are not in the file. Not found on this computer: {videos}. Put them in a folder NitoMatch sees, then point each camera at its video in the Analysis tab.',
     open: 'Open the match',
   },
 
@@ -236,7 +263,8 @@ export default {
     match: {
       title: 'The match',
       date: 'Date',
-      scoreHelp: 'The final score comes before what the analysis guesses. The moments of the goals can be added in the Analysis tab.',
+      scoreHelp:
+        'The final score comes before what the analysis guesses. The moments of the goals can be added in the Analysis tab.',
       pitch: 'The pitch',
       pitchHelp: 'Without a measure, the size is estimated at calibration (± 5 %).',
       pitchSize: {
@@ -265,18 +293,23 @@ export default {
   tips: {
     title: 'Where to put the cameras',
     setup: 'Set-up',
-    one: { label: '1 camera', text: 'In the middle of a long side, as high as possible (2.5 m or more), seeing both goals.' },
+    one: {
+      label: '1 camera',
+      text: 'In the middle of a long side, as high as possible (2.5 m or more), seeing both goals.',
+    },
     two: {
       label: '2 cameras',
       text: 'At two opposite corners, diagonally, each turned towards the middle of the pitch: each touchline has a camera near it, and a player hidden from one camera is seen by the other. If only one side can be reached: one at each corner of that side.',
     },
-    venue: 'Your venue films already? Its videos work as they are: the clock and score burnt in are used to sync the cameras and count the goals.',
+    venue:
+      'Your venue films already? Its videos work as they are: the clock and score burnt in are used to sync the cameras and count the goals.',
     rules: {
       fixed: 'Fixed: on a tripod, a fence, a post. It does not move for the whole match.',
       high: 'High and clear: the higher it is, the less players hide each other.',
       whole: 'The whole pitch in the picture, both goals included, no zoom during the match.',
       light: 'Not facing the sun or the floodlights; the horizon level.',
-      definition: 'Recommended: 1080p or more, at 60 frames per second (4K helps to read shirt numbers on a full-size pitch). 720p and 25 frames per second can still be analysed.',
+      definition:
+        'Recommended: 1080p or more, at 60 frames per second (4K helps to read shirt numbers on a full-size pitch). 720p and 25 frames per second can still be analysed.',
       sound: 'Several cameras with sound: a clap at the start syncs them to the second.',
     },
   },
@@ -285,11 +318,13 @@ export default {
     add: 'Add a camera',
     locate: 'Find the video of {camera}',
     help: 'A video of the PC, or sent from here. Then cut it to keep only the moment to analyse.',
-    locateHelp: 'This match comes from another computer: choose where its video "{file}" is on this one. The results are kept.',
+    locateHelp:
+      'This match comes from another computer: choose where its video "{file}" is on this one. The results are kept.',
     fromPc: 'Video of the PC',
     send: 'Or send a video',
     sending: 'Sending {name}… {pct} %',
-    aside: 'The results already computed for {camera} will be put aside; the calibration is kept if the picture has the same size (camera at the same place).',
+    aside:
+      'The results already computed for {camera} will be put aside; the calibration is kept if the picture has the same size (camera at the same place).',
     use: 'Use this video',
   },
   cut: {
@@ -312,11 +347,13 @@ export default {
   game: {
     title: 'The game',
     players: 'Players on the pitch, per team',
-    playersHelp: 'From {min} to {max}, goalkeeper included: five-a-side, six-a-side indoors, 7, 8… up to 11. Substitutes are not counted here.',
+    playersHelp:
+      'From {min} to {max}, goalkeeper included: five-a-side, six-a-side indoors, 7, 8… up to 11. Substitutes are not counted here.',
     playersWrong: 'A whole number from {min} to {max}.',
     onPitch: {
       small: 'Played on a small pitch (walls or nets around, goals of about 3 m).',
-      reduced: 'Played on a reduced pitch (often half a full-size one, goals of about 6 m): calibration offers its 13 m areas and its centre circle.',
+      reduced:
+        'Played on a reduced pitch (often half a full-size one, goals of about 6 m): calibration offers its 13 m areas and its centre circle.',
       full: 'Played on a full-size pitch: calibration offers its areas, penalty spots and centre circle.',
     },
     aSide: '{n}-a-side',
@@ -339,10 +376,12 @@ export default {
     colour: 'Colour of the shirts or bibs',
     mixed: 'Mixed',
     mixedHelp: "No common colour: everyone who does not wear the other team's colour.",
-    colourHelp: 'The camera may see a colour differently (a fluo yellow almost grey): if the teams are badly split, say so on the colours seen (Players tab).',
+    colourHelp:
+      'The camera may see a colour differently (a fluo yellow almost grey): if the teams are badly split, say so on the colours seen (Players tab).',
     goalkeeper: 'Goalkeeper',
     size: 'Number of players',
-    sizeHelp: 'Substitutes included: everyone who played for the team during the match. Empty: the names listed, and at least the players on the pitch.',
+    sizeHelp:
+      'Substitutes included: everyone who played for the team during the match. Empty: the names listed, and at least the players on the pitch.',
     playersOf: 'Players ({n} / {total})',
     firstName: 'First name',
     number: 'Bib number',
@@ -352,7 +391,8 @@ export default {
     remove: 'Remove {name}',
     addHelp: 'First name (or several, separated by commas)',
     twice: 'Two players have the same first name: {names} (add an initial).',
-    saved: 'Saved in the match file. "Resume the analysis" redoes the teams and identities (a few seconds if the video was already read).',
+    saved:
+      'Saved in the match file. "Resume the analysis" redoes the teams and identities (a few seconds if the video was already read).',
   },
   known: {
     title: 'What you already know',
@@ -360,12 +400,14 @@ export default {
     fill: 'Fill in',
     goalsOf: 'Goals {team}',
     play: 'Play',
-    playHelp: 'Before the kick-off and after the end (a ball lying around, the warm-up…), nothing is counted: no positions, no actions, no stats. Times of the analysed video (Video tab). Empty = the whole video.',
+    playHelp:
+      'Before the kick-off and after the end (a ball lying around, the warm-up…), nothing is counted: no positions, no actions, no stats. Times of the analysed video (Video tab). Empty = the whole video.',
     startsAt: 'Starts at',
     endsAt: 'Ends at',
     end: 'end',
     goals: 'Goals',
-    goalsHelp: 'Time of the analysed video (the one of the Video tab), within 30 s. The team and the scorer are optional.',
+    goalsHelp:
+      'Time of the analysed video (the one of the Video tab), within 30 s. The team and the scorer are optional.',
     goalTime: 'Time of the goal',
     whichTeam: 'team?',
     scorer: 'Scorer',
@@ -397,29 +439,41 @@ export default {
       stoppedBody: 'The computing stopped.',
     },
     kept: 'The steps that ended are kept: "Resume the analysis" goes on from where it stopped (list of steps below).',
-    afterCut: 'Video cut. Run the analysis: it starts again from the detection for this camera (and syncs the cameras again if needed).',
+    afterCut:
+      'Video cut. Run the analysis: it starts again from the detection for this camera (and syncs the cameras again if needed).',
     afterMotion: 'Movement of the camera measured. Now click the marks of the pitch: "Calibrate".',
     tagOnVideo: 'Name on the video',
     showLog: 'Show the details',
     hideLog: 'Hide the details',
     cameras: 'Cameras',
     col: {
-      camera: 'Camera', video: 'Video', offset: 'Offset', calibrated: 'Calibrated', detected: 'Detected', players: 'Players',
-      state: 'State', redo: 'Redo',
+      camera: 'Camera',
+      video: 'Video',
+      offset: 'Offset',
+      calibrated: 'Calibrated',
+      detected: 'Detected',
+      players: 'Players',
+      state: 'State',
+      redo: 'Redo',
     },
     notFound: 'not found',
     locate: 'Find the video',
     offsetAuto: 'synced on the clock',
     moved: 'moved by {px} px · corrected',
-    movedHelp: 'The camera turned {turns} times during the match ({deg}° in all) and shook {shakes} times: the positions follow. Fix it better next time, away from the nets.',
+    movedHelp:
+      'The camera turned {turns} times during the match ({deg}° in all) and shook {shakes} times: the positions follow. Fix it better next time, away from the nets.',
     follows: 'follows play',
-    followsHelp: 'This camera turns and zooms to follow play: its movement is measured over the whole video, and its marks are clicked on several frames.',
+    followsHelp:
+      'This camera turns and zooms to follow play: its movement is measured over the whole video, and its marks are clicked on several frames.',
     calibrate: 'Calibrate',
     recalibrate: 'Calibrate again',
-    calibrateHelp: 'Once per camera position: "Calibrate" opens a page where you link a few marks of the pitch between the plan and the picture (on this PC or on a phone), then you run the analysis.',
-    cutHelp: '"Cut": keep only a part of the video (without the advert at the start, the warm-up…), before running the analysis.',
+    calibrateHelp:
+      'Once per camera position: "Calibrate" opens a page where you link a few marks of the pitch between the plan and the picture (on this PC or on a phone), then you run the analysis.',
+    cutHelp:
+      '"Cut": keep only a part of the video (without the advert at the start, the warm-up…), before running the analysis.',
     steps: 'Steps',
-    stepsHelp: 'Only the steps not done (or with a step before them that changes) are run. Tick "redo" to run one again: those that depend on it follow.',
+    stepsHelp:
+      'Only the steps not done (or with a step before them that changes) are run. Tick "redo" to run one again: those that depend on it follow.',
     redo: 'Redo: {step}',
     minimap: 'Also write the videos with the top view (about 2 min per camera and per hour of video)',
   },
@@ -472,16 +526,19 @@ export default {
     adjustHelp: 'Tap a placed point to adjust it to the pixel: arrow keys (Shift + arrow: 10 px) or buttons.',
     linePoint: '{line}, point {n}',
     pickFirst: 'Choose a mark or a line on the plan.',
-    tapMark: 'Tap "{what}" on the picture (drag a point to adjust it). Out of frame? Put it in the dark margin, where it would be.',
+    tapMark:
+      'Tap "{what}" on the picture (drag a point to adjust it). Out of frame? Put it in the dark margin, where it would be.',
     tapLine: 'Tap several points along "{what}" on the picture, above all near the edges.',
     otherMoment: 'Another moment of the video (if players hide a mark): the camera does not move, the points stay',
     step1: 'Choose on the plan',
     plan: 'The pitch seen from above',
-    planHelp: 'Seen from above. Decide once which goal is "on the left" (for instance the one on the entrance side) and keep it for every camera: those already calibrated are in grey.',
+    planHelp:
+      'Seen from above. Decide once which goal is "on the left" (for instance the one on the entrance side) and keep it for every camera: those already calibrated are in grey.',
     step2: 'Place it on the picture',
     marks: 'no mark | 1 mark | {n} marks',
     points: 'no point | 1 point | {n} points',
-    placed: '{marks} · {points} on lines. At least 4 marks well spread are needed (6 is better), then 3 or 4 points on each visible line: the lens is corrected with them.',
+    placed:
+      '{marks} · {points} on lines. At least 4 marks well spread are needed (6 is better), then 3 or 4 points on each visible line: the lens is corrected with them.',
     removeMark: 'Remove {what}',
     clearLine: 'Empty {what}',
     step3: 'Check and save',
@@ -491,16 +548,20 @@ export default {
     verdict: { good: 'good', fair: 'fair: check the points in red', poor: 'poor: a mark is probably misplaced' },
     pinkLines: 'The pink lines must fall on the real lines of the pitch, everywhere.',
     height: 'The camera would be {m} m high.',
-    mirrored: 'This camera lands at the same place as another one already calibrated: the plan is probably the wrong way round (left and right goals swapped). Check the marks.',
+    mirrored:
+      'This camera lands at the same place as another one already calibrated: the plan is probably the wrong way round (left and right goals swapped). Check the marks.',
     save: 'Save the calibration',
     saved: 'Calibration saved.',
-    savingHelp: 'Computing on the PC (the pitch size is measured on the players when it is not in the match file: up to a minute).',
+    savingHelp:
+      'Computing on the PC (the pitch size is measured on the players when it is not in the match file: up to a minute).',
     // a camera that follows play: its marks are clicked on several frames
-    helpFollows: 'This camera follows play: go to several frames of the video (one goal, the centre circle, the other goal) and on each one link the marks it shows. Once per match.',
+    helpFollows:
+      'This camera follows play: go to several frames of the video (one goal, the centre circle, the other goal) and on each one link the marks it shows. Once per match.',
     followsToggle: 'This camera follows play (it turns and zooms from a fixed spot)',
     followsSeen: 'seen on the video',
     motionTitle: 'Measure the movement of the camera',
-    motionHelp: 'Before the marks are clicked, the PC reads the whole video to know where the camera looks at every moment (detection of the players, then movement of the camera). Done only once: it is the longest step.',
+    motionHelp:
+      'Before the marks are clicked, the PC reads the whole video to know where the camera looks at every moment (detection of the players, then movement of the camera). Done only once: it is the longest step.',
     motionStart: 'Measure the movement',
     motionRunning: 'Measuring the movement… {pct} %',
     motionClose: 'you can close the page, the PC goes on',
@@ -515,14 +576,17 @@ export default {
     zone: { left: 'Left goal', centre: 'Middle of the pitch', right: 'Right goal' },
     zoneMarks: '{marks} (at least {need})',
     zoneLines: '{points} on lines',
-    planHelpFrames: 'Seen from above. Decide once which goal is "on the left". Light green: placed on this frame; dark green: placed on another frame.',
+    planHelpFrames:
+      'Seen from above. Decide once which goal is "on the left". Light green: placed on this frame; dark green: placed on another frame.',
     frameCount: 'no frame | 1 frame | {n} frames',
     placedFrames: '{marks} · {points} on lines, over {frames}. Below, those of the frame at {time}.',
     pitchFound: 'Pitch found: {length} × {width} m.',
-    pinkLinesFrames: 'The pink lines must fall on the real lines of the pitch, on every frame clicked: go from one to the other to check.',
+    pinkLinesFrames:
+      'The pink lines must fall on the real lines of the pitch, on every frame clicked: go from one to the other to check.',
     savingHelpFrames: 'Computing on the PC: the check pictures then show at the bottom of the page.',
     checks: 'Check pictures',
-    checksHelp: 'What the saved calibration gives: the model of the pitch drawn on the frames clicked, and the pitch seen from above. Its lines must fall on those of the pitch.',
+    checksHelp:
+      'What the saved calibration gives: the model of the pitch drawn on the frames clicked, and the pitch seen from above. Its lines must fall on those of the pitch.',
     checkFrame: 'Frame at {time}',
     checkTop: 'Seen from above',
   },
@@ -537,8 +601,10 @@ export default {
     namedShort: '{n} / {total} named',
     todo: 'To name ({n})',
     doubt: 'A doubt about someone? Leave it empty, the questions will help:',
-    mixed: 'Different people on one card? Tap each picture and say who it is: they will be split at the next computation.',
-    duplicates: 'The same first name on several players found: {names}. That is the way to say "it is the same person": they will be joined at the next computation.',
+    mixed:
+      'Different people on one card? Tap each picture and say who it is: they will be split at the next computation.',
+    duplicates:
+      'The same first name on several players found: {names}. That is the way to say "it is the same person": they will be joined at the next computation.',
     recomputing: 'Recomputing the identities, the fusion and the stats…',
     recomputingShort: 'Recomputing…',
     recompute: 'Recompute',
@@ -577,7 +643,8 @@ export default {
     previousFrame: 'Previous frame',
     nextFrame: 'Next frame',
     moment: 'Moment of the video',
-    legend: 'Solid line ✓: what you said. Dashes: what the analysis thinks. Space: pause; ← →: frame by frame (Shift: 5 s).',
+    legend:
+      'Solid line ✓: what you said. Dashes: what the analysis thinks. Space: pause; ← →: frame by frame (Shift: 5 s).',
     who: 'Who is it?',
     thinks: 'At {time}. The analysis thinks:',
     nobodyNamed: 'nobody named',
@@ -589,10 +656,12 @@ export default {
     eraseMine: 'Erase what I said',
     addNames: 'Add the first names in the teams of the match (Analysis tab): they will show here.',
     shown: 'Players shown',
-    shownHelp: 'Show each player at least once, if possible at two different moments (one side of the pitch then the other, start and end). A mistake seen in the video is fixed the same way: tap the player, choose the right first name.',
+    shownHelp:
+      'Show each player at least once, if possible at two different moments (one side of the pitch then the other, start and end). A mistake seen in the video is fixed the same way: tap the player, choose the right first name.',
     allShown: 'Everyone was shown at least once.',
     recomputed: 'Recomputed: the names on the video are up to date.',
-    saidHere: 'nothing said on this page | 1 thing said on this page, not taken into account yet | {n} things said on this page, not taken into account yet',
+    saidHere:
+      'nothing said on this page | 1 thing said on this page, not taken into account yet | {n} things said on this page, not taken into account yet',
   },
   questions: {
     title: 'Questions',
@@ -637,7 +706,8 @@ export default {
     json: 'Data (JSON)',
     keepers: 'goalkeepers',
     noKeepers: 'without the goalkeepers',
-    noBall: 'Passes, shots, goals, interceptions and saves are not computed for this match yet: run the analysis again (a few seconds if the detection is done), in the tab',
+    noBall:
+      'Passes, shots, goals, interceptions and saves are not computed for this match yet: run the analysis again (a few seconds if the detection is done), in the tab',
     match: 'The match',
     unplaced:
       '1 goal of {team} from the score of the match file was not found in the video (ball not seen going in): counted in the score, absent from the timeline. If you know when, give the moment in "What you already know", in the tab | {n} goals of {team} from the score of the match file were not found in the video (ball not seen going in): counted in the score, absent from the timeline. If you know when, give the moments in "What you already know", in the tab',
@@ -697,12 +767,21 @@ export default {
     much: 'a lot of time',
     none: 'No map for this player.',
   },
-  chart: { perPlayer: '{metric} per player', overTime: 'Distance through the match', zones: 'Time spent per speed zone' },
+  chart: {
+    perPlayer: '{metric} per player',
+    overTime: 'Distance through the match',
+    zones: 'Time spent per speed zone',
+  },
   actions: {
     everyone: 'Every player',
     kind: 'Kind of action',
     kinds: {
-      key: 'Goals and shots', goal: 'Goals', pass: 'Passes', interception: 'Interceptions', save: 'Saves', all: 'All',
+      key: 'Goals and shots',
+      goal: 'Goals',
+      pass: 'Passes',
+      interception: 'Interceptions',
+      save: 'Saves',
+      all: 'All',
       reviewed: 'Corrected',
     },
     none: 'Nothing of this kind.',
@@ -815,13 +894,17 @@ export default {
       label: 'The preparation',
       text: 'Videos chosen, calibrations, teams and what you know: everything set before the analysis. Analyse it on the other computer.',
     },
-    results: { label: 'The results', text: 'What the analysis found, to look at it and export it there. A few megabytes.' },
+    results: {
+      label: 'The results',
+      text: 'What the analysis found, to look at it and export it there. A few megabytes.',
+    },
     analysis: {
       label: 'The whole analysis',
       text: 'Everything the analysis wrote, to keep working there: naming, questions, computing again. Several hundred megabytes.',
     },
     notAnalysed: 'this match is not analysed yet',
-    videos: 'The videos are never in the file: copy them yourself (a USB drive, a shared folder). On the other computer, put them in a folder NitoMatch sees: they are found by their name.',
+    videos:
+      'The videos are never in the file: copy them yourself (a USB drive, a shared folder). On the other computer, put them in a folder NitoMatch sees: they are found by their name.',
     wait: 'The download starts when the file is ready: up to a minute for a whole analysis.',
   },
   exporter: {
@@ -877,11 +960,13 @@ export default {
     assistBy: 'assist by {who}',
     footer: 'Made with NitoMatch · the stats of your match, free, on your own computer',
     method: {
-      source: 'Numbers computed on a computer from the video of the match ({cameras}), without sending anything to the internet.',
+      source:
+        'Numbers computed on a computer from the video of the match ({cameras}), without sending anything to the internet.',
       pitch: 'Pitch {length} × {width} m',
       estimated: '(estimated from the video)',
       speed: 'Distance and speeds: positions smoothed over 0.4 s; a sprint = more than {kmh} km/h for at least {s} s.',
-      actions: 'Actions: the player closest to the ball has it (within {m} m); passes, shots, interceptions and saves follow from that. The ball is not seen all the time: these are estimates.',
+      actions:
+        'Actions: the player closest to the ball has it (within {m} m); passes, shots, interceptions and saves follow from that. The ball is not seen all the time: these are estimates.',
       goals: 'Goals: {from}.',
     },
     section: {
@@ -906,10 +991,26 @@ export default {
       json: { label: 'JSON', text: 'The data, for another app' },
       csv: { label: 'Spreadsheet', text: 'Players and actions as .csv tables (.zip)' },
     },
-    template: { full: 'Full report', share: 'Summary to share', players: 'Player sheets', coach: 'Coach analysis', data: 'Data' },
+    template: {
+      full: 'Full report',
+      share: 'Summary to share',
+      players: 'Player sheets',
+      coach: 'Coach analysis',
+      data: 'Data',
+    },
     csv: {
-      yes: 'yes', no: 'no', player: 'Player', team: 'Team', goalkeeper: 'Goalkeeper', time: 'Time', seconds: 'Seconds',
-      action: 'Action', to: 'To', success: 'Completed', onTarget: 'On target', ownGoal: 'Own goal',
+      yes: 'yes',
+      no: 'no',
+      player: 'Player',
+      team: 'Team',
+      goalkeeper: 'Goalkeeper',
+      time: 'Time',
+      seconds: 'Seconds',
+      action: 'Action',
+      to: 'To',
+      success: 'Completed',
+      onTarget: 'On target',
+      ownGoal: 'Own goal',
     },
     file: { card: 'card', players: 'players', actions: 'actions' },
   },

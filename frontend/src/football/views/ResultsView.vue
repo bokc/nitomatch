@@ -51,7 +51,9 @@ const ballDone = computed(() => all.value.some((p) => p.stats.passes != null))
 let tableGroupSet = false
 /** the table's columns */
 const tableGroup = ref<'ball' | 'run' | 'all'>('run')
-const columns = computed(() => METRICS.filter((m) => tableGroup.value === 'all' || (tableGroup.value === 'ball') === !!m.ball))
+const columns = computed(() =>
+  METRICS.filter((m) => tableGroup.value === 'all' || (tableGroup.value === 'ball') === !!m.ball),
+)
 function chooseGroup(g: 'ball' | 'run' | 'all', byHand = true) {
   tableGroup.value = g
   tableGroupSet ||= byHand
@@ -66,7 +68,8 @@ async function load() {
     if (ballDone.value && !tableGroupSet) chooseGroup('ball', false)
     const ranked = [...found.match.players].sort((a, b) => (b.stats.distance_m ?? 0) - (a.stats.distance_m ?? 0))
     const ids = new Set(ranked.map((p) => p.id))
-    if (!compare.value.length || !compare.value.every((id) => ids.has(id))) compare.value = ranked.slice(0, 3).map((p) => p.id)
+    if (!compare.value.length || !compare.value.every((id) => ids.has(id)))
+      compare.value = ranked.slice(0, 3).map((p) => p.id)
     if (!ids.has(heatId.value)) heatId.value = ranked[0]?.id || ''
     if (!ids.has(cardId.value)) cardId.value = ranked[0]?.id || ''
   } catch (e) {
@@ -104,7 +107,12 @@ async function cancelRecompute() {
 
 // where the score comes from (match.json: match.goals_from), said under the score: how far to trust it
 const GOALS_FROM: Record<string, string> = {
-  'match file': 'matchFile', scoreboard: 'scoreboard', 'kick-offs': 'kickoffs', net: 'net', ball: 'ballCheck', 'known score': 'knownScore',
+  'match file': 'matchFile',
+  scoreboard: 'scoreboard',
+  'kick-offs': 'kickoffs',
+  net: 'net',
+  ball: 'ballCheck',
+  'known score': 'knownScore',
 }
 const goalsFrom = computed(() => {
   const from = data.value?.match.match.goals_from
@@ -118,22 +126,37 @@ const goalsFrom = computed(() => {
 const events = computed(() => data.value?.match.events || [])
 const teamIndex = (id: string | null | undefined) => teams.value.findIndex((x) => x.id === id)
 const teamName = (id: string | null | undefined) => teams.value.find((x) => x.id === id)?.name || t('football.noTeam')
-const teamCounts = computed(() => (data.value?.match.teams || []).map((x) => ({ ...x, name: x.name || teams.value.find((u) => u.id === x.id)?.name || x.id })))
+const teamCounts = computed(() =>
+  (data.value?.match.teams || []).map((x) => ({
+    ...x,
+    name: x.name || teams.value.find((u) => u.id === x.id)?.name || x.id,
+  })),
+)
 // goals of the score given in the match file that the ball was never seen going in for: counted, not in the list
 const unplaced = computed(() =>
   teamCounts.value
-    .map((x) => ({ name: x.name, n: (x.goals || 0) - events.value.filter((e) => e.type === 'goal' && e.team === x.id).length }))
+    .map((x) => ({
+      name: x.name,
+      n: (x.goals || 0) - events.value.filter((e) => e.type === 'goal' && e.team === x.id).length,
+    }))
     .filter((x) => x.n > 0),
 )
 const timeline = computed(() => data.value?.timeline)
 const bucket = computed(() => timeline.value?.bucket_s || 30)
 const duration = computed(() => {
-  const buckets = Math.max(0, ...Object.values(timeline.value?.players || {}).map((p) => p.distance_by_bucket?.length || 0))
+  const buckets = Math.max(
+    0,
+    ...Object.values(timeline.value?.players || {}).map((p) => p.distance_by_bucket?.length || 0),
+  )
   return Math.max(buckets * bucket.value, ...events.value.map((e) => e.t + 5), 60)
 })
 /** pass map: all, a team id, or a player id */
 const passOf = ref('all')
-const passes = computed(() => events.value.filter((e) => e.type === 'pass' && (passOf.value === 'all' || e.team === passOf.value || e.player === passOf.value)))
+const passes = computed(() =>
+  events.value.filter(
+    (e) => e.type === 'pass' && (passOf.value === 'all' || e.team === passOf.value || e.player === passOf.value),
+  ),
+)
 const colourOf = (id: string | null | undefined) => theme.value.series[teamIndex(id)] || theme.value.muted
 const short = computed(() => shortLabels(Object.fromEntries(all.value.map((p) => [p.id, p]))))
 const label = (p: Pick<PlayerStats, 'id' | 'name'>) => p.name || short.value[p.id] || p.id
@@ -143,8 +166,13 @@ const labelOf = (id: string) => {
 }
 const byId = (id: string) => all.value.find((p) => p.id === id)
 // an action clicked: the video, a few seconds before
-const seek = (s: number) => router.push({ name: 'football-match', params: { id: props.match, tab: 'video', arg: Math.max(0, s - 5).toFixed(1) } })
-const shown = computed(() => all.value.filter((p) => (team.value === 'all' || p.team === team.value) && (keepers.value || p.role !== 'goalkeeper')))
+const seek = (s: number) =>
+  router.push({ name: 'football-match', params: { id: props.match, tab: 'video', arg: Math.max(0, s - 5).toFixed(1) } })
+const shown = computed(() =>
+  all.value.filter(
+    (p) => (team.value === 'all' || p.team === team.value) && (keepers.value || p.role !== 'goalkeeper'),
+  ),
+)
 const metric = computed(() => metricOf(metricKey.value) ?? METRICS[0])
 const pitch = computed(() => data.value?.match.match.pitch ?? null)
 
@@ -160,8 +188,12 @@ const tiles = computed(() =>
     }
   }),
 )
-const barRows = computed(() => shown.value.map((p) => ({ id: p.id, label: label(p), value: p.stats[metricKey.value], team: p.team })))
-const zoneRows = computed(() => shown.value.map((p) => ({ id: p.id, label: label(p), zones: timeline.value?.players?.[p.id]?.zones_s || [] })))
+const barRows = computed(() =>
+  shown.value.map((p) => ({ id: p.id, label: label(p), value: p.stats[metricKey.value], team: p.team })),
+)
+const zoneRows = computed(() =>
+  shown.value.map((p) => ({ id: p.id, label: label(p), zones: timeline.value?.players?.[p.id]?.zones_s || [] })),
+)
 const lineSeries = computed(() =>
   compare.value
     .map(byId)
@@ -170,7 +202,9 @@ const lineSeries = computed(() =>
 )
 const heatPlayer = computed(() => byId(heatId.value))
 const cardPlayer = computed(() => byId(cardId.value))
-const table = computed(() => [...shown.value].sort((a, b) => (b.stats[sortKey.value] ?? -1) - (a.stats[sortKey.value] ?? -1)))
+const table = computed(() =>
+  [...shown.value].sort((a, b) => (b.stats[sortKey.value] ?? -1) - (a.stats[sortKey.value] ?? -1)),
+)
 
 function toggle(id: string) {
   const k = compare.value.indexOf(id)
@@ -203,7 +237,10 @@ watch([cardPlayer, data], drawPreview)
 // An image to keep or share carries its title (the stat of the ranking, the player of the heat map...) and, under
 // it, the match and the filters in force: out of this page the chart alone says none of it.
 const matchDay = computed(() => longDate(data.value?.date || data.value?.match.match.date))
-const filtered = computed(() => [team.value !== 'all' ? teamName(team.value) : '', keepers.value ? '' : t('football.results.noKeepers')])
+const filtered = computed(() => [
+  team.value !== 'all' ? teamName(team.value) : '',
+  keepers.value ? '' : t('football.results.noKeepers'),
+])
 const framed = (canvas: HTMLCanvasElement, scale: number, title: string, more: string[] = []) =>
   canvasToBlob(
     titled(canvas, {
@@ -227,7 +264,13 @@ const canvasImage = (chart: CanvasChart | null, title: string, more?: string[]) 
   if (!chart?.canvas) throw new Error(t('football.results.noChart'))
   return framed(chart.canvas, Math.max(1, chart.canvas.width / 560), title, more)
 }
-const passesOf = computed(() => (passOf.value === 'all' ? '' : teams.value.some((x) => x.id === passOf.value) ? teamName(passOf.value) : labelOf(passOf.value)))
+const passesOf = computed(() =>
+  passOf.value === 'all'
+    ? ''
+    : teams.value.some((x) => x.id === passOf.value)
+      ? teamName(passOf.value)
+      : labelOf(passOf.value),
+)
 const file = (what: string) => `nitomatch-${props.match}-${what}.png`
 const rankingTitle = computed(() => `${t('football.results.ranking')} · ${metricLabel(metric.value.key)}`)
 function exportJson() {
@@ -239,7 +282,11 @@ function exportJson() {
       filters: { team: team.value, goalkeepers: keepers.value },
       definitions: data.value.match.definitions,
       pitch: pitch.value,
-      players: shown.value.map((p) => ({ ...p, team_name: teamName(p.team), timeline: timeline.value?.players?.[p.id] })),
+      players: shown.value.map((p) => ({
+        ...p,
+        team_name: teamName(p.team),
+        timeline: timeline.value?.players?.[p.id],
+      })),
     },
     `nitomatch-${props.match}.json`,
   )
@@ -254,7 +301,9 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
     </p>
     <div v-if="data?.pending || recomputing" class="notice spread">
       <span>{{ recomputing ? t('football.results.recomputing') : t('football.results.pending') }}</span>
-      <button v-if="recomputing" class="btn danger sm act" @click="cancelRecompute">■ {{ t('football.analysis.stop') }}</button>
+      <button v-if="recomputing" class="btn danger sm act" @click="cancelRecompute">
+        ■ {{ t('football.analysis.stop') }}
+      </button>
       <button v-else class="btn sm primary act" @click="recompute">{{ t('football.results.recompute') }}</button>
     </div>
     <template v-if="data && pitch">
@@ -262,7 +311,8 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
         <div class="stack">
           <h2>{{ t('football.tabs.results') }}</h2>
           <small>
-            {{ t('football.nPlayers', all.length) }} · {{ t('football.results.pitch', { length: num(pitch.length_m), width: num(pitch.width_m) }) }}
+            {{ t('football.nPlayers', all.length) }} ·
+            {{ t('football.results.pitch', { length: num(pitch.length_m), width: num(pitch.width_m) }) }}
             {{ pitch.size_estimated ? t('football.results.estimated') : '' }}
           </small>
         </div>
@@ -272,7 +322,9 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
       <div class="row filters">
         <div class="seg sm" role="group" :aria-label="t('football.team')">
           <button :class="{ on: team === 'all' }" @click="team = 'all'">{{ t('football.all') }}</button>
-          <button v-for="x in teams" :key="x.id" :class="{ on: team === x.id }" @click="team = x.id">{{ x.name }}</button>
+          <button v-for="x in teams" :key="x.id" :class="{ on: team === x.id }" @click="team = x.id">
+            {{ x.name }}
+          </button>
         </div>
         <label class="check"><input v-model="keepers" type="checkbox" /> {{ t('football.results.keepers') }}</label>
       </div>
@@ -298,7 +350,14 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
             <h3>{{ t('football.results.film') }}</h3>
             <small>{{ t('football.results.filmHelp') }}</small>
           </header>
-          <MatchTimeline ref="timelineRef" :events="events" :teams="teams" :duration="duration" :label="labelOf" @seek="seek" />
+          <MatchTimeline
+            ref="timelineRef"
+            :events="events"
+            :teams="teams"
+            :duration="duration"
+            :label="labelOf"
+            @seek="seek"
+          />
           <ExportButtons :make="() => svgImage(timelineRef, t('football.results.film'))" :filename="file('film')" />
         </section>
         <section class="panel">
@@ -318,7 +377,10 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
             </select>
           </header>
           <PassMap ref="passMap" :passes="passes" :pitch="pitch" :colour-of="colourOf" :label="labelOf" @seek="seek" />
-          <ExportButtons :make="() => canvasImage(passMap, [t('football.passmap.title'), passesOf].filter(Boolean).join(' · '))" :filename="file('passes')" />
+          <ExportButtons
+            :make="() => canvasImage(passMap, [t('football.passmap.title'), passesOf].filter(Boolean).join(' · '))"
+            :filename="file('passes')"
+          />
         </section>
       </div>
 
@@ -350,15 +412,23 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
             <h3>{{ t('football.results.ranking') }}</h3>
             <select v-model="metricKey" class="pick">
               <optgroup :label="t('football.results.running')">
-                <option v-for="m in METRICS.filter((x) => !x.ball)" :key="m.key" :value="m.key">{{ metricLabel(m.key) }}</option>
+                <option v-for="m in METRICS.filter((x) => !x.ball)" :key="m.key" :value="m.key">
+                  {{ metricLabel(m.key) }}
+                </option>
               </optgroup>
               <optgroup v-if="ballDone" :label="t('football.results.withBall')">
-                <option v-for="m in METRICS.filter((x) => x.ball)" :key="m.key" :value="m.key">{{ metricLabel(m.key) }}</option>
+                <option v-for="m in METRICS.filter((x) => x.ball)" :key="m.key" :value="m.key">
+                  {{ metricLabel(m.key) }}
+                </option>
               </optgroup>
             </select>
           </header>
           <BarChart ref="bars" :rows="barRows" :teams="teams" :metric="metric" />
-          <ExportButtons :make="() => svgImage(bars, rankingTitle, filtered)" :filename="file(metricKey)" :title="rankingTitle" />
+          <ExportButtons
+            :make="() => svgImage(bars, rankingTitle, filtered)"
+            :filename="file(metricKey)"
+            :title="rankingTitle"
+          />
         </section>
 
         <section class="panel">
@@ -367,7 +437,10 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
             <small>{{ t('football.results.speedHelp') }}</small>
           </header>
           <ZonesChart ref="zones" :rows="zoneRows" />
-          <ExportButtons :make="() => svgImage(zones, t('football.results.speed'), filtered)" :filename="file('speed')" />
+          <ExportButtons
+            :make="() => svgImage(zones, t('football.results.speed'), filtered)"
+            :filename="file('speed')"
+          />
         </section>
 
         <section class="panel">
@@ -376,7 +449,14 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
             <small>{{ t('football.results.overTimeHelp', { s: bucket }) }}</small>
           </header>
           <div class="row">
-            <button v-for="p in all" :key="p.id" class="btn sm" :class="{ primary: compare.includes(p.id) }" :disabled="!compare.includes(p.id) && compare.length >= 3" @click="toggle(p.id)">
+            <button
+              v-for="p in all"
+              :key="p.id"
+              class="btn sm"
+              :class="{ primary: compare.includes(p.id) }"
+              :disabled="!compare.includes(p.id) && compare.length >= 3"
+              @click="toggle(p.id)"
+            >
               {{ label(p) }}
             </button>
           </div>
@@ -384,7 +464,9 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
           <ExportButtons
             v-if="lineSeries.length"
             :filename="file('over-time')"
-            :make="() => svgImage(lines, t('football.results.overTime'), [t('football.results.perSlice', { s: bucket })])"
+            :make="
+              () => svgImage(lines, t('football.results.overTime'), [t('football.results.perSlice', { s: bucket })])
+            "
           />
         </section>
 
@@ -451,9 +533,15 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
             <small>{{ t('football.results.sortHelp') }}</small>
           </div>
           <div v-if="ballDone" class="seg sm" role="group" :aria-label="t('football.results.columns')">
-            <button :class="{ on: tableGroup === 'ball' }" @click="chooseGroup('ball')">{{ t('football.results.ball') }}</button>
-            <button :class="{ on: tableGroup === 'run' }" @click="chooseGroup('run')">{{ t('football.results.running') }}</button>
-            <button :class="{ on: tableGroup === 'all' }" @click="chooseGroup('all')">{{ t('football.results.everything') }}</button>
+            <button :class="{ on: tableGroup === 'ball' }" @click="chooseGroup('ball')">
+              {{ t('football.results.ball') }}
+            </button>
+            <button :class="{ on: tableGroup === 'run' }" @click="chooseGroup('run')">
+              {{ t('football.results.running') }}
+            </button>
+            <button :class="{ on: tableGroup === 'all' }" @click="chooseGroup('all')">
+              {{ t('football.results.everything') }}
+            </button>
           </div>
         </header>
         <div class="table-wrap">
@@ -462,13 +550,16 @@ const analysis = computed(() => ({ name: 'football-match', params: { id: props.m
               <tr>
                 <th>{{ t('football.player') }}</th>
                 <th>{{ t('football.team') }}</th>
-                <th v-for="m in columns" :key="m.key" class="num" @click="sortKey = m.key">{{ metricLabel(m.key) }}{{ sortKey === m.key ? ' ▾' : '' }}</th>
+                <th v-for="m in columns" :key="m.key" class="num" @click="sortKey = m.key">
+                  {{ metricLabel(m.key) }}{{ sortKey === m.key ? ' ▾' : '' }}
+                </th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="p in table" :key="p.id">
                 <td>
-                  <b>{{ label(p) }}</b> <small v-if="p.role === 'goalkeeper'">{{ t('football.card.goalkeeper') }}</small>
+                  <b>{{ label(p) }}</b>
+                  <small v-if="p.role === 'goalkeeper'">{{ t('football.card.goalkeeper') }}</small>
                 </td>
                 <td><span class="dot" :style="{ background: colourOf(p.team) }"></span> {{ teamName(p.team) }}</td>
                 <td v-for="m in columns" :key="m.key" class="num">{{ withUnit(p.stats[m.key], m) }}</td>

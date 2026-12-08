@@ -25,6 +25,7 @@ looks like none of them is left out rather than given to the least unlike (it ma
 Writes players.json next to tracks.csv. The looks read from the video are kept in looks.npz: running the step again
 (after naming players) reads only what is new.
 """
+
 import json
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -32,59 +33,63 @@ from pathlib import Path
 
 import numpy as np
 
-MIN_PIECE_S = 0.5       # shorter pieces are left out
-PATH_S = 0.5            # the way of a piece is kept every this many seconds
-END_S = 0.4             # a piece's start / end position: median over its first / last this many seconds
-OVERLAP_S = 0.2         # two pieces of one player may overlap this much (the tracker restarts a box)
-MAX_GAP_S = 120.0       # the unseen-time cost stops growing after this
-REACH_M, SPEED = 2.0, 7.0   # a link is impossible beyond REACH_M + SPEED * gap metres
-NEAR_M, PACE = 1.0, 2.5     # typical distance between two pieces of one player: NEAR_M + PACE * gap
-GAP_COST = 0.05         # per second unseen: prefer the closest piece in time
+MIN_PIECE_S = 0.5  # shorter pieces are left out
+PATH_S = 0.5  # the way of a piece is kept every this many seconds
+END_S = 0.4  # a piece's start / end position: median over its first / last this many seconds
+OVERLAP_S = 0.2  # two pieces of one player may overlap this much (the tracker restarts a box)
+MAX_GAP_S = 120.0  # the unseen-time cost stops growing after this
+REACH_M, SPEED = 2.0, 7.0  # a link is impossible beyond REACH_M + SPEED * gap metres
+NEAR_M, PACE = 1.0, 2.5  # typical distance between two pieces of one player: NEAR_M + PACE * gap
+GAP_COST = 0.05  # per second unseen: prefer the closest piece in time
 # Appearance: what tells two players of the same team apart. Measured on the test clips (AUC, 1 = perfect):
 # legs and shoes 0.80-0.87, colour histogram 0.75-0.81, torso 0.66-0.72, height 0.64-0.75; all together 0.85.
 # The arms (the sides of the box, at the height of the torso) and the feet tell apart two teammates in the same bib
 # and the same shorts: bare arms against black sleeves, blue shoes against red ones (23 Nov match: two players told
 # apart by nothing else, and taken for each other). Both need the player cut out of what is behind him (FG_DIFF).
-BANDS = {"head": (0.0, 0.14), "torso": (0.15, 0.50), "shorts": (0.52, 0.70), "legs": (0.72, 0.95),
-         "arms": (0.18, 0.48), "feet": (0.92, 1.0)}
-SCALES = {"head": 15.0, "torso": 5.0, "shorts": 5.0, "legs": 7.0, "arms": 7.0, "feet": 9.0, "hist": 0.1,
-          "height": 0.05}
-FG_DIFF = 30            # a pixel this far (any colour channel) from the pitch with nobody on it is somebody
-FG_BAND = 0.3           # the torso is read on the player's own pixels when they fill this share of its band
-EMPTY_FRAMES = 41       # the pitch with nobody on it: the median of this many frames spread over the video
-EMPTY = "empty.jpg"     # ...kept next to tracks.csv
-LOOKS_VERSION = 2       # looks.npz made otherwise (no arms, no feet) is read again from the video
-APPEARANCE = 4.0        # weight of the appearance against the position
-UNSEEN = 1.0            # appearance cost when a piece has no clear view (cut by the edge, overlapped)
-SAMPLE_S = 0.5          # one look at a piece every this many seconds...
-MAX_LOOKS = 400         # ...at most this many per piece (40 until the tracks were cut where the look changes: a
+BANDS = {
+    "head": (0.0, 0.14),
+    "torso": (0.15, 0.50),
+    "shorts": (0.52, 0.70),
+    "legs": (0.72, 0.95),
+    "arms": (0.18, 0.48),
+    "feet": (0.92, 1.0),
+}
+SCALES = {"head": 15.0, "torso": 5.0, "shorts": 5.0, "legs": 7.0, "arms": 7.0, "feet": 9.0, "hist": 0.1, "height": 0.05}
+FG_DIFF = 30  # a pixel this far (any colour channel) from the pitch with nobody on it is somebody
+FG_BAND = 0.3  # the torso is read on the player's own pixels when they fill this share of its band
+EMPTY_FRAMES = 41  # the pitch with nobody on it: the median of this many frames spread over the video
+EMPTY = "empty.jpg"  # ...kept next to tracks.csv
+LOOKS_VERSION = 2  # looks.npz made otherwise (no arms, no feet) is read again from the video
+APPEARANCE = 4.0  # weight of the appearance against the position
+UNSEEN = 1.0  # appearance cost when a piece has no clear view (cut by the edge, overlapped)
+SAMPLE_S = 0.5  # one look at a piece every this many seconds...
+MAX_LOOKS = 400  # ...at most this many per piece (40 until the tracks were cut where the look changes: a
 #                         track of 5 minutes was then looked at every 8 s, too far apart to see it change player)
-CUT_STEPS = 48          # where a long piece changes look is first searched at this many places, then around the best
-MIN_LOOKS = 5           # pieces with fewer clear looks join a player afterwards, on where they are
-MIN_BOX_PX = 45         # boxes smaller than this (far away) give no look: their colours are too blurred
-CAP = 9.0               # no single clue can cost more than this
-SURE = 2.5              # once k players are found, groups still join below this cost (about the same player)
-CLASH_SHARE = 0.25      # the join stuck with more than k groups: two groups looking the same (appearance cost below
-CLASH_LOOK = 4.0        # CLASH_LOOK, a player against himself) kept apart by pieces seen at the same time or out of
+CUT_STEPS = 48  # where a long piece changes look is first searched at this many places, then around the best
+MIN_LOOKS = 5  # pieces with fewer clear looks join a player afterwards, on where they are
+MIN_BOX_PX = 45  # boxes smaller than this (far away) give no look: their colours are too blurred
+CAP = 9.0  # no single clue can cost more than this
+SURE = 2.5  # once k players are found, groups still join below this cost (about the same player)
+CLASH_SHARE = 0.25  # the join stuck with more than k groups: two groups looking the same (appearance cost below
+CLASH_LOOK = 4.0  # CLASH_LOOK, a player against himself) kept apart by pieces seen at the same time or out of
 #                         reach, less than CLASH_SHARE of the smaller one: one player, those pieces taken out (someone
 #                         else's, put back afterwards). Match of 23 Nov: one player was two groups 0.1 apart, kept apart
 #                         by 11 % of moments, the second one scattered over his teammates. Two teammates are seen at
 #                         the same time far more (both on the pitch) and look less alike.
-ATTACH_LOOK = 12.0      # a piece seen clearly, left after the join, goes to a player only if it looks this much like
+ATTACH_LOOK = 12.0  # a piece seen clearly, left after the join, goes to a player only if it looks this much like
 #                         him at most (3 times a player against himself): else it is left out. Match of 23 Nov: the
 #                         Rouges' main shirt colour 64-94 % of each one's time -> 90-98 %, for 9 % of the time left out
 # How much each clue tells two teammates apart (23 Nov match, 6 looks a side, AUC, team without bibs - team in
 # bibs: colour histogram 0.94-0.99, torso 0.93-0.72, shorts 0.83-0.84, arms 0.82-0.77, legs 0.79-0.80, feet
 # 0.74-0.89, height 0.64-0.82, head 0.69-0.65): its weight in `look_cost`
-CLUES = {"head": 0.4, "torso": 1.5, "shorts": 1.2, "legs": 1.0, "arms": 1.0, "feet": 1.0, "hist": 2.0,
-         "height": 0.6}
-CUT_LOOK = 3.0          # a piece whose two parts look less alike than this (look_cost: about 1 for one player, 4 for
-CUT_MIN_LOOKS = 4       # two teammates), each seen clearly this many times: the track jumped to someone else, cut there
-CUT_GAP_S = 2.0         # ...between two clear looks, where its box crosses another one (CUT_TOUCH); crossing others
-CUT_TOUCH = 0.1         # for longer than this (or the looks this far apart, no crossing seen): what is between is a
+CLUES = {"head": 0.4, "torso": 1.5, "shorts": 1.2, "legs": 1.0, "arms": 1.0, "feet": 1.0, "hist": 2.0, "height": 0.6}
+CUT_LOOK = 3.0  # a piece whose two parts look less alike than this (look_cost: about 1 for one player, 4 for
+CUT_MIN_LOOKS = 4  # two teammates), each seen clearly this many times: the track jumped to someone else, cut there
+CUT_GAP_S = 2.0  # ...between two clear looks, where its box crosses another one (CUT_TOUCH); crossing others
+CUT_TOUCH = 0.1  # for longer than this (or the looks this far apart, no crossing seen): what is between is a
 #                         piece of its own
-LOOKS = "looks.npz"     # the looks read from the video, next to tracks.csv
-SEEK_FRAMES = 250       # reading the video: further than this to the next look, jump rather than decode
+LOOKS = "looks.npz"  # the looks read from the video, next to tracks.csv
+SEEK_FRAMES = 250  # reading the video: further than this to the next look, jump rather than decode
 
 
 @dataclass
@@ -99,10 +104,10 @@ class Piece:
     start_xy: np.ndarray
     end_xy: np.ndarray
     seen_s: float
-    looks: dict = field(default_factory=dict)   # appearance: Lab per body band, colour histogram, height (m)
-    path: np.ndarray | None = None              # where it goes: rows (time, x_m, y_m) every PATH_S (lineup.complete)
-    boxes: np.ndarray | None = None             # its first and its last box in the image (2, 4): lineup.touching
-    number: int | None = None                   # the shirt number read on it (numbers.py), when one was
+    looks: dict = field(default_factory=dict)  # appearance: Lab per body band, colour histogram, height (m)
+    path: np.ndarray | None = None  # where it goes: rows (time, x_m, y_m) every PATH_S (lineup.complete)
+    boxes: np.ndarray | None = None  # its first and its last box in the image (2, 4): lineup.touching
+    number: int | None = None  # the shirt number read on it (numbers.py), when one was
 
     @property
     def key(self) -> tuple[int, int, int]:
@@ -117,10 +122,11 @@ def clue_distance(a: dict, b: dict, name: str) -> float | None:
     if a.get(name) is None or b.get(name) is None:
         return None
     if name == "hist":
-        return float(1 - np.sum(np.sqrt(a[name] * b[name])))   # 0 = same colours, 1 = nothing in common
+        return float(1 - np.sum(np.sqrt(a[name] * b[name])))  # 0 = same colours, 1 = nothing in common
     if name == "height":
         return abs(a[name] - b[name])
     from .teams import WEIGHTS
+
     return float(np.linalg.norm((a[name] - b[name]) * WEIGHTS))
 
 
@@ -148,6 +154,7 @@ def changes(looks: list[dict], heights_m: list[float]) -> list[int]:
     looks before k and from k on are two people. The clearest change first, then each side again. The place is
     searched on the averages of each side (they are furthest apart exactly where the look changes; medians hardly
     move while one side is mostly one person), then judged on the medians (a few odd looks do not make a change)."""
+
     def blend(part):
         out = {}
         for name in list(BANDS) + ["hist"]:
@@ -155,10 +162,11 @@ def changes(looks: list[dict], heights_m: list[float]) -> list[int]:
             out[name] = np.mean(values, axis=0) if len(values) >= 3 else None
         return out
 
-    def apart(lo, k, hi):   # as look_cost, without its ceiling: two very different people must not tie everywhere
+    def apart(lo, k, hi):  # as look_cost, without its ceiling: two very different people must not tie everywhere
         a, b = blend(looks[lo:k]), blend(looks[k:hi])
         found = [(clue_distance(a, b, name), name) for name in a]
         return sum(CLUES[name] * (d / SCALES[name]) ** 2 for d, name in found if d is not None) if found else -1.0
+
     out, todo = [], [(0, len(looks))]
     while todo:
         lo, hi = todo.pop()
@@ -167,7 +175,7 @@ def changes(looks: list[dict], heights_m: list[float]) -> list[int]:
             continue
         step = max(1, (last - first) // CUT_STEPS)
         _, k = max((apart(lo, k, hi), -k) for k in range(first, last + 1, step))
-        if step > 1:   # then every place around the best one
+        if step > 1:  # then every place around the best one
             _, k = max((apart(lo, j, hi), -j) for j in range(max(first, -k - step), min(last, -k + step) + 1))
         k = -k
         cost = look_cost(summarise(looks[lo:k], heights_m[lo:k]), summarise(looks[k:hi], heights_m[k:hi]))
@@ -184,8 +192,9 @@ def overlaps(box, others) -> float:
     if not len(others):
         return 0.0
     x1, y1, x2, y2 = box
-    inter = (np.clip(np.minimum(x2, others[:, 2]) - np.maximum(x1, others[:, 0]), 0, None)
-             * np.clip(np.minimum(y2, others[:, 3]) - np.maximum(y1, others[:, 1]), 0, None))
+    inter = np.clip(np.minimum(x2, others[:, 2]) - np.maximum(x1, others[:, 0]), 0, None) * np.clip(
+        np.minimum(y2, others[:, 3]) - np.maximum(y1, others[:, 1]), 0, None
+    )
     union = (x2 - x1) * (y2 - y1) + (others[:, 2] - others[:, 0]) * (others[:, 3] - others[:, 1]) - inter
     return float((inter / np.maximum(union, 1e-9)).max())
 
@@ -235,7 +244,7 @@ class Group:
         self.pieces = sorted(pieces, key=lambda p: p.start_t)
         self.looks = prototype(self.pieces)
         self.name = name
-        self.refused = set(refused)   # names some of its pieces must not get ("!1083@84" in names.yaml)
+        self.refused = set(refused)  # names some of its pieces must not get ("!1083@84" in names.yaml)
 
     @property
     def seen_s(self) -> float:
@@ -251,8 +260,11 @@ def prototype(pieces: list[Piece]) -> dict:
     for name in list(BANDS) + ["hist", "height"]:
         count = "n_height" if name == "height" else "n"
         values = [(p.looks[name], p.looks.get(count, 1)) for p in pieces if p.looks.get(name) is not None]
-        out[name] = (np.average(np.array([v for v, _ in values], dtype=float), axis=0,
-                                weights=[w for _, w in values]) if values else None)
+        out[name] = (
+            np.average(np.array([v for v, _ in values], dtype=float), axis=0, weights=[w for _, w in values])
+            if values
+            else None
+        )
     return out
 
 
@@ -275,8 +287,9 @@ def merge_cost(a: Group, b: Group) -> float | None:
     return APPEARANCE * appearance_cost(a.looks, b.looks) + float(np.mean(junctions))
 
 
-def cluster(pieces: list[Piece], k: int, named: dict[str, list[Piece]] | None = None,
-            refused: dict[int, set] | None = None) -> list[Group]:
+def cluster(
+    pieces: list[Piece], k: int, named: dict[str, list[Piece]] | None = None, refused: dict[int, set] | None = None
+) -> list[Group]:
     """At most k players from the pieces, named ones then biggest first. `named` = pieces the owner named in
     names.yaml: each name starts as one group; `refused` = id(piece) -> names that piece must not get. Then the
     pieces seen clearly enough are joined, group by group (`join`); then every other piece, longest first, goes to
@@ -288,10 +301,11 @@ def cluster(pieces: list[Piece], k: int, named: dict[str, list[Piece]] | None = 
 
     def group(chosen, name=None):
         return Group(chosen, name, set().union(*(refused.get(id(p), set()) for p in chosen)))
+
     start, taken = [], set()
     for name, chosen in named.items():
         kept = []
-        for piece in sorted(chosen, key=lambda p: -p.seen_s):   # two named pieces seen at once: keep the longest
+        for piece in sorted(chosen, key=lambda p: -p.seen_s):  # two named pieces seen at once: keep the longest
             if not any(overlap(piece, q) for q in kept) and name not in refused.get(id(piece), set()):
                 kept.append(piece)
         if kept:
@@ -308,8 +322,10 @@ def cluster(pieces: list[Piece], k: int, named: dict[str, list[Piece]] | None = 
             n = min(costs)[1]
             # seen clearly and like none of the players free then: someone else, or one of them while another piece
             # took his place; left out rather than given to the least unlike
-            if piece.looks.get("n", 0) >= MIN_LOOKS and \
-                    APPEARANCE * appearance_cost(players[n].looks, alone.looks) > ATTACH_LOOK:
+            if (
+                piece.looks.get("n", 0) >= MIN_LOOKS
+                and APPEARANCE * appearance_cost(players[n].looks, alone.looks) > ATTACH_LOOK
+            ):
                 continue
             players[n] = players[n] + alone
         elif len(players) < k:
@@ -379,6 +395,7 @@ class Joiner:
                 d = np.abs(every[:, 0] - a[0])
             else:
                 from .teams import WEIGHTS
+
                 d = np.linalg.norm((every - a) * WEIGHTS, axis=1)
             term = np.minimum((d / scale) ** 2, CAP)
             total += np.where(self.valid[name], term, 0.0)
@@ -433,7 +450,7 @@ class Joiner:
             j = int(pick[i])
             cost = best[i]
             if not np.isfinite(cost) or (left <= k and cost > SURE):
-                break   # k players: only the near-certain joins go on (a player this camera never sees must not keep
+                break  # k players: only the near-certain joins go on (a player this camera never sees must not keep
                 #         two halves of another apart)
             self.groups[i] = self.groups[i] + self.groups[j]
             self.groups[j] = None
@@ -490,8 +507,9 @@ def trim(a: Group, b: Group, fixed: set) -> tuple[list[Piece], list[Piece]] | No
     while True:
         in_a, in_b = clashing(first, second)
         if in_a or in_b:
-            sides = sorted([(sum(p.seen_s for p in in_a), in_a), (sum(p.seen_s for p in in_b), in_b)],
-                           key=lambda x: x[0])
+            sides = sorted(
+                [(sum(p.seen_s for p in in_a), in_a), (sum(p.seen_s for p in in_b), in_b)], key=lambda x: x[0]
+            )
             gone = next((found for _, found in sides if not any(id(p) in fixed for p in found)), None)
         else:
             pairs = unreachable(first, second)
@@ -572,6 +590,7 @@ def squad(config, team_id: str) -> int:
     the players it lists, else (and at least, once the match file says how many play) a full side (formats.py:
     five when it says nothing)."""
     from .formats import of
+
     return of(config).squad(config, team_id)
 
 
@@ -599,16 +618,22 @@ def whole(box, others: list, width: int, height: int) -> bool:
     if x1 < 2 or y1 < 2 or x2 > width - 2 or y2 > height - 2:
         return False
     area = (x2 - x1) * (y2 - y1)
-    return not any(max(0, min(x2, o[2]) - max(x1, o[0])) * max(0, min(y2, o[3]) - max(y1, o[1])) > 0.05 * area
-                   for o in others if tuple(o) != tuple(box))
+    return not any(
+        max(0, min(x2, o[2]) - max(x1, o[0])) * max(0, min(y2, o[3]) - max(y1, o[1])) > 0.05 * area
+        for o in others
+        if tuple(o) != tuple(box)
+    )
 
 
-def band_lab(image: np.ndarray, box, top: float, bottom: float, somebody: np.ndarray | None = None) -> np.ndarray | None:
+def band_lab(
+    image: np.ndarray, box, top: float, bottom: float, somebody: np.ndarray | None = None
+) -> np.ndarray | None:
     """Median Lab of a horizontal band of the body (middle half of the box width), grass left out. With
     `somebody` (the pixels that are not the empty pitch): the player's own pixels, whatever their colour, when
     they fill a third of the band at least. A fluo yellow bib has the hue of grass: taken out as grass on one
     crop and not on the next, the torso of one player was dark here and bright there (FG_BAND)."""
     import cv2
+
     x1, y1, x2, y2 = box
     w, h = x2 - x1, y2 - y1
     r0, r1 = max(int(y1 + top * h), 0), min(int(y1 + bottom * h), image.shape[0])
@@ -632,6 +657,7 @@ def colour_histogram(image: np.ndarray, box, somebody: np.ndarray | None = None)
     the box is left out too (boards, a wall, another player further away): the middle half of the box always counts
     (a white shirt in front of white boards is still his)."""
     import cv2
+
     x1, y1, x2, y2 = (int(round(v)) for v in box)
     x1, y1 = max(x1, 0), max(y1, 0)
     crop = image[y1:y2, x1:x2]
@@ -642,17 +668,19 @@ def colour_histogram(image: np.ndarray, box, somebody: np.ndarray | None = None)
     if somebody is not None:
         his = somebody[y1:y2, x1:x2].copy()
         w = crop.shape[1]
-        his[:, w // 4:w - w // 4] = True
+        his[:, w // 4 : w - w // 4] = True
         keep[~his] = 0
     hist = cv2.calcHist([hsv], [0, 1, 2], keep, [8, 4, 4], [0, 180, 0, 256, 0, 256]).ravel()
     return hist / hist.sum() if hist.sum() > 0 else None
 
 
-def part_lab(image: np.ndarray, somebody: np.ndarray, box, top: float, bottom: float, sides: bool,
-             least: int = 10) -> np.ndarray | None:
+def part_lab(
+    image: np.ndarray, somebody: np.ndarray, box, top: float, bottom: float, sides: bool, least: int = 10
+) -> np.ndarray | None:
     """Median Lab of the player's own pixels (`somebody`) in a band of the box: on its two sides only (the arms),
     or over its whole width, green pixels left out (the feet, with the shade under them)."""
     import cv2
+
     x1, y1, x2, y2 = (int(round(v)) for v in box)
     h = y2 - y1
     r0, r1 = max(int(y1 + top * h), 0), min(int(np.ceil(y1 + bottom * h)), image.shape[0])
@@ -661,7 +689,7 @@ def part_lab(image: np.ndarray, somebody: np.ndarray, box, top: float, bottom: f
         return None
     crop, his = image[r0:r1, c0:c1], somebody[r0:r1, c0:c1].copy()
     if sides:
-        his[:, (c1 - c0) // 4:(c1 - c0) - (c1 - c0) // 4] = False
+        his[:, (c1 - c0) // 4 : (c1 - c0) - (c1 - c0) // 4] = False
     else:
         hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV).astype(int)
         his &= ~((hsv[..., 0] >= 30) & (hsv[..., 0] <= 90) & (hsv[..., 1] > 50) & (hsv[..., 2] > 40))
@@ -686,6 +714,7 @@ def steadied(image: np.ndarray, calibration, seconds: float, step: int = 32) -> 
     """A frame as the calibration frame would show it: the camera turned since (drift.py), every pixel goes back
     to its place. The places are worked out every `step` pixels and drawn out in between."""
     import cv2
+
     height, width = image.shape[:2]
     scale = width / calibration.model.width
     ys, xs = np.arange(0, height + step, step), np.arange(0, width + step, step)
@@ -704,6 +733,7 @@ def empty_pitch(video: Path, cache: Path | None = None, calibration=None) -> np.
     no picture holds the whole pitch it sweeps, and the players are then looked at without being cut out of
     what is behind them (no arms, no feet: see `look`)."""
     import cv2
+
     moved = calibration is not None and getattr(calibration, "drift", None) is not None
     if moved and getattr(calibration.drift, "follows", False):
         return None
@@ -728,8 +758,8 @@ def empty_pitch(video: Path, cache: Path | None = None, calibration=None) -> np.
         return None
     stack = np.stack(frames)
     out = np.empty_like(frames[0])
-    for a in range(0, out.shape[0], 90):   # by strips: the median of the whole stack at once takes gigabytes
-        out[a:a + 90] = np.median(stack[:, a:a + 90], axis=0).astype(np.uint8)
+    for a in range(0, out.shape[0], 90):  # by strips: the median of the whole stack at once takes gigabytes
+        out[a : a + 90] = np.median(stack[:, a : a + 90], axis=0).astype(np.uint8)
     if cache is not None:
         cv2.imwrite(str(cache), out, [cv2.IMWRITE_JPEG_QUALITY, 95])
     return out
@@ -766,11 +796,12 @@ def read_looks(video: Path, plan: dict[int, list], empty: np.ndarray | None = No
     (empty_pitch), to cut the players out of what is behind them; `calibration` following a camera that moved:
     the empty pitch is then looked at where it moved to, around each box."""
     import cv2
+
     looks = {}
     capture = cv2.VideoCapture(str(video))
     fps = capture.get(cv2.CAP_PROP_FPS) or 25.0
     drift = getattr(calibration, "drift", None) if calibration is not None else None
-    at = 0   # the frame the next read gives
+    at = 0  # the frame the next read gives
     for frame_no in sorted(plan):
         if frame_no - at > SEEK_FRAMES:
             capture.set(cv2.CAP_PROP_POS_FRAMES, frame_no)
@@ -814,8 +845,14 @@ def save_looks(path: Path, looks: dict) -> Path:
                 bands[i, b] = looks[key][name]
         if looks[key].get("hist") is not None:
             hist[i] = looks[key]["hist"]
-    np.savez_compressed(path, version=np.array(LOOKS_VERSION), track=np.array([k[0] for k in keys], np.int64),
-                        frame=np.array([k[1] for k in keys], np.int64), bands=bands, hist=hist)
+    np.savez_compressed(
+        path,
+        version=np.array(LOOKS_VERSION),
+        track=np.array([k[0] for k in keys], np.int64),
+        frame=np.array([k[1] for k in keys], np.int64),
+        bands=bands,
+        hist=hist,
+    )
     return path
 
 
@@ -847,15 +884,17 @@ def clear_views(rows: np.ndarray, frames: dict, width: int, height: int) -> np.n
     `teams` cuts it into, so that looks read once serve again): tall enough, seen whole."""
     out, last = [], -1e9
     for row in rows:
-        if (row[1] - last >= SAMPLE_S and row[5] - row[3] >= MIN_BOX_PX
-                and whole(row[2:6], frames[int(row[0])], width, height)):
+        if (
+            row[1] - last >= SAMPLE_S
+            and row[5] - row[3] >= MIN_BOX_PX
+            and whole(row[2:6], frames[int(row[0])], width, height)
+        ):
             out.append(row)
             last = row[1]
     return np.array(out, float).reshape(-1, 6)
 
 
-def load_pieces(tracks_csv: Path, teams_csv: Path, calibration, video: Path | None = None,
-                log=None) -> list[Piece]:
+def load_pieces(tracks_csv: Path, teams_csv: Path, calibration, video: Path | None = None, log=None) -> list[Piece]:
     """The pieces of teams.csv that can be someone's (a team colour, a goalkeeper, a colour of its own), with where
     they start and end on the pitch and how they look (read from the video when given; looks already read are
     taken from looks.npz)."""
@@ -863,17 +902,17 @@ def load_pieces(tracks_csv: Path, teams_csv: Path, calibration, video: Path | No
     from .lens import heights
     from .stats import on_pitch
     from .teams import load_people, read
+
     rows, frames = load_people(tracks_csv)
     model = calibration.model
-    found, grid = [], {}   # found: (track, piece of teams.csv, its rows on the pitch, their metres, its clear views)
+    found, grid = [], {}  # found: (track, piece of teams.csv, its rows on the pitch, their metres, its clear views)
     for tid, pieces in read(teams_csv).items():
         if tid not in rows:
             continue
         r = rows[tid]
-        where = None   # where the track stands, legs hidden or not (ground.py)
+        where = None  # where the track stands, legs hidden or not (ground.py)
         for p in pieces:
-            if (p["role"] in ("sideline", "referee", "outsider")
-                    or p["group"] in ("other", "unknown", "sideline", "")):
+            if p["role"] in ("sideline", "referee", "outsider") or p["group"] in ("other", "unknown", "sideline", ""):
                 continue
             mine = (r[:, 0] >= p["first_frame"]) & (r[:, 0] <= p["last_frame"])
             part = r[mine]
@@ -882,8 +921,7 @@ def load_pieces(tracks_csv: Path, teams_csv: Path, calibration, video: Path | No
             if where is None:
                 where = place(calibration, r[:, 1], r[:, 2:6])[0]
             metres = where[mine]
-            inside = on_pitch(metres, calibration.length_m, calibration.width_m,
-                              goal_width_m=calibration.goal_width_m)
+            inside = on_pitch(metres, calibration.length_m, calibration.width_m, goal_width_m=calibration.goal_width_m)
             part, metres = part[inside], metres[inside]
             if len(part) < 2 or part[-1, 1] - part[0, 1] < MIN_PIECE_S:
                 continue
@@ -903,10 +941,11 @@ def load_pieces(tracks_csv: Path, teams_csv: Path, calibration, video: Path | No
                 plan[int(row[0])].append(((tid, int(row[0])), row[2:6]))
     if video and plan:
         if log:
-            log(f"looks to read in the video: {sum(len(v) for v in plan.values())} "
-                f"({len(looks)} read before, in {cache.name})")
-        looks.update(read_looks(video, plan, empty_pitch(video, tracks_csv.with_name(EMPTY), calibration),
-                                calibration))
+            log(
+                f"looks to read in the video: {sum(len(v) for v in plan.values())} "
+                f"({len(looks)} read before, in {cache.name})"
+            )
+        looks.update(read_looks(video, plan, empty_pitch(video, tracks_csv.with_name(EMPTY), calibration), calibration))
         save_looks(cache, looks)
     out = []
     for tid, p, part, metres, clear in found:
@@ -926,9 +965,18 @@ def load_pieces(tracks_csv: Path, teams_csv: Path, calibration, video: Path | No
             t = rows_[:, 1]
             first = p["first_frame"] if n == 0 else lo
             last = p["last_frame"] if n == len(edges) - 2 else hi - 1
-            piece = Piece(tid, first, last, p["group"], p["team"], float(t[0]), float(t[-1]),
-                          np.median(xy[t <= t[0] + END_S], axis=0), np.median(xy[t >= t[-1] - END_S], axis=0),
-                          float(t[-1] - t[0]))
+            piece = Piece(
+                tid,
+                first,
+                last,
+                p["group"],
+                p["team"],
+                float(t[0]),
+                float(t[-1]),
+                np.median(xy[t <= t[0] + END_S], axis=0),
+                np.median(xy[t >= t[-1] - END_S], axis=0),
+                float(t[-1] - t[0]),
+            )
             seen = (clear[:, 0] >= lo) & (clear[:, 0] < hi) if len(clear) else np.zeros(0, bool)
             piece.looks = summarise([x for x, ok in zip(mine, seen) if ok], [h for h, ok in zip(tall, seen) if ok])
             every = np.unique(np.r_[np.searchsorted(t, np.arange(t[0], t[-1], PATH_S)), len(t) - 1])
@@ -946,7 +994,7 @@ class Player:
     role: str
     pieces: list[Piece] = field(default_factory=list)
     name: str | None = None
-    number: int | None = None   # the shirt number read on the video (or given with the name in the match file)
+    number: int | None = None  # the shirt number read on the video (or given with the name in the match file)
 
     @property
     def seen_s(self) -> float:
@@ -970,8 +1018,10 @@ def anchored(pieces: list[Piece], names: dict[str, list[tuple[int, float | None]
         for track, at in anchors:
             mine = by_track.get(track, [])
             if at is not None:
+
                 def away(p):
                     return max(p.start_t - at, at - p.end_t, 0.0)
+
                 mine = sorted((p for p in mine if away(p) <= 1.0), key=lambda p: (away(p), -p.seen_s))[:1]
             if not mine:
                 missing.append((name, track, at))
@@ -982,7 +1032,7 @@ def anchored(pieces: list[Piece], names: dict[str, list[tuple[int, float | None]
     return dict(out), missing
 
 
-NUMBER = "#"   # a player known by his shirt number only is named "<team>#<number>" while the pieces are joined
+NUMBER = "#"  # a player known by his shirt number only is named "<team>#<number>" while the pieces are joined
 
 
 def numbered(pieces: list[Piece], config, taken: set = frozenset()) -> dict[str, list[Piece]]:
@@ -1004,9 +1054,11 @@ def numbered(pieces: list[Piece], config, taken: set = frozenset()) -> dict[str,
             del found[(team, number)]
     out = {}
     for team in team_ids:
-        mine = sorted(((sum(p.seen_s for p in chosen), number, chosen) for (t, number), chosen in found.items()
-                       if t == team), key=lambda x: (-len(x[2]), -x[0]))
-        for _, number, chosen in mine[:squad(config, team)]:
+        mine = sorted(
+            ((sum(p.seen_s for p in chosen), number, chosen) for (t, number), chosen in found.items() if t == team),
+            key=lambda x: (-len(x[2]), -x[0]),
+        )
+        for _, number, chosen in mine[: squad(config, team)]:
             listed = next((pl.name for pl in config.players if pl.team == team and pl.number == number), None)
             out[listed or f"{team}{NUMBER}{number}"] = chosen
     return out
@@ -1022,8 +1074,9 @@ def shirt_number(name: str | None, config) -> tuple[str | None, int | None]:
     return name, next((pl.number for pl in config.players if pl.name == name), None)
 
 
-def owner_said(pieces: list[Piece], config, names: dict | None = None, refusals: dict | None = None,
-               tags: dict | None = None) -> tuple[dict, dict, dict, set]:
+def owner_said(
+    pieces: list[Piece], config, names: dict | None = None, refusals: dict | None = None, tags: dict | None = None
+) -> tuple[dict, dict, dict, set]:
     """What names.yaml says of the pieces: {name: [pieces]}, id(piece) -> the team the owner gave it (a name of the
     match file, "@A"), id(piece) -> names it must not get, and the ids of the pieces said not to be a player.
     The pieces whose shirt number was read are named too (`numbered`), after the owner's."""
@@ -1031,7 +1084,7 @@ def owner_said(pieces: list[Piece], config, names: dict | None = None, refusals:
     named, _ = anchored(pieces, names or {})
     tagged, _ = anchored(pieces, tags or {})
     outsiders = {id(p) for p in tagged.get("none", [])}
-    forced = {}   # id(piece) -> the team the owner gave it, before its colour
+    forced = {}  # id(piece) -> the team the owner gave it, before its colour
     for team, chosen in tagged.items():
         if team in team_ids:
             forced.update({id(p): team for p in chosen})
@@ -1051,12 +1104,14 @@ def owner_said(pieces: list[Piece], config, names: dict | None = None, refusals:
     return named, forced, refused, outsiders
 
 
-def identify_match(pieces: list[Piece], config, names: dict | None = None, refusals: dict | None = None,
-                   tags: dict | None = None) -> tuple[list[Player], list[Piece]]:
+def identify_match(
+    pieces: list[Piece], config, names: dict | None = None, refusals: dict | None = None, tags: dict | None = None
+) -> tuple[list[Player], list[Piece]]:
     """The players of the match and the pieces left out: `identify` finds what each player looks like (the pieces
     it is sure of), then every piece is given again, all at once, to the player it fits (lineup.py). A team the
     first pass found short of players gets the missing ones, with no look yet."""
     from .lineup import lineup
+
     players, _ = identify(pieces, config, names, refusals, tags)
     named, forced, refused, outsiders = owner_said(pieces, config, names, refusals, tags)
     for team in config.teams:
@@ -1070,13 +1125,14 @@ def identify_match(pieces: list[Piece], config, names: dict | None = None, refus
                 players.append(have[-1])
     kept = [p for p in pieces if id(p) not in outsiders]
     found, left = lineup(kept, players, named, refused, forced)
-    for player in found:   # "A#7" was a name only to join the pieces: the player has a number, and no name yet
+    for player in found:  # "A#7" was a name only to join the pieces: the player has a number, and no name yet
         player.name, player.number = shirt_number(player.name, config)
     return found, left + [p for p in pieces if id(p) in outsiders]
 
 
-def identify(pieces: list[Piece], config, names: dict | None = None, refusals: dict | None = None,
-             tags: dict | None = None) -> tuple[list[Player], list[Piece]]:
+def identify(
+    pieces: list[Piece], config, names: dict | None = None, refusals: dict | None = None, tags: dict | None = None
+) -> tuple[list[Player], list[Piece]]:
     """Players per pool (a team, a goalkeeper colour, a colour of no team), and the pieces left out. `names` =
     names.yaml read by naming.read_names, `refusals` = the same with refused=True ("that piece is not this
     player"), `tags` = naming.read_tags ("@A": someone of team A, "@none": not a player)."""
@@ -1109,7 +1165,7 @@ def identify(pieces: list[Piece], config, names: dict | None = None, refusals: d
             same.pieces = sorted(same.pieces + player.pieces, key=lambda p: p.start_t)
             if same.team is None:
                 same.team = player.team
-    for player in merged:   # a name of the match file: that player's team, whatever the colours said
+    for player in merged:  # a name of the match file: that player's team, whatever the colours said
         team = config.team_of(player.name) if player.name else None
         if team:
             player.team = team
@@ -1118,11 +1174,23 @@ def identify(pieces: list[Piece], config, names: dict | None = None, refusals: d
 
 def write(path: Path, camera: str, players: list[Player], left_out: list[Piece]) -> Path:
     document = {
-        "format": "nitofoot.players", "version": 1, "camera": camera,
-        "players": [{"id": pl.id, "name": pl.name, "number": pl.number, "team": pl.team, "group": pl.group,
-                     "role": pl.role, "seen_s": round(pl.seen_s, 1),
-                     "height_m": None if pl.height is None else round(pl.height, 2),
-                     "pieces": [list(p.key) for p in pl.pieces]} for pl in players],
+        "format": "nitofoot.players",
+        "version": 1,
+        "camera": camera,
+        "players": [
+            {
+                "id": pl.id,
+                "name": pl.name,
+                "number": pl.number,
+                "team": pl.team,
+                "group": pl.group,
+                "role": pl.role,
+                "seen_s": round(pl.seen_s, 1),
+                "height_m": None if pl.height is None else round(pl.height, 2),
+                "pieces": [list(p.key) for p in pl.pieces],
+            }
+            for pl in players
+        ],
         "left_out": [[*p.key, p.group] for p in left_out],
     }
     path.write_text(json.dumps(document, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -1140,17 +1208,34 @@ def run(tracks_csv: Path, calibration, config, camera: str, video: Path | None =
         raise FileNotFoundError(f"{teams_csv} not found: run `football teams` first")
     from .drift import follow
     from .naming import read_names, read_tags
-    calibration = follow(calibration, tracks_csv.parent)   # the camera may have turned since it was calibrated
+
+    calibration = follow(calibration, tracks_csv.parent)  # the camera may have turned since it was calibrated
     pieces = load_pieces(tracks_csv, teams_csv, calibration, video, log=log)
     from .numbers import run as read_numbers
     from .teams import load_people
-    numbers = read_numbers(tracks_csv, video, [p for p in pieces if p.team in {t.id for t in config.teams}],
-                           *load_people(tracks_csv), calibration.model.width, calibration.model.height, log=log)
+
+    numbers = read_numbers(
+        tracks_csv,
+        video,
+        [p for p in pieces if p.team in {t.id for t in config.teams}],
+        *load_people(tracks_csv),
+        calibration.model.width,
+        calibration.model.height,
+        log=log,
+    )
     names = read_names(tracks_csv.with_name("names.yaml"), [t.id for t in config.teams])
     refusals = read_names(tracks_csv.with_name("names.yaml"), [t.id for t in config.teams], refused=True)
     tags = read_tags(tracks_csv.with_name("names.yaml"))
     players, left_out = identify_match(pieces, config, names, refusals, tags)
-    players = [p for p in players if p.pieces]   # a player of the match file this camera never saw: not written
+    players = [p for p in players if p.pieces]  # a player of the match file this camera never saw: not written
     out = write(tracks_csv.with_name("players.json"), camera, players, left_out)
-    return {"path": out, "players": players, "left_out": left_out, "pieces": len(pieces), "names": names,
-            "tags": tags, "missing": anchored(pieces, names)[1] + anchored(pieces, tags)[1], "numbers": numbers}
+    return {
+        "path": out,
+        "players": players,
+        "left_out": left_out,
+        "pieces": len(pieces),
+        "names": names,
+        "tags": tags,
+        "missing": anchored(pieces, names)[1] + anchored(pieces, tags)[1],
+        "numbers": numbers,
+    }

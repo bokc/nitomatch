@@ -4,6 +4,7 @@ written in match.json (`definitions`), so an app knows what a "sprint" meant for
 
 People whose feet are mostly off the pitch (neighbouring pitches, benches, spectators) are left out.
 """
+
 import csv
 from collections import defaultdict
 from pathlib import Path
@@ -14,18 +15,18 @@ from .pitch import Calibration
 
 MAX_SPEED = 10.0  # m/s: faster jumps are tracking errors, not sprints (Usain Bolt peaks around 12.4)
 DEFINITIONS = {
-    "sprint_kmh": 18.0,              # a sprint: faster than this...
-    "sprint_min_s": 1.0,             # ...for at least this long
-    "high_intensity_kmh": 15.0,      # distance covered faster than this
-    "top_speed_window_s": 1.0,       # top speed = best average over this window
+    "sprint_kmh": 18.0,  # a sprint: faster than this...
+    "sprint_min_s": 1.0,  # ...for at least this long
+    "high_intensity_kmh": 15.0,  # distance covered faster than this
+    "top_speed_window_s": 1.0,  # top speed = best average over this window
     "heatmap_cell_m": 1.0,
-    "goal_zone_m": [4.0, 8.0],       # in goal = within this depth from a goal line, this wide around the goal...
-    "goalkeeper_min_s": 20.0,        # ...for at least this long (then left out of the heatmap)
-    "on_pitch_share": 0.5,           # a track with less of its time on the pitch is someone else
-    "position_smoothing_s": 0.4,     # moving average of the positions (about 1 Hz) against box jitter
+    "goal_zone_m": [4.0, 8.0],  # in goal = within this depth from a goal line, this wide around the goal...
+    "goalkeeper_min_s": 20.0,  # ...for at least this long (then left out of the heatmap)
+    "on_pitch_share": 0.5,  # a track with less of its time on the pitch is someone else
+    "position_smoothing_s": 0.4,  # moving average of the positions (about 1 Hz) against box jitter
 }
-SPEED_S = 0.5    # moving average of the speed before looking for sprints
-GAP_S = 0.5      # a longer hole in a track breaks a run (no sprint across it)
+SPEED_S = 0.5  # moving average of the speed before looking for sprints
+GAP_S = 0.5  # a longer hole in a track breaks a run (no sprint across it)
 SEEN_GAP_S = 1.5  # a longer hole is a player unseen by the camera: not time seen, positions not smoothed across
 
 
@@ -46,21 +47,29 @@ def load_tracks(path: Path) -> dict[int, np.ndarray]:
     return {tid: rows[:, 1:] for tid, rows in load_frames(path).items()}
 
 
-GOAL_BACK_M = 3.0   # a goalkeeper standing in his goal is measured up to this far behind the goal line: far from a
+GOAL_BACK_M = 3.0  # a goalkeeper standing in his goal is measured up to this far behind the goal line: far from a
 #                     low camera a pixel is 30 cm or more (23 Nov match: the far goalkeeper was "off the pitch",
 #                     so nobody, 9 minutes out of 54)
 
 
-def on_pitch(metres: np.ndarray, length_m: float, width_m: float, margin: float = 1.0,
-             goal_width_m: float | None = None) -> np.ndarray:
+def on_pitch(
+    metres: np.ndarray, length_m: float, width_m: float, margin: float = 1.0, goal_width_m: float | None = None
+) -> np.ndarray:
     """True where the feet are on the pitch (NaN = above the horizon = not on it). With `goal_width_m`, in a goal
     too: behind a goal line between the posts, up to GOAL_BACK_M."""
     with np.errstate(invalid="ignore"):
-        inside = ((metres[:, 0] > -margin) & (metres[:, 0] < length_m + margin) &
-                  (metres[:, 1] > -margin) & (metres[:, 1] < width_m + margin))
+        inside = (
+            (metres[:, 0] > -margin)
+            & (metres[:, 0] < length_m + margin)
+            & (metres[:, 1] > -margin)
+            & (metres[:, 1] < width_m + margin)
+        )
         if goal_width_m:
-            inside |= ((np.abs(metres[:, 1] - width_m / 2) < goal_width_m / 2 + margin)
-                       & (metres[:, 0] > -GOAL_BACK_M) & (metres[:, 0] < length_m + GOAL_BACK_M))
+            inside |= (
+                (np.abs(metres[:, 1] - width_m / 2) < goal_width_m / 2 + margin)
+                & (metres[:, 0] > -GOAL_BACK_M)
+                & (metres[:, 0] < length_m + GOAL_BACK_M)
+            )
     return inside
 
 
@@ -88,8 +97,9 @@ def _runs(flags: np.ndarray) -> list[tuple[int, int]]:
     return list(zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)))
 
 
-def in_goal(times: np.ndarray, metres: np.ndarray, length_m: float, width_m: float,
-            definitions: dict = DEFINITIONS) -> np.ndarray:
+def in_goal(
+    times: np.ndarray, metres: np.ndarray, length_m: float, width_m: float, definitions: dict = DEFINITIONS
+) -> np.ndarray:
     """True on the samples of a goalkeeper period: in the same goal zone for at least goalkeeper_min_s.
     Provisional rule until `teams` knows each player's own goal and the clicked penalty area."""
     depth, wide = definitions["goal_zone_m"]
@@ -107,17 +117,30 @@ def heatmap(times: np.ndarray, metres: np.ndarray, length_m: float, width_m: flo
     """Share of the time spent in each cell (rows along y, columns along x); None when no time at all."""
     weights = np.minimum(np.diff(times, append=times[-1]), GAP_S)
     nx, ny = int(np.ceil(length_m / cell)), int(np.ceil(width_m / cell))
-    grid, _, _ = np.histogram2d(np.clip(metres[:, 1], 0, width_m - 1e-6), np.clip(metres[:, 0], 0, length_m - 1e-6),
-                                bins=(ny, nx), range=((0, ny * cell), (0, nx * cell)), weights=weights)
+    grid, _, _ = np.histogram2d(
+        np.clip(metres[:, 1], 0, width_m - 1e-6),
+        np.clip(metres[:, 0], 0, length_m - 1e-6),
+        bins=(ny, nx),
+        range=((0, ny * cell), (0, nx * cell)),
+        weights=weights,
+    )
     total = grid.sum()
     return grid / total if total > 0 else None
 
 
-def track_stats(times: np.ndarray, metres: np.ndarray, length_m: float, width_m: float,
-                definitions: dict = DEFINITIONS) -> dict:
+def track_stats(
+    times: np.ndarray, metres: np.ndarray, length_m: float, width_m: float, definitions: dict = DEFINITIONS
+) -> dict:
     """Stats of one track. `heatmap` (array or None) is kept apart from the scalar stats by the export."""
-    empty = {"distance_m": 0.0, "top_speed_kmh": 0.0, "time_seen_s": 0.0, "sprints": 0,
-             "high_intensity_distance_m": 0.0, "time_in_goal_s": 0.0, "heatmap": None}
+    empty = {
+        "distance_m": 0.0,
+        "top_speed_kmh": 0.0,
+        "time_seen_s": 0.0,
+        "sprints": 0,
+        "high_intensity_distance_m": 0.0,
+        "time_in_goal_s": 0.0,
+        "heatmap": None,
+    }
     inside = on_pitch(metres, length_m, width_m)
     times, metres = times[inside], metres[inside]
     if len(times) < 2:
@@ -125,26 +148,32 @@ def track_stats(times: np.ndarray, metres: np.ndarray, length_m: float, width_m:
     # smoothed piece by piece: a player unseen for a while (several pieces joined by `identify`) is not averaged
     # across the hole
     cuts = np.flatnonzero(np.diff(times) > SEEN_GAP_S) + 1
-    metres = np.concatenate([smooth(m, _samples(t, definitions["position_smoothing_s"]))
-                             for m, t in zip(np.split(metres, cuts), np.split(times, cuts))])
+    metres = np.concatenate(
+        [
+            smooth(m, _samples(t, definitions["position_smoothing_s"]))
+            for m, t in zip(np.split(metres, cuts), np.split(times, cuts))
+        ]
+    )
     dt = np.diff(times)
     step = np.linalg.norm(np.diff(metres, axis=0), axis=1)
     with np.errstate(divide="ignore", invalid="ignore"):
         speed = np.where(dt > 0, step / dt, np.inf)
     ok = (dt > 0) & (speed <= MAX_SPEED)
-    seen = ok & (dt <= SEEN_GAP_S)   # a longer hole counts for the distance (at least that), not as time seen
+    seen = ok & (dt <= SEEN_GAP_S)  # a longer hole counts for the distance (at least that), not as time seen
     goal = in_goal(times, metres, length_m, width_m, definitions)
     # speeds, smoothed inside each continuous stretch (a hole or an impossible jump breaks it)
     smoothed = np.zeros(len(dt))
     best = 0.0
     for start, end in _runs(ok & (dt <= GAP_S)):
         part = speed[start:end]
-        smoothed[start:end] = smooth(part, _samples(times[start:end + 1], SPEED_S))
-        window = _samples(times[start:end + 1], definitions["top_speed_window_s"])
+        smoothed[start:end] = smooth(part, _samples(times[start : end + 1], SPEED_S))
+        window = _samples(times[start : end + 1], definitions["top_speed_window_s"])
         if len(part) >= window:
             best = max(best, float(np.convolve(part, np.ones(window) / window, "valid").max()))
-    sprints = sum(dt[s:e].sum() >= definitions["sprint_min_s"] - 1e-9
-                  for s, e in _runs(ok & (smoothed > definitions["sprint_kmh"] / 3.6)))
+    sprints = sum(
+        dt[s:e].sum() >= definitions["sprint_min_s"] - 1e-9
+        for s, e in _runs(ok & (smoothed > definitions["sprint_kmh"] / 3.6))
+    )
     fast = ok & (smoothed > definitions["high_intensity_kmh"] / 3.6)
     field = ~goal
     return {
@@ -155,45 +184,53 @@ def track_stats(times: np.ndarray, metres: np.ndarray, length_m: float, width_m:
         "high_intensity_distance_m": round(float(step[fast].sum()), 1),
         "time_in_goal_s": round(float(dt[seen & goal[:-1] & goal[1:]].sum()), 1),
         "heatmap": heatmap(times[field], metres[field], length_m, width_m, definitions["heatmap_cell_m"])
-        if field.sum() >= 2 else None,
+        if field.sum() >= 2
+        else None,
     }
 
 
-def compute(tracks_csv: Path, calibration: Calibration, min_seen_s: float = 5.0,
-            definitions: dict = DEFINITIONS) -> tuple[dict[int, dict], dict]:
+def compute(
+    tracks_csv: Path, calibration: Calibration, min_seen_s: float = 5.0, definitions: dict = DEFINITIONS
+) -> tuple[dict[int, dict], dict]:
     """Stats per track kept, and how many tracks were kept or left out (off the pitch, too short)."""
     from .drift import follow
-    calibration = follow(calibration, tracks_csv.parent)   # the camera may have turned since it was calibrated
+
+    calibration = follow(calibration, tracks_csv.parent)  # the camera may have turned since it was calibrated
     out, counts = {}, {"kept": 0, "off_pitch": 0, "short": 0}
     for tid, rows in load_tracks(tracks_csv).items():
         metres = calibration.to_pitch(rows[:, 1:3], rows[:, 0])  # NaN above the horizon: off the pitch
         if on_pitch(metres, calibration.length_m, calibration.width_m).mean() < definitions["on_pitch_share"]:
-            counts["off_pitch"] += 1     # neighbouring pitch, bench, spectators
+            counts["off_pitch"] += 1  # neighbouring pitch, bench, spectators
             continue
         stats = track_stats(rows[:, 0], metres, calibration.length_m, calibration.width_m, definitions)
         if stats["time_seen_s"] < min_seen_s:
-            counts["short"] += 1         # fleeting tracks: false detections, bits of a hidden player
+            counts["short"] += 1  # fleeting tracks: false detections, bits of a hidden player
             continue
         out[tid] = stats
         counts["kept"] += 1
     return out, counts
 
 
-def compute_players(tracks_csv: Path, calibration: Calibration, players: list[dict],
-                    definitions: dict = DEFINITIONS) -> dict[str, dict]:
+def compute_players(
+    tracks_csv: Path, calibration: Calibration, players: list[dict], definitions: dict = DEFINITIONS
+) -> dict[str, dict]:
     """Stats per player of players.json (written by `identify`): all their pieces of tracks, in time order."""
     from .drift import follow
+
     calibration = follow(calibration, tracks_csv.parent)
     rows = load_frames(tracks_csv)
     out = {}
     for player in players:
-        parts = [rows[tid][(rows[tid][:, 0] >= first) & (rows[tid][:, 0] <= last)]
-                 for tid, first, last in player["pieces"] if tid in rows]
+        parts = [
+            rows[tid][(rows[tid][:, 0] >= first) & (rows[tid][:, 0] <= last)]
+            for tid, first, last in player["pieces"]
+            if tid in rows
+        ]
         if not parts:
             continue
         joined = np.concatenate(parts)
         joined = joined[np.argsort(joined[:, 1], kind="stable")]
-        joined = joined[np.r_[True, np.diff(joined[:, 1]) > 0]]   # two pieces overlapping a few frames: one row
+        joined = joined[np.r_[True, np.diff(joined[:, 1]) > 0]]  # two pieces overlapping a few frames: one row
         metres = calibration.to_pitch(joined[:, 2:4], joined[:, 1])
         out[player["id"]] = track_stats(joined[:, 1], metres, calibration.length_m, calibration.width_m, definitions)
     return out
@@ -202,6 +239,7 @@ def compute_players(tracks_csv: Path, calibration: Calibration, players: list[di
 def draw_heatmaps(players: list[dict], length_m: float, width_m: float, px_per_m: int = 8):
     """One small pitch per player of match.json, warmer where they spent more time (preview image)."""
     import cv2
+
     tiles = []
     h, w = int(round(width_m * px_per_m)), int(round(length_m * px_per_m))
     for player in players:
@@ -210,8 +248,9 @@ def draw_heatmaps(players: list[dict], length_m: float, width_m: float, px_per_m
         if share:
             grid = np.array(share, float)
             level = np.uint8(255 * np.sqrt(grid / grid.max()))
-            tile[20:20 + h, 4:4 + w] = cv2.applyColorMap(cv2.resize(level, (w, h), interpolation=cv2.INTER_NEAREST),
-                                                         cv2.COLORMAP_INFERNO)
+            tile[20 : 20 + h, 4 : 4 + w] = cv2.applyColorMap(
+                cv2.resize(level, (w, h), interpolation=cv2.INTER_NEAREST), cv2.COLORMAP_INFERNO
+            )
         cv2.rectangle(tile, (4, 20), (4 + w - 1, 20 + h - 1), (200, 200, 200), 1)
         cv2.line(tile, (4 + w // 2, 20), (4 + w // 2, 20 + h - 1), (200, 200, 200), 1)
         stats = player["stats"]
@@ -223,4 +262,4 @@ def draw_heatmaps(players: list[dict], length_m: float, width_m: float, px_per_m
     columns = min(4, len(tiles))
     while len(tiles) % columns:
         tiles.append(np.full_like(tiles[0], 30))
-    return np.concatenate([np.concatenate(tiles[i:i + columns], axis=1) for i in range(0, len(tiles), columns)])
+    return np.concatenate([np.concatenate(tiles[i : i + columns], axis=1) for i in range(0, len(tiles), columns)])

@@ -42,7 +42,8 @@ const max = computed(() => {
 const x = (k: number) => L + (k + 0.5) * ((W.value - L - R.value) / n.value)
 const y = (v: number) => T + (1 - v / max.value) * (H - T - B)
 const ticks = computed(() => [0, 0.5, 1].map((f) => Math.round(max.value * f)))
-const path = (values: number[]) => values.map((v, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+const path = (values: number[]) =>
+  values.map((v, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
 // end labels only when they stay apart; else the legend does the naming
 const ends = computed(() => {
   const list = props.series.map((s, i) => ({ i, s, y: y(s.values.at(-1) ?? 0) })).sort((a, b) => a.y - b.y)
@@ -95,7 +96,14 @@ const move = (e: MouseEvent) => {
         stroke-linejoin="round"
         stroke-linecap="round"
       />
-      <text v-for="e in ends" :key="'e' + e.i" :x="x(e.s.values.length - 1) + 8" :y="e.y + 4" font-size="12" :fill="c.ink2">
+      <text
+        v-for="e in ends"
+        :key="'e' + e.i"
+        :x="x(e.s.values.length - 1) + 8"
+        :y="e.y + 4"
+        font-size="12"
+        :fill="c.ink2"
+      >
         {{ e.s.label.slice(0, 10) }}
       </text>
       <g v-if="hover">

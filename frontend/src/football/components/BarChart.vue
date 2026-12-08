@@ -54,7 +54,11 @@ const bar = (v: number, y: number) => {
 const tip = ref<{ x: number; y: number; text: string } | null>(null)
 const show = (e: MouseEvent, r: BarRow) => {
   const team = props.teams.find((x) => x.id === r.team)?.name || t('football.noTeam')
-  tip.value = { x: e.clientX + 12, y: e.clientY + 12, text: `${r.label} · ${team}\n${metricLabel(props.metric.key)}: ${withUnit(r.value, props.metric)}` }
+  tip.value = {
+    x: e.clientX + 12,
+    y: e.clientY + 12,
+    text: `${r.label} · ${team}\n${metricLabel(props.metric.key)}: ${withUnit(r.value, props.metric)}`,
+  }
 }
 </script>
 
@@ -85,7 +89,9 @@ const show = (e: MouseEvent, r: BarRow) => {
         </text>
       </g>
     </svg>
-    <div v-if="tip" class="tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px', whiteSpace: 'pre-line' }">{{ tip.text }}</div>
+    <div v-if="tip" class="tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px', whiteSpace: 'pre-line' }">
+      {{ tip.text }}
+    </div>
   </div>
 </template>
 

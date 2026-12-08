@@ -1,4 +1,5 @@
 """Step `scoreboard`: the score of a synthetic banner, found from how its digits change (no reading)."""
+
 import json
 
 import numpy as np
@@ -15,15 +16,15 @@ def banner_cells(seconds=240, rate=2.0, away=(170, 190)):
     T = int(seconds * rate)
     times = np.arange(T) / rate
     cells = np.full((T, 6, 40), 30.0) + rng.normal(0, 0.3, (T, 6, 40))
-    cells[:, :2] = rng.uniform(40, 200, (T, 2, 40))                       # the pitch
-    glyphs = rng.uniform(80, 250, (6, 4, 3))                              # a picture per digit value
+    cells[:, :2] = rng.uniform(40, 200, (T, 2, 40))  # the pitch
+    glyphs = rng.uniform(80, 250, (6, 4, 3))  # a picture per digit value
     for k, t in enumerate(times):
-        cells[k, 2:, 18:22] = 60 + 40 * ((int(t) * 7 + np.arange(16).reshape(4, 4)) % 5)   # seconds
-        cells[k, 2:, 16] = 60 + 30 * (int(t // 60) % 4)                                      # minutes
+        cells[k, 2:, 18:22] = 60 + 40 * ((int(t) * 7 + np.arange(16).reshape(4, 4)) % 5)  # seconds
+        cells[k, 2:, 16] = 60 + 30 * (int(t // 60) % 4)  # minutes
         cells[k, 2:, 4:7] = glyphs[int(t >= 50) + int(t >= 130)]
         cells[k, 2:, 32:35] = glyphs[3 + int(t >= 90) + int(t >= 180)]
     gap = (times >= away[0]) & (times < away[1])
-    cells[gap, 2:] = rng.uniform(0, 255, (int(gap.sum()), 4, 40))         # the advert
+    cells[gap, 2:] = rng.uniform(0, 255, (int(gap.sum()), 4, 40))  # the advert
     return np.clip(cells, 0, 255).astype(np.uint8)
 
 
@@ -51,6 +52,7 @@ def test_a_steady_pace_is_a_clock_not_goals():
 def score_video(path, seconds=160, fps=10.0, goals_left=(40, 100), goals_right=(70,)):
     """A small video of a complex: a pitch with people moving, a banner with the clock and the score."""
     import cv2
+
     rng = np.random.default_rng(3)
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), fps, (320, 180))
     for k in range(int(seconds * fps)):
@@ -61,11 +63,13 @@ def score_video(path, seconds=160, fps=10.0, goals_left=(40, 100), goals_right=(
             cv2.rectangle(image, (int(x), int(y)), (int(x) + 8, int(y) + 20), (230, 230, 230), -1)
         cv2.rectangle(image, (0, 140), (320, 180), (20, 20, 20), -1)
         clock = int(600 + t)
-        cv2.putText(image, f"{clock // 60:02d}:{clock % 60:02d}", (115, 172), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
-                    (255, 255, 255), 2)
+        cv2.putText(
+            image, f"{clock // 60:02d}:{clock % 60:02d}", (115, 172), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2
+        )
         for x, goals in ((30, goals_left), (270, goals_right)):
-            cv2.putText(image, str(sum(t >= g for g in goals)), (x, 172), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
-                        (255, 255, 255), 2)
+            cv2.putText(
+                image, str(sum(t >= g for g in goals)), (x, 172), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2
+            )
         writer.write(image)
     writer.release()
     return path
@@ -80,12 +84,13 @@ def test_the_score_of_a_video(tmp_path):
     out = sb.write(tmp_path / "run" / "scoreboard.json", board, video, "cam1")
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["found"] and data["camera"] == "cam1" and data["score"] == [2, 1]
-    later = sb.load(out, offset_s=5.0)   # in match time: the camera's offset added
+    later = sb.load(out, offset_s=5.0)  # in match time: the camera's offset added
     assert abs(later["sides"][0]["changes"][0] - left.changes[0] - 5.0) < 1e-6
 
 
 def test_a_video_without_banner(tmp_path):
     import cv2
+
     path = tmp_path / "plain.avi"
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 10.0, (160, 90))
     rng = np.random.default_rng(4)
@@ -105,6 +110,7 @@ def test_where_nothing_ticks_the_clock_is_looked_for_briefly(tmp_path, monkeypat
     import cv2
 
     from nitomatch.sports.football import sync
+
     path = tmp_path / "plain.avi"
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 1.0, (64, 36))
     for _ in range(seconds):
@@ -121,6 +127,7 @@ def test_the_camera_showing_the_score_is_found(tmp_path):
     import cv2
 
     from nitomatch.sports.football.cli import main
+
     phone = tmp_path / "phone.avi"
     writer = cv2.VideoWriter(str(phone), cv2.VideoWriter_fourcc(*"MJPG"), 10.0, (160, 90))
     rng = np.random.default_rng(7)
@@ -129,8 +136,11 @@ def test_the_camera_showing_the_score_is_found(tmp_path):
     writer.release()
     score_video(tmp_path / "complex.avi")
     sheet = tmp_path / "match.yaml"
-    sheet.write_text("cameras:\n  - {id: phone, file: phone.avi}\n  - {id: complex, file: complex.avi, offset_s: 2}\n"
-                     "teams:\n  - {id: A, name: Blancs, colour: white}\n  - {id: B, name: Autres}\n", encoding="utf-8")
+    sheet.write_text(
+        "cameras:\n  - {id: phone, file: phone.avi}\n  - {id: complex, file: complex.avi, offset_s: 2}\n"
+        "teams:\n  - {id: A, name: Blancs, colour: white}\n  - {id: B, name: Autres}\n",
+        encoding="utf-8",
+    )
     main(["scoreboard", "--match", str(sheet), "-o", str(tmp_path / "scoreboard.json")])
     data = json.loads((tmp_path / "scoreboard.json").read_text(encoding="utf-8"))
     assert data["found"] and data["camera"] == "complex" and data["score"] == [2, 1]

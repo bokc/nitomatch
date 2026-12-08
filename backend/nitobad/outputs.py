@@ -9,6 +9,7 @@ old video, or half a video.
 A run that corrects the results without drawing the video again (`keep`) leaves the video of
 the previous run where it is: the job then says that its video is older than its statistics.
 """
+
 from __future__ import annotations
 
 import shutil

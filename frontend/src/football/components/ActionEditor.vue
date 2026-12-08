@@ -33,10 +33,14 @@ const { t } = useI18n()
 
 const NOBODY = '-'
 const e = props.event
-const named = computed(() => props.players.filter((p) => p.name).sort((a, b) => (a.name as string).localeCompare(b.name as string)))
+const named = computed(() =>
+  props.players.filter((p) => p.name).sort((a, b) => (a.name as string).localeCompare(b.name as string)),
+)
 const nameOf = (id: string | undefined | null) => props.players.find((p) => p.id === id)?.name || ''
 const teamOf = (name: string) => named.value.find((p) => p.name === name)?.team ?? null
-const byTeam = computed(() => props.teams.map((team) => ({ team, players: named.value.filter((p) => p.team === team.id) })))
+const byTeam = computed(() =>
+  props.teams.map((team) => ({ team, players: named.value.filter((p) => p.team === team.id) })),
+)
 /** the save found right after a shot, by the other team */
 const savedAfter = (shot: MatchEvent) =>
   props.events.find((s) => s.type === 'save' && s.team !== shot.team && s.t - shot.t >= -0.5 && s.t - shot.t <= 3)
@@ -64,7 +68,9 @@ const scoringTeam = computed(() => (who.value ? teamOf(who.value) : e ? (e.team 
 const mates = computed(() => named.value.filter((p) => p.team === scoringTeam.value && p.name !== who.value))
 const opponents = computed(() => named.value.filter((p) => p.team !== scoringTeam.value))
 const needsWho = computed(() => shown.value === 'pass' || (!e && shown.value !== 'goal'))
-const canSave = computed(() => (!needsWho.value || !!who.value) && (named.value.length > 0 || (!e && shown.value === 'goal')))
+const canSave = computed(
+  () => (!needsWho.value || !!who.value) && (named.value.length > 0 || (!e && shown.value === 'goal')),
+)
 
 function build(): Correction {
   const base: Correction = { t: at.value, kind: shown.value, player: who.value || null }
@@ -100,13 +106,17 @@ const notOne = () => e && emit('save', [{ t: e.t, kind: 'none', what: e.type }])
     <p v-if="!named.length" class="notice warn small">{{ t('football.fix.needNames') }}</p>
 
     <div v-if="!e" class="seg sm" role="group" :aria-label="t('football.actions.kind')">
-      <button v-for="k in ACTION_KINDS" :key="k" type="button" :class="{ on: kind === k }" @click="kind = k">{{ t(`football.fix.kind.${k}`) }}</button>
+      <button v-for="k in ACTION_KINDS" :key="k" type="button" :class="{ on: kind === k }" @click="kind = k">
+        {{ t(`football.fix.kind.${k}`) }}
+      </button>
     </div>
 
     <label class="field">
       <span>{{ t(`football.fix.who.${shown}`) }}</span>
       <select v-model="who">
-        <option value="">{{ needsWho ? t('football.fix.choose') : e ? t('football.fix.asFound') : t('football.fix.unknown') }}</option>
+        <option value="">
+          {{ needsWho ? t('football.fix.choose') : e ? t('football.fix.asFound') : t('football.fix.unknown') }}
+        </option>
         <optgroup v-for="g in byTeam" :key="g.team.id" :label="g.team.name || g.team.id">
           <option v-for="p in g.players" :key="p.id" :value="p.name">{{ p.name }}</option>
         </optgroup>
@@ -117,7 +127,9 @@ const notOne = () => e && emit('save', [{ t: e.t, kind: 'none', what: e.type }])
       <div v-if="!e && !who" class="field">
         <span>{{ t('football.team') }}</span>
         <div class="seg sm" role="group">
-          <button v-for="x in teams" :key="x.id" type="button" :class="{ on: team === x.id }" @click="team = x.id">{{ x.name || x.id }}</button>
+          <button v-for="x in teams" :key="x.id" type="button" :class="{ on: team === x.id }" @click="team = x.id">
+            {{ x.name || x.id }}
+          </button>
         </div>
       </div>
       <label class="field">
@@ -142,8 +154,12 @@ const notOne = () => e && emit('save', [{ t: e.t, kind: 'none', what: e.type }])
       <div class="field" :class="{ off: !onTarget }">
         <span>{{ t('football.fix.saved') }}</span>
         <div class="seg sm" role="group">
-          <button type="button" :disabled="!onTarget" :class="{ on: onTarget && saved }" @click="saved = true">{{ t('football.fix.yes') }}</button>
-          <button type="button" :disabled="!onTarget" :class="{ on: onTarget && !saved }" @click="saved = false">{{ t('football.fix.no') }}</button>
+          <button type="button" :disabled="!onTarget" :class="{ on: onTarget && saved }" @click="saved = true">
+            {{ t('football.fix.yes') }}
+          </button>
+          <button type="button" :disabled="!onTarget" :class="{ on: onTarget && !saved }" @click="saved = false">
+            {{ t('football.fix.no') }}
+          </button>
         </div>
       </div>
       <label class="field" :class="{ off: !onTarget || !saved }">
@@ -166,10 +182,19 @@ const notOne = () => e && emit('save', [{ t: e.t, kind: 'none', what: e.type }])
     </label>
 
     <template v-if="e" #more>
-      <button v-if="e.type === 'shot'" type="button" class="btn sm" :class="{ primary: wasPass }" :aria-pressed="wasPass" @click="wasPass = !wasPass">
+      <button
+        v-if="e.type === 'shot'"
+        type="button"
+        class="btn sm"
+        :class="{ primary: wasPass }"
+        :aria-pressed="wasPass"
+        @click="wasPass = !wasPass"
+      >
         {{ t('football.fix.wasPass') }}
       </button>
-      <button type="button" class="btn sm ghost danger" :disabled="saving" @click="notOne">✕ {{ t(`football.fix.not.${e.type}`) }}</button>
+      <button type="button" class="btn sm ghost danger" :disabled="saving" @click="notOne">
+        ✕ {{ t(`football.fix.not.${e.type}`) }}
+      </button>
     </template>
   </EditorFrame>
 </template>

@@ -2,6 +2,7 @@
 
 Runs on the graphics card when there is one PyTorch can use, or on the CPU for quick tests: see hardware.py.
 """
+
 import csv
 from collections import defaultdict
 from pathlib import Path
@@ -18,6 +19,7 @@ def _precision(half: bool) -> dict:
     if not half:
         return {}
     from ultralytics.cfg import DEFAULT_CFG_DICT
+
     return {"quantize": 16} if "quantize" in DEFAULT_CFG_DICT else {"half": True}
 
 
@@ -41,7 +43,8 @@ def _on_card_predictor():
             # the stock pre_transform's choice: the smallest rectangle when the frames have one size
             auto = bool(self.args.rect) and not self.scale_fill and self.model.format == "pt"
             p = LetterBox(self.imgsz, auto=auto, scale_fill=self.scale_fill, stride=self.model.stride).get_params(
-                {"img": im[0]})
+                {"img": im[0]}
+            )
             h, w = im[0].shape[:2]
             x = torch.empty((len(im), h, w, 3), dtype=torch.uint8, device=self.device)
             for i, frame in enumerate(im):
@@ -66,6 +69,7 @@ def people(video: Path, frames: int = 24, conf: float = 0.4) -> list[list[float]
     from ultralytics import YOLO
 
     from .hardware import resolve, weights
+
     profile = resolve("auto")
     detector = YOLO(weights(profile.model))
     capture = cv2.VideoCapture(str(video))
@@ -76,8 +80,15 @@ def people(video: Path, frames: int = 24, conf: float = 0.4) -> list[list[float]
         ok, frame = capture.read()
         if not ok:
             continue
-        result = detector.predict(frame, classes=[PERSON], conf=conf, imgsz=profile.imgsz, device=profile.device,
-                                  verbose=False, **_precision(profile.half))[0]
+        result = detector.predict(
+            frame,
+            classes=[PERSON],
+            conf=conf,
+            imgsz=profile.imgsz,
+            device=profile.device,
+            verbose=False,
+            **_precision(profile.half),
+        )[0]
         boxes.extend(result.boxes.xyxy.tolist())
     capture.release()
     return boxes
@@ -85,14 +96,23 @@ def people(video: Path, frames: int = 24, conf: float = 0.4) -> list[list[float]
 
 def frame_count(video: Path) -> int:
     import cv2
+
     capture = cv2.VideoCapture(str(video))
     count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
     capture.release()
     return count
 
 
-def detect(video, out_csv: Path, model: str = "yolo11m.pt", conf: float = DETECT_MIN_CONF, imgsz: int = 1280,
-           stride: int = 1, device: str | None = None, half: bool = False) -> Path:
+def detect(
+    video,
+    out_csv: Path,
+    model: str = "yolo11m.pt",
+    conf: float = DETECT_MIN_CONF,
+    imgsz: int = 1280,
+    stride: int = 1,
+    device: str | None = None,
+    half: bool = False,
+) -> Path:
     """Writes every person and ball box scoring at least `conf` to out_csv (detections.csv), without tracking.
     stride = analyse 1 frame out of `stride` (2 halves the time; `frame` and `time` stay those of the video).
     video = one video, or the pieces of one recording in order (the chapters of an action camera, or their
@@ -102,15 +122,17 @@ def detect(video, out_csv: Path, model: str = "yolo11m.pt", conf: float = DETECT
     from ultralytics import YOLO
 
     from .video import pieces
+
     videos = pieces(video)
     from .hardware import weights
+
     detector = YOLO(weights(model))  # downloaded on first use, into NitoMatch's models folder
     # frames letterboxed on the card named (the profiles name one); channels-last memory, the layout its tensor cores
     # read best, only where half precision is proven (CUDA, ROCm)
     on_card = {"predictor": _on_card_predictor(), "channels_last": half} if device not in (None, "cpu") else {}
     fps = cv2.VideoCapture(str(videos[0])).get(cv2.CAP_PROP_FPS) or 25.0
     out_csv.parent.mkdir(parents=True, exist_ok=True)
-    part = out_csv.with_name(out_csv.name + ".part")   # renamed at the end: a stopped run leaves the old file
+    part = out_csv.with_name(out_csv.name + ".part")  # renamed at the end: a stopped run leaves the old file
     with part.open("w", newline="", encoding="utf-8") as f:
         rows = csv.writer(f)
         rows.writerow(DETECTION_FIELDS)
@@ -118,18 +140,38 @@ def detect(video, out_csv: Path, model: str = "yolo11m.pt", conf: float = DETECT
         for piece in videos:
             if len(videos) > 1:
                 print(f"  {piece.name}: from frame {first}", flush=True)
-            results = detector.predict(source=str(piece), stream=True, classes=[PERSON, BALL], conf=conf,
-                                       imgsz=imgsz, vid_stride=stride, device=device, verbose=False,
-                                       **_precision(half), **on_card)
+            results = detector.predict(
+                source=str(piece),
+                stream=True,
+                classes=[PERSON, BALL],
+                conf=conf,
+                imgsz=imgsz,
+                vid_stride=stride,
+                device=device,
+                verbose=False,
+                **_precision(half),
+                **on_card,
+            )
             read = 0
             for n, result in enumerate(results):
                 read = n + 1
                 frame_no = first + n * stride
                 boxes = result.boxes
-                for (x1, y1, x2, y2), cls, score in zip(boxes.xyxy.tolist(), boxes.cls.int().tolist(),
-                                                        boxes.conf.tolist()):
-                    rows.writerow([frame_no, round(frame_no / fps, 3), "ball" if cls == BALL else "person",
-                                   round(score, 3), round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)])
+                for (x1, y1, x2, y2), cls, score in zip(
+                    boxes.xyxy.tolist(), boxes.cls.int().tolist(), boxes.conf.tolist()
+                ):
+                    rows.writerow(
+                        [
+                            frame_no,
+                            round(frame_no / fps, 3),
+                            "ball" if cls == BALL else "person",
+                            round(score, 3),
+                            round(x1, 1),
+                            round(y1, 1),
+                            round(x2, 1),
+                            round(y2, 1),
+                        ]
+                    )
                 if said is None or frame_no - said >= 250 * stride:
                     said = frame_no
                     print(f"  frame {frame_no} ({frame_no / fps:.0f} s)", flush=True)
@@ -147,8 +189,9 @@ def preview(video: Path, tracks_csv: Path, out_video: Path, label=None) -> Path:
     boxes = defaultdict(list)
     with tracks_csv.open(encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            boxes[int(row["frame"])].append((int(row["track_id"]), row["kind"],
-                                             *(int(float(row[k])) for k in ("x1", "y1", "x2", "y2"))))
+            boxes[int(row["frame"])].append(
+                (int(row["track_id"]), row["kind"], *(int(float(row[k])) for k in ("x1", "y1", "x2", "y2")))
+            )
     stride = (int(np.gcd.reduce(list(boxes))) if boxes else 1) or 1  # tracks.csv only has the analysed frames
     capture = cv2.VideoCapture(str(video))
     fps = capture.get(cv2.CAP_PROP_FPS) or 25.0
