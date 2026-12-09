@@ -78,6 +78,18 @@ def test_a_right_tracking_is_not_touched():
     assert fix_swaps(all_dets, assign, TrackerConfig(players_per_side=2), init_frame=0) == 0
 
 
+def test_the_names_are_put_back_only_when_the_sport_asks(monkeypatch):
+    from nitobad import tracker
+
+    calls = []
+    monkeypatch.setattr(tracker, "fix_swaps", lambda *a, **k: calls.append(1) or 0)
+    all_dets, _ = two_partners(60, swapped=range(0))
+    tracker.track(all_dets, TrackerConfig(players_per_side=2), init_frame=0)
+    assert calls == [1]  # on by default
+    tracker.track(all_dets, TrackerConfig(players_per_side=2, fix_swaps=False), init_frame=0)
+    assert calls == [1]  # partners in one kit: left as tracked
+
+
 def body(ankles: bool, knees: bool = True) -> tuple[np.ndarray, np.ndarray]:
     """A standing player whose box is cut where the legs are hidden."""
     k = np.zeros((17, 3), dtype=np.float32)

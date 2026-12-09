@@ -56,6 +56,9 @@ class TrackerConfig:
     # volleyball): near the net, a player clearly wearing one team's outfit is only looked
     # for on that team's side. Off by default, see _outfit_rule
     one_outfit_per_side: bool = False
+    # put the partners' names back after a crossing, from their outfits (fix_swaps); a sport
+    # whose partners always wear one kit turns it off: their outfits cannot tell them apart
+    fix_swaps: bool = True
 
 
 class _Slot:
@@ -674,7 +677,7 @@ def _track(
                 assign[pid, init_frame] = i
             _run(all_dets, range(init_frame + 1, n), make_slots(), cfg, assign, rule)
             _run(all_dets, range(init_frame - 1, -1, -1), make_slots(), cfg, assign, rule)
-    swapped = fix_swaps(all_dets, assign, cfg, init_frame)
+    swapped = fix_swaps(all_dets, assign, cfg, init_frame) if cfg.fix_swaps else 0
     if swapped:
         print(f"[nitobad] tracking: partners' names put back on {swapped} frames ({swapped / cfg.fps:.1f} s)")
     return assign
