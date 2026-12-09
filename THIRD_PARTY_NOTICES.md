@@ -11,6 +11,11 @@ first use and are not stored in this repository.
 | Ultralytics YOLO11 (code and `yolo11m-pose.pt` weights) | player pose | AGPL-3.0 | https://github.com/ultralytics/ultralytics |
 | Ultralytics YOLO11 (`yolo11n.pt`, `yolo11s.pt`, `yolo11m.pt` weights) and its ByteTrack tracker | football: players and ball, tracking | AGPL-3.0 | https://github.com/ultralytics/ultralytics |
 | TrackNetV3 + InpaintNet (architecture adapted in `backend/nitobad/shuttle.py`, checkpoints) | shuttle tracking | MIT | https://github.com/qaz812345/TrackNetV3 |
+| TrackNetV3 fine-tuned on beach volleyball (`tracknet_best.pt`, downloaded only with `--beach-volleyball`)¹ | beach volleyball: ball (not used yet) | MIT | https://huggingface.co/deadfast/beach-volley-vision-models |
+
+¹ Fine-tuned from TrackNetV3 on 12 hand-annotated beach volleyball rally clips. The model card
+does not say where those clips come from, and they have no stated licence; the weights are
+published under the MIT licence, carried forward from TrackNetV3 (licence below).
 
 ## Main libraries
 

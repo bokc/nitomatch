@@ -188,6 +188,7 @@ downloaded on first start. Logs: `docker compose logs -f`.
 |---|---|---|---|
 | YOLO11m-pose (Ultralytics) | players + 17 keypoints | AGPL-3.0 | downloaded on first analysis to `backend/models/` |
 | TrackNetV3 + InpaintNet | shuttle | MIT | `scripts/download_models.py` → `backend/models/tracknetv3/` |
+| TrackNetV3 fine-tuned on beach volleyball | beach volleyball ball (not used yet) | MIT | `scripts/download_models.py --beach-volleyball` → `backend/models/tracknetv3-beach-volleyball/` |
 | YOLO11n / s / m (Ultralytics) | football: players and ball (the size follows the graphics card) | AGPL-3.0 | downloaded on first analysis to `backend/models/` |
 
 If the TrackNetV3 download fails (Google Drive quota), get `TrackNetV3_ckpts.zip` from
