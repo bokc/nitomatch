@@ -7,6 +7,7 @@ import time
 import cv2
 import numpy as np
 
+from nitobad import device
 from nitomatch.sports.volleyball import detect as d
 
 FRAMES = 120
@@ -55,6 +56,7 @@ def test_the_frames_waiting_for_the_cameras_moves_stay_few(tmp_path, monkeypatch
     monkeypatch.setattr(d, "_Eyes", Eyes)
     monkeypatch.setattr(d, "Follower", Follower)
     monkeypatch.setattr(d, "QUEUED", 8)
+    monkeypatch.setattr(device, "current", lambda: device.Device("cpu", "CPU"))  # no PyTorch needed
     out = d.detect(video, tmp_path / "detections.npz", say=lambda _: None)
     assert Follower.placed == FRAMES  # every frame placed in the end
     assert Follower.waiting <= 8 + 2 * d.BATCH  # not the whole video
