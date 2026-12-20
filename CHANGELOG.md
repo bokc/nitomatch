@@ -298,6 +298,14 @@ Notable changes, newest first. The format follows
 
 ### Changed
 
+- **Volleyball vA puts fewer balls in the wrong place indoors.** InpaintNet, taught on a badminton
+  shuttle, filled gaps of up to 0.6 s in TrackNet's ball: on 12 indoor venues it put about as many balls
+  in the wrong place as in the right one. On an indoor court it now fills gaps of 0.2 s at most, and
+  where TrackNet loses the ball, vB's ball path carries TrackNet's on when it starts next to it. On the
+  same 2,050 moving balls as the indoor weights, with the indoor weights: 79 % of vA's balls are in the
+  right place (68 % before) and 70 % of the balls are found (69 %). A ball read before is read again.
+  Beach courts are unchanged.
+
 - **Docker: every image now has its own profile.** `docker compose up -d --build` without
   `--profile` starts nothing any more: use `docker compose --profile nvidia up -d --build`
   for the NVIDIA image (the former default), `--profile rocm` for AMD or `--profile cpu`
