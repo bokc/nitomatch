@@ -61,9 +61,12 @@ OVER_NET_M = 0.3  # a rally's ball goes this far above the tape on the picture, 
 ALONG_NET = 2.0  # a camera looks along the net when the tape is narrower on the picture than this many net heights:
 # there the ball goes from one side of the net's line to the other instead
 SIDE_HELD = 3  # frames the ball stays on a side of the net's line for that side to count
+AFTER_NET_S = 5.0  # a rally ends at most this long after its ball was last seen going over the net: a team has three
+# touches to send it back, what is seen later is the ball of dead time
 UNDERWAY_S = 3.0  # a video that starts or jumps on a rally: its first touch comes within this
 ORPHAN_S = 1.5  # ...or a ball already in the air within this
 PLAY_MIN_S = 2.0  # the ball seen in play this long is a rally, even when no touch of it is read
+PLAY_OVER_S = 1.0  # ...this long when it is seen going over the net: an ace, a serve missed, a ball often lost
 SAME_TOUCH_S = 0.35  # two touches of one team closer than this are one touch
 TEAM_TOUCHES = 3
 MIN_RALLY_S = 1.0  # a rally lasts at least this, unless it is a serve nobody touches
@@ -580,7 +583,11 @@ def assemble(play: Play) -> list[Rally]:
         teams = {_team(cs[k], court) for k in touches}
         enough = len(touches) >= 2 and (span >= MIN_RALLY_S or len(touches) >= 3)
         alone = flying and (seen or not first.seen)  # a serve, or a ball already in the air, nobody touches again
-        long = len(piece) / fps >= PLAY_MIN_S  # the ball is in play, whoever touches it
+        view = first.view if first is not None else int(play.track.view[piece[0]])
+        over = over_rows(play, view, np.arange(piece[0], piece[-1] + 1))
+        over = over if over is not None else np.zeros(0, int)
+        # the ball is in play, whoever touches it
+        long = len(piece) / fps >= (PLAY_OVER_S if len(over) else PLAY_MIN_S)
         if touches:
             last_touch = max(cs[k].t for k in touches)
         if not (
@@ -588,6 +595,9 @@ def assemble(play: Play) -> list[Rally]:
             or (len(touches) >= 4 and len(teams) == 2 and span >= MIN_RALLY_S)
         ):
             continue
+        if len(over):
+            t1 = min(t1, max(over[-1] / fps + AFTER_NET_S, first.t if first is not None else 0.0))
+            chunk = [k for k in chunk if cs[k].t <= t1 + 1e-6]
         # the floor ends the rally: what follows is the ball that bounces away
         floor = next((i for i, k in enumerate(chunk) if cs[k].what == "floor"), None)
         if floor is not None:
@@ -598,7 +608,6 @@ def assemble(play: Play) -> list[Rally]:
             begin = t0
         else:
             begin = max(start, t0 - 0.5) if underway else first.t
-        view = first.view if first is not None else int(play.track.view[piece[0]])
         rally = Rally(float(begin), cs[chunk[-1]].t if chunk else t1, view, served=served, serve_seen=seen)
         if served and first is not None:
             rally.serving = (
@@ -782,38 +791,45 @@ def explain(rally: Rally, court) -> None:
         rally.reason, rally.by = "ball_down", -1
 
 
-def over_net(play: Play, rally: Rally) -> bool:
-    """Whether the ball of a rally is seen going over the net: above the tape on the picture between the posts, or,
-    from a camera that looks along the net, from one side of its line to the other. True when the view is not
-    calibrated (nothing to tell)."""
-    view, court, track, fps = int(rally.view), play.calibration.court, play.track, play.fps
+def over_rows(play: Play, view: int, rows: np.ndarray) -> np.ndarray | None:
+    """The frames, among `rows`, where the ball is seen going over the net: above the tape on the picture between the
+    posts, or, from a camera that looks along the net, come from one side of its line to the other. None when the
+    view is not calibrated (nothing to tell)."""
+    court, track = play.calibration.court, play.track
     if not play.calibration.has(view):
-        return True
+        return None
     xs = np.linspace(0.0, court.width, 41)
     tape = play.calibration.image(view, np.c_[xs, np.full_like(xs, court.net_y), np.full_like(xs, court.net_height)])
     foot = play.calibration.image(view, np.c_[xs, np.full_like(xs, court.net_y), np.zeros_like(xs)])
     net_px = float(np.nanmedian(np.abs(foot[:, 1] - tape[:, 1])))
     if not np.isfinite(tape).all() or not net_px > 0:
-        return True
-    rows = np.arange(int(round(rally.start * fps)), min(len(track.xy), int(round(rally.end * fps)) + 1))
+        return None
     rows = rows[(track.view[rows] == view) & np.isfinite(track.xy[rows, 0])]
     bx, by = track.xy[rows, 0], track.xy[rows, 1]
     span = float(np.ptp(tape[:, 0]))
     if span < ALONG_NET * net_px:
         line = np.polyfit(np.r_[tape[:, 1], foot[:, 1]], np.r_[tape[:, 0], foot[:, 0]], 1)
         side = np.sign(bx - np.polyval(line, by))
-        held, last = 0, 0.0
+        out, held, last = [], 0, 0.0
         for k in range(len(side)):
             held = held + 1 if k and side[k] == side[k - 1] else 1
             if held == SIDE_HELD and side[k] != 0:
                 if last and side[k] != last:
-                    return True
+                    out.append(rows[k])
                 last = side[k]
-        return False
+        return np.array(out, int)
     order = np.argsort(tape[:, 0])
     between = (bx >= tape[:, 0].min()) & (bx <= tape[:, 0].max())
     above_m = (np.interp(bx, tape[order, 0], tape[order, 1]) - by) / (net_px / court.net_height)
-    return bool((between & (above_m > OVER_NET_M)).any())
+    return rows[between & (above_m > OVER_NET_M)]
+
+
+def over_net(play: Play, rally: Rally) -> bool:
+    """Whether the ball of a rally is seen going over the net (over_rows). True when nothing can tell."""
+    fps = play.fps
+    rows = np.arange(int(round(rally.start * fps)), min(len(play.track.xy), int(round(rally.end * fps)) + 1))
+    over = over_rows(play, int(rally.view), rows)
+    return over is None or len(over) > 0
 
 
 def read(found: dict, calibration: Calibration, people: People, roster: Roster, track: Path) -> list[Rally]:

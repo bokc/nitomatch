@@ -150,6 +150,40 @@ def test_a_rally_ball_goes_over_the_net_and_a_dead_ball_stays_low():
     assert rallies.over_net(*seen_going(behind, (3.0, 4.0, 0.2), (5.0, 5.0, 0.2), calibrated=False))
 
 
+def after_a_wait(monkeypatch, *places, **said) -> list[rallies.Rally]:
+    """The rallies read of a ball nobody is seen touching, going through these places after the wait of a serve."""
+    play, _ = seen_going(camera(), *places, **said)
+    play.contacts, play.chains, play.flights = [], [], {}
+    play.fit_px = {0: rallies.FIT_M * 80.0}
+    play.segment = lambda t: (0.0, np.inf)
+    monkeypatch.setattr(rallies, "waits", lambda play, moving: [(0, 1)])
+    return rallies.assemble(play)
+
+
+def test_a_short_ball_is_a_rally_when_it_goes_over_the_net(monkeypatch):
+    net = INDOOR.net_y
+    # an ace, or a serve whose end is not seen: less than two seconds of ball, over the net
+    (ace,) = after_a_wait(monkeypatch, (-4.0, 4.0, 3.0), (13.0, net, 4.0), (-4.0, 14.0, 3.0))
+    assert ace.served and rallies.PLAY_OVER_S < ace.end - ace.start < rallies.PLAY_MIN_S
+    # as long, but low: the ball sent back to the server
+    low = ((-4.0, 4.0, 0.2), (13.0, 4.0, 0.2), (-4.0, 4.0, 0.2))
+    assert after_a_wait(monkeypatch, *low) == []
+    # a view nobody clicked tells nothing of the net: two seconds, as before
+    high = ((-4.0, 4.0, 3.0), (13.0, net, 4.0), (-4.0, 14.0, 3.0))
+    assert after_a_wait(monkeypatch, *high, calibrated=False) == []
+
+
+def test_a_rally_ends_soon_after_its_ball_was_last_over_the_net(monkeypatch):
+    net = INDOOR.net_y
+    over = [(0.0, 4.0, 3.0), (9.0, net, 4.0)]
+    dead = [(9.0 * (k % 2), 4.0, 0.2) for k in range(12)]  # sent from hand to hand after the point
+    (rally,) = after_a_wait(monkeypatch, *over, *dead)
+    assert rallies.AFTER_NET_S < rally.end < 2.0 + rallies.AFTER_NET_S
+    # without the net to tell, it runs on with the ball
+    (rally,) = after_a_wait(monkeypatch, *over, *dead, calibrated=False)
+    assert rally.end > 10.0
+
+
 # ------------------------------------------------------------------------------------------- the rules of play
 
 

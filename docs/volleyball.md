@@ -227,7 +227,9 @@ A rally is a stretch where the ball is in play, cut at the video's own cuts, at 
 players stand still, no ball in the air) and at a serve. It is kept only when its ball is seen
 going over the net, above the tape between the posts on the picture, or from one side of the net to
 the other when the camera looks along it: a ball passed back after the point or bounced by the server
-stays low. A view whose court was not clicked keeps its rallies. A rally's touches are given to the nearest
+stays low. A ball over the net makes a rally after one second in play (an ace, a missed serve), and the rally ends
+at most five seconds after the ball last went over. A view whose court was not clicked keeps its rallies, from two
+seconds in play. A rally's touches are given to the nearest
 player in reach, then read against the rules: a team touches three times at most after a block,
 nobody twice in a third of a second. The kinds follow the order of play (serve, reception, set,
 attack, block, dig, free ball). Who won comes, in order of trust, from the team that serves next,
