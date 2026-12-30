@@ -4,7 +4,8 @@ statistics and advice -> match.json (and the video with the drawings, hud.py).
 Files written in the job's folder:
     ball.npz, people.pkl  detection caches (detect.py): what takes the minutes, computed once
     events.pkl            the rallies read (cache.py): what a correction starts from, without the video
-    tracks.npz            the players (table metres, picture boxes) and the ball in the picture, every frame
+    tracks.npz            the players (table metres, picture boxes) and the ball in the picture, every frame:
+                          seen, or worked out from its flight (whereabouts.py)
     match.json            the results (schema/table_tennis.match.schema.json)
     output.mp4            the video with the drawings (hud.py)
 
@@ -23,17 +24,18 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from nitobad.cancel import checkpoint
+from nitobad.cancel import Background, checkpoint
 from nitobad.outputs import whole
 from nitobad.video import drop_cuts, probe, read_frame
 
 from . import advice, board, cache, events, shots, stats, who
 from .camera import Camera, orient
-from .detect import detect_video, work_scale
+from .detect import detect_video, took, work_scale
 from .players import follow
 from .reading import BOUNCE, HIT, SERVE, SERVED, Eye
 from .scoring import Clue, Format, Score, decode, started
-from .table import BALL_R, LENGTH, NET_H, WIDTH, Table, zone
+from .table import BALL_R, LENGTH, NET_H, NET_Y, WIDTH, Table, zone
+from .whereabouts import whereabouts
 
 Progress = Callable[[str, float], None]
 VERSION = 5  # of the events cache
@@ -115,6 +117,15 @@ def _kept(out_dir: Path, job: TableTennisSettings) -> dict | None:
     return got if got and got["key"] == _events_key(job) else None
 
 
+def _placed(out_dir: Path) -> bool:
+    """Whether the ball's places are those the rallies tell (whereabouts.py): older analyses kept the draft."""
+    try:
+        with np.load(out_dir / "tracks.npz") as z:
+            return "ball_guessed" in z
+    except (OSError, ValueError):
+        return False
+
+
 def at_work_size(source, job: TableTennisSettings) -> tuple[np.ndarray, np.ndarray, Table, Camera]:
     """(the picture the corners were clicked on, at the size of the analysis; its corners; the table; the camera)."""
     ref = read_frame(source, job.corners_t or 0.0)
@@ -142,12 +153,27 @@ def _at_scale(ref: np.ndarray, k: float, job: TableTennisSettings) -> tuple[np.n
 def read_video(video: Path, out_dir: Path, job: TableTennisSettings, progress: Progress = _noop, source=None) -> dict:
     """Detections (cached by detect.py), players, ball and rallies (cached in events.pkl): what build() needs."""
     got = _kept(out_dir, job)
-    if got is not None:
+    if got is not None and _placed(out_dir):
         progress("detect", 1.0)
         if "board" not in got and board.WEIGHTS.exists():  # not looked for the first time
             got["board"] = board.looks(video)
             cache.save(out_dir, got)
         return got
+    # the umpire's board is read meanwhile: it asks nothing of the graphics card, which the detection waits for
+    reads = Background(board.looks, video) if board.WEIGHTS.exists() else None
+    try:
+        got = _rallies(video, out_dir, job, progress, source)
+        if reads:
+            got["board"] = reads.result()
+    finally:
+        if reads:
+            reads.stop()
+    cache.save(out_dir, got)
+    return got
+
+
+def _rallies(video: Path, out_dir: Path, job: TableTennisSettings, progress: Progress, source) -> dict:
+    """What `read_video` keeps, but for the umpire's board."""
     meta = probe(video)
     ref, _, table, cam = at_work_size(source or video, job)
     seen = detect_video(video, cam, table.image_corners, ref, out_dir, progress)
@@ -159,26 +185,24 @@ def read_video(video: Path, out_dir: Path, job: TableTennisSettings, progress: P
     reach = events.reach_px(cam, seen.fps)
     parts, zone = events.follow_ball(seen, cam, reach)
     got_rallies = events.rallies(parts, zone, seen.ball, pl, cam, seen.fps, reach)
-    ball, ok = np.full((seen.n, 2), np.nan, np.float32), np.zeros(seen.n, bool)
-    for s in parts:
-        ball[s.f0 : s.f1], ok[s.f0 : s.f1] = s.track.xy, s.track.seen
+    eye = Eye(cam)
+    metre = eye.scale(np.array([WIDTH / 2, NET_Y, 0.0]))
+    ball = whereabouts(parts, got_rallies, seen.ball, eye, seen.fps, metre)
     with whole(out_dir / "tracks.npz") as new:
         np.savez_compressed(
             new,
             **pl.arrays(),
-            ball_xy=ball,
-            ball_seen=ok,
+            ball_xy=ball.xy.astype(np.float32),
+            ball_seen=ball.seen,
+            ball_guessed=ball.guessed,
             to_cur=seen.shake.to_cur if seen.shake.moving else np.zeros((0, 3, 3)),
             fps=seen.fps,
             size=np.array([seen.width, seen.height]),
         )
     progress("track", 0.8)
     checkpoint()
-    got = {"key": _events_key(job), "meta": meta, "table": table, "cam": cam, "players": pl, "fps": seen.fps,
-           "size": [seen.width, seen.height], "rallies": got_rallies,
-           **({"board": board.looks(video)} if board.WEIGHTS.exists() else {})}  # fmt: skip
-    cache.save(out_dir, got)
-    return got
+    return {"key": _events_key(job), "meta": meta, "table": table, "cam": cam, "players": pl, "fps": seen.fps,
+           "size": [seen.width, seen.height], "rallies": got_rallies}  # fmt: skip
 
 
 def analyse(video: Path, out_dir: Path, job: TableTennisSettings, progress: Progress = _noop, source=None, got=None):
@@ -188,7 +212,8 @@ def analyse(video: Path, out_dir: Path, job: TableTennisSettings, progress: Prog
     got = got or read_video(video, out_dir, job, progress, source)
     progress("track", 0.85)
     match = build(got, job)
-    match["timings"] = {"analyse_s": round(time.time() - t_start, 1)}
+    # the detections may be older than this run, and take most of the time: they say theirs themselves
+    match["timings"] = {"analyse_s": round(time.time() - t_start, 1), **took(out_dir)}
     _write(out_dir, match)
     progress("track", 1.0)
     return match
@@ -197,6 +222,17 @@ def analyse(video: Path, out_dir: Path, job: TableTennisSettings, progress: Prog
 def _write(out_dir: Path, match: dict) -> None:
     with whole(out_dir / "match.json") as new:
         new.write_text(json.dumps(match, ensure_ascii=False), encoding="utf-8")
+
+
+def part_analysed(video: Path, out_dir: Path, job: TableTennisSettings, progress: Progress = _noop):
+    """The part of the video chosen, cut once then kept (the video itself when it is all of it), and the second of the
+    whole video it starts at."""
+    from nitobad.pipeline import trim_bounds, trimmed_video
+
+    bounds = trim_bounds(job, probe(video)["duration_s"])  # type: ignore[arg-type]
+    if bounds is None:
+        return video, 0.0
+    return trimmed_video(Path(video), out_dir, *bounds, progress), bounds[0]
 
 
 def run(video: Path, out_dir: Path, settings: dict, progress: Progress = _noop, render: bool = True) -> dict:
@@ -217,13 +253,9 @@ def run(video: Path, out_dir: Path, settings: dict, progress: Progress = _noop, 
         match["video"]["offset_s"] = before["video"].get("offset_s", 0.0)
         match["video"]["source"] = before["video"].get("source")
     else:
-        from nitobad.pipeline import trim_bounds, trimmed_video
-
-        bounds = trim_bounds(job, probe(video)["duration_s"])  # type: ignore[arg-type]
-        if bounds is not None:
-            video = trimmed_video(Path(video), out_dir, *bounds, progress)
+        video, offset = part_analysed(video, out_dir, job, progress)
         match = analyse(Path(video), out_dir, job, progress, source)
-        match["video"]["offset_s"] = bounds[0] if bounds else 0.0
+        match["video"]["offset_s"] = offset
         match["video"]["source"] = Path(source).name if not str(source).startswith("http") else None
     drawn = (before.get("timings") or {}).get("render_s")
     if not render and drawn is not None:
