@@ -140,6 +140,7 @@ video ─► detect   people and their postures, ball candidates, small things t
 | `ball.py` | The ball among the candidates (one path through the video), its flights fitted in 3D with gravity and the air's drag |
 | `rallies.py` | Rallies from the play itself, touches and their kinds, who won and why |
 | `score.py`, `stats.py`, `advice.py`, `highlights.py` | Corrections applied, the score counted, the match sheet, the advice, the moments |
+| `evaluate.py` | An analysis compared with a sheet filled in by eye ([Measuring a change](#measuring-a-change)) |
 | `hud.py` | The video with the analysis drawn over it |
 | `analyse.py` | What the application calls; `app.py`, `api.py` (`/api/volleyball/...`), `bundle.py`, `worker.py` around it |
 
@@ -259,6 +260,46 @@ filmed from a stand):
   and its rallies and winners are worse (the broadcast cut on eight points: 4-4, four winners
   right out of eight). Filtering its ball candidates is not enough: its players move the
   results too.
+
+## Measuring a change
+
+`evaluate.py` compares an analysis with a sheet filled in by eye and says what gets better or worse. A sheet is a YAML
+file; one time and one name for each point are enough, read on the score of the hall or of the broadcast:
+
+```yaml
+analysis: cannes-toulon      # the folder of the match in data/volleyball/matches (or in --data)
+complete: true               # every point of the video is in it: a rally it does not have is a false one
+sets: [984]                  # when a new set starts, in seconds: the teams change ends
+points:
+  - {score: 130, winner: Toulon}               # when the score shown changes
+  - {score: 153, winner: Toulon, late: true}   # put up late: the rally ended anywhere since the point before
+  - {end: 181.5, winner: Cannes}               # when the ball is down, where no score is shown
+  - {score: 212}                               # played, and nobody knows who won it
+```
+
+```bash
+python -m nitomatch.sports.volleyball.evaluate sheets/*.yaml --reread --save before.json      # before the change
+python -m nitomatch.sports.volleyball.evaluate sheets/*.yaml --reread --against before.json   # after it
+```
+
+`--reread` reads the players, the ball and the rallies again from the detections kept: no video, no graphics card, and
+nothing is written. It does so 8 times, with the ball moved by a little, so that a gap due to chance is told as such.
+One measure of a 20-minute video takes about three minutes of processor and up to 3 GB of memory, and four are made
+side by side: `--times 1` is for a quick look. The options
+and the verdict are those of table tennis: see [table-tennis.md](table-tennis.md#measuring-a-change).
+
+| Name | What it counts |
+|---|---|
+| `found` | the points with a rally that ends from 15 s before their score changes to 4 s after, or within 4 s of their `end` |
+| `winner` | those also given to the right team, **out of all the points**: a point missed counts against it |
+| `false` | the rallies shown that gave no point (`complete` sheets only) |
+| `cut` | the points found with more than one rally in that time (`complete` sheets only) |
+| `server` | the points found with the right team serving: the winner of the point before, so not at the start of a set (`complete` sheets only) |
+| `unwarned`, `doubted` | the points given to the wrong team that the app does not ask to check, of all those it does not; and the right ones it asks to check for nothing |
+
+What these figures cannot say: a rally read by chance in the 19 s around a score counts as found, and the sheet does not
+know which team is A, so the way round that makes most winners right is taken, which flatters a short video. Compare two
+analyses of the same sheets, and do not trust one figure alone.
 
 ## The worker and the bundle
 

@@ -450,12 +450,10 @@ def _frames(
     }
 
 
-def build(folder: Path, say=print) -> dict | None:
-    """Everything again from the detection: players, ball, rallies, then the results. Seconds, no video read.
-    None (and no results left) while no view of the video is marked."""
-    folder = Path(folder)
-    if not (folder / DETECTIONS).is_file():
-        return None
+def read(folder: Path, say=print, move=None) -> SimpleNamespace | None:
+    """The players, the ball and the rallies, from what the detection kept in the folder; nothing is written. None
+    while no view of the video is marked. `move(found, lab)`: the detections to read instead of those kept, and
+    what bokc's ball and tracker read (None for vB) (evaluate.py)."""
     info = _json(folder / "info.json", {}) or {}
     found = _found(folder)
     meta = found["meta"]
@@ -463,11 +461,7 @@ def build(folder: Path, say=print) -> dict | None:
     view, _, _ = motion.views(found)
     calibration.models = {number: model for number, model in calibration.models.items() if (view == number).any()}
     if not calibration.models:
-        for name in (RESULTS, ENGINE, FRAMES):
-            (folder / name).unlink(missing_ok=True)
         return None
-    court = calibration.court
-    fps = float(meta["fps"]) / meta["stride"]
     say(tr("log_players"))
     lineup = _json(folder / LINEUP, None)
     said = {
@@ -479,6 +473,8 @@ def build(folder: Path, say=print) -> dict | None:
     if bokc.chosen(info) and lab is None:
         raise RuntimeError("bokc: the video is not read for his tracker and ball yet (bokc step)")
     readings = shirts.load(folder, found)
+    if move is not None:
+        found, lab = move(found, lab)
     if lab is not None:  # bokc's tracker and ball model (bokc.py): no line-up
         people, roster = bokc.players_of(found, calibration, lab, readings)
     else:
@@ -490,6 +486,35 @@ def build(folder: Path, say=print) -> dict | None:
     say(tr("log_rallies"))
     with np.errstate(all="ignore"):
         found_rallies = rallies.read(found, calibration, people, roster, track)
+    return SimpleNamespace(
+        info=info,
+        found=found,
+        view=view,
+        calibration=calibration,
+        reports=reports,
+        people=people,
+        roster=roster,
+        track=track,
+        rallies=found_rallies,
+        events=_events(found_rallies, roster, calibration.court),
+    )
+
+
+def build(folder: Path, say=print) -> dict | None:
+    """Everything again from the detection: players, ball, rallies, then the results. Seconds, no video read.
+    None (and no results left) while no view of the video is marked."""
+    folder = Path(folder)
+    if not (folder / DETECTIONS).is_file():
+        return None
+    got = read(folder, say)
+    if got is None:
+        for name in (RESULTS, ENGINE, FRAMES):
+            (folder / name).unlink(missing_ok=True)
+        return None
+    info, found, view, calibration, reports = got.info, got.found, got.view, got.calibration, got.reports
+    people, roster, track, found_rallies = got.people, got.roster, got.track, got.rallies
+    meta, court = found["meta"], calibration.court
+    fps = float(meta["fps"]) / meta["stride"]
     on_court = 6 if calibration.court.attack_lines else 2
     drawn = _frames(
         found, people, track, found_rallies, fps, ball_speed_px(calibration), np.array(roster.team), on_court
@@ -540,7 +565,7 @@ def build(folder: Path, say=print) -> dict | None:
             }
             for index in range(len(roster.ids))
         ],
-        "events": _events(found_rallies, roster, court),
+        "events": got.events,
     }
     np.savez_compressed(folder / FRAMES, **drawn)
     (folder / ENGINE).write_text(json.dumps(engine), encoding="utf-8")
